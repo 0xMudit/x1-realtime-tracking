@@ -1,0 +1,30 @@
+name: Bug report
+description: Report incorrect or surprising behavior in X1.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened?
+      description: Include the smallest reproducible example. Use synthetic location data only.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: Commands, request body, response, and relevant logs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: X1 revision and Go version
+    validations:
+      required: true

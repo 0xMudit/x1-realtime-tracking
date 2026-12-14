@@ -1,0 +1,11 @@
+# Build artifacts
+/x1
+/x1.exe
+/bin/
+/dist/
+coverage.out
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example

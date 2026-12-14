@@ -1,0 +1,53 @@
+name: Feature request
+description: Propose a user story or system-design improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: user_problem
+    attributes:
+      label: User or operator problem
+      description: Who needs what, and what fails today?
+      placeholder: As a ..., I need ..., so that ...
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior and edge cases
+      description: Include ordering, retries, stale data, disconnects, privacy, or overload when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] Observable behavior ..."
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence, research, or design tradeoff
+      description: Link relevant sources or explain which assumption needs measurement.
+*** Add File: C:/Users/mudit/Documents/Codex/2026-12-14/real-time-ride-or-delivery-tracking/.github/pull_request_template.md
+## Why
+
+<!-- Link the issue and describe the user/operator problem. -->
+
+## What changed
+
+<!-- Summarize behavior and important design choices. -->
+
+## Evidence
+
+<!-- List checks run, or provide workload/environment/results for performance claims. -->
+
+## Failure behavior
+
+<!-- Explain relevant duplicate, ordering, disconnect, stale-data, and overload behavior. -->
+
+## Checklist
+
+- [ ] Docs, API/event contracts, and ADRs are current.
+- [ ] Tests or reproducible measurements cover the change.
+- [ ] No secrets or real personal location data are included.
