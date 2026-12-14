@@ -30,6 +30,10 @@ All booking, driver, fare, heat-map, and checkout data in `/demo` are synthetic 
 
 The dashboard opens directly into a viewport-filling map with a selected vehicle and route. The browser asks for location permission; if declined or unavailable, Delhi remains the default. Use **Trip** on the map to set a city, pickup, and destination. The desktop navigation rail starts collapsed; on phones, use the menu button to open the navigation drawer. Map filters and controls adapt to narrow screens. See [Location-aware fleet placement and pickup dispatch](docs/architecture/LOCATION_AWARE_FLEET.md) for the placement algorithm, batched routing, data flow, and limitations.
 
+### Android Expo app
+
+An Expo Go app is available in [`mobile/`](mobile/README.md). It has passenger, driver, and fleet tabs sharing one synthetic ride flow, a dark map with 30 vehicles and heat zones, location-aware pickup, driver arrival, ride progress, and simulated checkout. Start it with `cd mobile && npm install && npx expo start`, then scan the QR code in Expo Go on Android. Permission is requested only when the user selects current location; Delhi is the default. This native prototype uses guest state on one device and does not dispatch real vehicles or charge a payment method.
+
 ### Promo images and system flow
 
 ![Location event lifecycle from device to live map](docs/images/event-lifecycle.svg)
