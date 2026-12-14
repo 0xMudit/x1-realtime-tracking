@@ -16,7 +16,7 @@ The Expo app is a native companion to the web tracking lab. It gives a reviewer 
 3. Keep the phone and development computer on the same Wi-Fi network, then scan the terminal QR code with the phone camera or Expo Go.
 4. If the network blocks local discovery, run `npx expo start --tunnel` instead.
 
-This app uses Expo SDK 58 and `react-native-maps`, which is included in Expo Go for that SDK. The map shows CARTO dark tiles with OpenStreetMap attribution. Location permission is requested only when the user taps the pickup location control; if declined, Connaught Place in Delhi stays available as the default.
+This app uses Expo SDK 58 and `react-native-maps`, which is included in Expo Go for that SDK. On Android, it uses Google Maps native dark styling, so it does not depend on CARTO raster tiles or a CARTO key. Location permission is requested only when the user taps the pickup location control; if declined, Connaught Place in Delhi stays available as the default.
 
 ## Demo flow
 
@@ -25,7 +25,7 @@ This app uses Expo SDK 58 and `react-native-maps`, which is included in Expo Go 
 3. Return to **Passenger** and start the ride. The vehicle moves along the fetched road route when available, otherwise along a clearly synthetic fallback.
 4. Complete the simulated checkout. **Fleet** shows online counts, demand heat, and ride activity. The same map includes all 30 synthetic vehicles and a passenger waiting marker.
 
-The app uses public Photon geocoding, OSRM routing, CARTO/OSM map tiles, and RandomUser portrait data when network access is available. It falls back to synthetic values if optional requests fail. No vehicle is dispatched and no payment is taken. Guest passenger and driver views share state on this device; there is no account service, wallet authentication, backend sync, or push notification service in the native prototype.
+The app uses public Photon geocoding, OSRM routing, Google Maps basemap tiles, and RandomUser portrait data when network access is available. If Photon is unreachable, it uses a visibly labeled approximate offline pin so the demo can continue. Routes fall back to a synthetic line if OSRM is unavailable. No vehicle is dispatched and no payment is taken. Guest passenger and driver views share state on this device; there is no account service, wallet authentication, backend sync, or push notification service in the native prototype.
 
 ## Native app builds
 

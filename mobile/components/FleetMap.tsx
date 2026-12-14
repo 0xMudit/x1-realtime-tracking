@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Image, Platform, StyleSheet, Text, View } from "react-native";
-import MapView, { Circle, Marker, Polyline, UrlTile, type LatLng, type MapViewProps } from "react-native-maps";
+import { Image, StyleSheet, Text, View } from "react-native";
+import MapView, { Circle, Marker, Polyline, type LatLng, type MapViewProps } from "react-native-maps";
 import type { VehicleKind } from "../src/ride-context";
 import { colors } from "../src/theme";
 
@@ -14,6 +14,20 @@ const VEHICLE_TYPES = Array.from({ length: 30 }, (_, index): VehicleKind | "bus"
 const HOTSPOT_OFFSETS = [[0.018, 0.011], [-0.024, 0.016], [0.032, -0.009], [-0.014, -0.029], [0.043, 0.021], [-0.048, -0.012]];
 const DELTA_LAT = 0.235;
 const DELTA_LON = 0.26;
+
+const DARK_MAP_STYLE = [
+  { elementType: "geometry", stylers: [{ color: "#242b32" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#a8b3bd" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#20262c" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#46515b" }] },
+  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#242b32" }] },
+  { featureType: "poi", elementType: "geometry", stylers: [{ color: "#29333a" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38434d" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#20272d" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#59636c" }] },
+  { featureType: "transit", elementType: "geometry", stylers: [{ color: "#34414a" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#111b23" }] },
+];
 
 type FleetMapProps = {
   center: LatLng;
@@ -61,7 +75,8 @@ export function FleetMap({ center, pickup, destination, driver, vehicle, route, 
     ref={mapRef}
     style={StyleSheet.absoluteFill}
     initialRegion={{ ...center, latitudeDelta: DELTA_LAT, longitudeDelta: DELTA_LON }}
-    mapType="none"
+    mapType="standard"
+    customMapStyle={DARK_MAP_STYLE}
     showsCompass={false}
     showsScale={false}
     showsTraffic={false}
@@ -70,13 +85,6 @@ export function FleetMap({ center, pickup, destination, driver, vehicle, route, 
     toolbarEnabled={false}
     loadingEnabled
   >
-    <UrlTile
-      urlTemplate="https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
-      maximumZ={19}
-      tileSize={256}
-      zIndex={-1}
-      shouldReplaceMapContent={Platform.OS === "ios"}
-    />
     <Circle center={center} radius={15_000} strokeColor="#06c16755" strokeWidth={1} fillColor="#06c16708" lineDashPattern={[5, 8]} />
     {heat && hotspots.flatMap((spot, index) => [
       <Circle key={`heat-wide-${index}`} center={spot} radius={1_450 + (index % 3) * 450} strokeColor="transparent" fillColor={`rgba(255,104,53,${spot.weight * 0.21})`} />,

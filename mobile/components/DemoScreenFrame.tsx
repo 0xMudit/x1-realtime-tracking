@@ -19,7 +19,7 @@ export function DemoScreenFrame({ children, section }: Props) {
         </Pressable>
       </View>
       <View style={styles.content}>{children}</View>
-      <Text style={styles.attribution}>© OpenStreetMap contributors · © CARTO</Text>
+      <Text style={styles.attribution}>Demo positions · Google Maps</Text>
     </SafeAreaView>
   </View>;
 }
