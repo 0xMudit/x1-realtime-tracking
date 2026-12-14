@@ -161,13 +161,13 @@ export default function Dashboard() {
 
           <section className="panel-grid" id="live">
             <Card className="panel-card">
-              <div className="panel-heading"><div><h2>Live trip overview</h2><p>Delhi · three vehicle types sharing one road route</p></div><div className="map-header-actions"><Badge variant="outline">🚕 Cab</Badge><Badge variant="outline">🛺 Auto</Badge><Badge variant="outline">🚌 Bus</Badge><Badge variant={gapNow ? "warning" : "success"}><span className="status-dot" /> {gapNow ? "Signal gap" : "Position fresh"}</Badge></div></div>
+              <div className="panel-heading"><div><h2>Live Delhi fleet</h2><p>30 synthetic vehicles · 5 intersecting road routes · arrivals trigger the next trip</p></div><Badge variant="success"><span className="status-dot" /> Fleet simulation live</Badge></div>
               <TripMap tick={tick} />
               <div className="metric-row">
-                <div className="metric-cell"><span className="metric-label">Position age</span><strong className="metric-value">{gapNow ? `${(2.2 + (tick % 4) * .3).toFixed(1)}s` : `${(0.2 + (tick % 4) * .1).toFixed(1)}s`}</strong><span className="metric-sub">{gapNow ? "Last observation aging" : "Since server received"}</span></div>
-                <div className="metric-cell"><span className="metric-label">Sequence</span><strong className="metric-value">{String(accepted).padStart(4, "0")}</strong><span className="metric-sub">Session scoped</span></div>
-                <div className="metric-cell"><span className="metric-label">Request → stream</span><strong className="metric-value">{slowNow ? "0.8s" : `${72 + ((tick * 19) % 58)}ms`}</strong><span className="metric-sub">Demo simulation only</span></div>
-                <div className="metric-cell"><span className="metric-label">Accepted fixes</span><strong className="metric-value">{accepted}</strong><span className="metric-sub">Synthetic event count</span></div>
+                <div className="metric-cell"><span className="metric-label">Active fleet</span><strong className="metric-value">30</strong><span className="metric-sub">15 cars, autos &amp; buses · 15 bikes</span></div>
+                <div className="metric-cell"><span className="metric-label">Road corridors</span><strong className="metric-value">5</strong><span className="metric-sub">Delhi routes with intersections</span></div>
+                <div className="metric-cell"><span className="metric-label">Position refresh</span><strong className="metric-value">1.1s</strong><span className="metric-sub">Synthetic motion tick</span></div>
+                <div className="metric-cell"><span className="metric-label">Next trip</span><strong className="metric-value">Automatic</strong><span className="metric-sub">New route after each arrival</span></div>
               </div>
             </Card>
 

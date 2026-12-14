@@ -109,10 +109,15 @@ button { cursor: pointer; }
 .map-top-overlay { position: absolute; inset: 14px 14px auto 14px; z-index: 500; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
 .map-top-overlay > * { pointer-events: auto; }
 .map-route-caption { position: absolute; bottom: 12px; left: 14px; z-index: 500; border: 1px solid #373737; border-radius: 7px; background: #111d; padding: 7px 9px; color: #e5e5e5; font: 10px var(--font-mono); pointer-events: none; }
+.map-overlay-actions { display: flex; align-items: center; gap: 8px; }
+.map-fullscreen-button { border-color: #444 !important; background: #111e !important; color: #f5f5f5 !important; }
+.trip-map-shell:fullscreen { width: 100vw; height: 100vh; margin: 0; border: 0; border-radius: 0; }
+.trip-map-shell:fullscreen .trip-leaflet-map { height: 100vh; }
 .x1-vehicle-marker { border: 0; background: transparent; }
 .vehicle-marker-glyph { display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid #fff; border-radius: 50%; background: #06c167; box-shadow: 0 3px 12px #0009; font-size: 21px; line-height: 1; }
 .x1-vehicle-auto .vehicle-marker-glyph { background: #f0b429; }
 .x1-vehicle-bus .vehicle-marker-glyph { background: #548cff; }
+.x1-vehicle-bike .vehicle-marker-glyph { background: #b36bdb; }
 .leaflet-container { font-family: var(--font-sans); }
 .leaflet-tile-pane { filter: brightness(.68) invert(1) hue-rotate(180deg) saturate(.42) brightness(.82); }
 .leaflet-tooltip { border: 1px solid #404040 !important; border-radius: 8px !important; background: #141414 !important; color: #f5f5f5 !important; box-shadow: 0 4px 16px #0009 !important; }
@@ -120,6 +125,7 @@ button { cursor: pointer; }
 .leaflet-control-attribution a { color: #a5e7c3 !important; }
 .leaflet-bar a { color: #111 !important; }
 .map-live-badge { background: #111e !important; border: 1px solid #444 !important; color: #fff !important; }
+.fleet-legend { position: absolute; right: 12px; bottom: 38px; z-index: 500; display: flex; flex-wrap: wrap; gap: 7px; max-width: min(680px,calc(100% - 28px)); border: 1px solid #373737; border-radius: 9px; background: #111e; padding: 8px 10px; color: #eee; font-size: 10px; }
 .map-wrap svg { width: 100%; height: 100%; display: block; }
 .map-tag { position: absolute; top: 13px; left: 13px; border: 1px solid #454545; border-radius: 7px; background: #111111ed; padding: 8px 10px; color: #bbb; font-size: 10px; box-shadow: 0 1px 3px #00000045; }
 .map-tag strong { display: block; margin-bottom: 3px; color: #fff; font-size: 11px; }
@@ -238,7 +244,9 @@ button { cursor: pointer; }
   .map-header-actions [role="tablist"] { max-width: 100%; }
   .map-header-actions [role="tab"] { padding-inline: 9px; font-size: 10px; }
   .map-top-overlay { inset: 9px; flex-direction: column; align-items: flex-start; }
-  .map-route-caption { bottom: 38px; font-size: 8px; }
+  .map-overlay-actions { max-width: 100%; flex-wrap: wrap; }
+  .map-route-caption { bottom: 68px; max-width: calc(100% - 28px); font-size: 8px; }
+  .fleet-legend { right: auto; left: 10px; bottom: 10px; gap: 5px; font-size: 8px; }
   .section-heading { align-items: start; flex-direction: column; }
   .section-heading h2 { font-size: 22px; }
   .capacity-controls { grid-template-columns: 1fr; }
