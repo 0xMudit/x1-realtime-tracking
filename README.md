@@ -71,11 +71,14 @@ The planned journey is:
 5. **Durable trip data** — PostgreSQL lifecycle/history schema, retention, and a failure-safe write path.
 6. **Production-shaped behavior** — subscriber authorization, slow-client backpressure, observability, and failure experiments.
 
+To establish a local baseline, run `go run ./cmd/loadgen -trips 10 -interval 1s -jitter 200ms -duration 60s -subscribers 1 -reconnect-burst 5 -seed 42`. See the [benchmark methodology](docs/benchmarking/BASELINE.md) before interpreting or publishing results.
+
 See the [GitHub issues](https://github.com/0xMudit/x1-realtime-tracking/issues) for scoped stories and acceptance criteria. Contributors are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## What should I read next?
 
 - [Research and design brief](docs/RESEARCH_AND_DESIGN.md) — what public articles and papers teach us, what they do not establish, and the design questions X1 will answer.
+- [Benchmark methodology and smoke result](docs/benchmarking/BASELINE.md) — workload controls, metric definitions, and a measured local run with its limits.
 - [Architecture decisions](docs/adr/) — the rationale and consequences behind choices as they are made.
 - [Security policy](SECURITY.md) — how to report a vulnerability.
 
