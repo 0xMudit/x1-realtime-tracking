@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | Location-aware live fleet | 30 synthetic vehicles (5 cabs, 5 autos, 5 buses, 15 bikes) spread across a 15 km service area; optional pickup requests place 3 cabs, 2 autos, 1 bike, and 1 bus within 2 km | Browser location is permission-gated; routing/assignment is synthetic; map road geometry comes from OSRM or a labeled fallback |
 | Vehicle markers | Top-down cab, auto-rickshaw, bus, and motorcycle illustrations with road-aligned heading, shaded details, and ground shadow; cabs are silver, autos green/yellow, buses red with eight visible wheels, and bikes amber | Custom vector artwork; illustrative, not live vehicle imagery |
-| Failure scenario lab | Network gap, delay, duplicate, out-of-order, disconnect, slow subscriber, and burst scenarios, with top-right typed notifications | Synthetic browser model; not injected into Go |
+| Failure scenario lab | Network gap, delay, duplicate, out-of-order, disconnect, slow subscriber, and burst scenarios | Synthetic browser model; not injected into Go |
 | Event inspector | The conceptual stages from simulated GPS to map rendering, with disconnected stages called out | Illustrative lifecycle |
 | Capacity lab | Editable active-trip, update-interval, payload, and subscriber-fanout assumptions with derived load estimates | Planning model; not measured capacity |
 | Go tracking API | JSON location ingest, field validation, per-device monotonic sequence checks, event-ID deduplication, and snapshot-plus-live SSE | Implemented in a single process; memory only |
