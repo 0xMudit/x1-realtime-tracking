@@ -15,6 +15,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The Next.js dashboard uses React and shadcn/ui components, with an interactive synthetic tracking demo and an editable capacity model. No credentials or real location traces are needed.
 
+The Delhi map contains **30 synthetic vehicles across five balanced sectors**, each with its own cached OSRM road route. Search and filter the fleet, select a vehicle to inspect its event-like state, and toggle route, trail, density, follow, and fullscreen views. See the [fleet simulation notes](docs/architecture/DELHI_FLEET_SIMULATION.md) for route provenance, overlap results, and limitations. Run `python scripts/validate_fleet.py` to verify the checked-in profile and route cache; route regeneration (`python scripts/build_fleet_routes.py`) uses public geocoding and routing services.
+
 The Go API runs separately:
 
 ```sh
