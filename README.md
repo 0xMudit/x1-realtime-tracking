@@ -1,87 +1,141 @@
-# X1 — Follow the trip, not a stale dot.
+# X1 Kashmir
 
-**X1 is a real-time ride and delivery tracking system built to answer one deceptively hard question: where is the driver now, and how sure are we?**
+### A ride-tracking map is the visible edge of a distributed-systems problem.
 
-A phone can lose signal halfway down a street. GPS can drift. Retries can duplicate updates. A customer's map still needs to feel current, while the system avoids showing a stale point as truth. X1 is a hands-on system design project that makes those problems visible in a shareable web demo, then grows the solution into a data-intensive streaming platform.
+What happens when GPS updates arrive late, twice, out of order, or not at all—and thousands of passengers are watching? **X1 Kashmir** is a portfolio project that makes those real-time tracking trade-offs tangible through a live fleet dashboard, a passenger/driver ride simulation, and a small Go API.
 
-> **What works today?** A Go service accepts versioned GPS fixes, rejects invalid or old updates, keeps the latest trip state, and streams snapshots and live changes over Server-Sent Events. A built-in simulator drives the map without credentials or a mobile app. The current store is intentionally in-process; distributed durability and scale are planned work, not claims.
+[**Open the live dashboard**](https://x1-kashmir.vercel.app) · [**Try the ride demo**](https://x1-kashmir.vercel.app/demo) · [**Read the docs**](docs/README.md) · [**Browse the source**](https://github.com/0xMudit/x1-realtime-tracking)
 
-## See it move
+![X1 Kashmir live fleet dashboard showing synthetic Delhi cabs, autos, buses, and bikes on a dark map](docs/images/live-fleet-dashboard.png)
+
+<p align="center"><em>Live fleet dashboard · synthetic Delhi data · selected vehicle, route, and tracking controls</em></p>
+
+> **Project status:** This is a learning and portfolio project, not a production ride service. Vehicle positions and ride activity are synthetic. The Go API is a single-process prototype with in-memory state. Capacity charts are arithmetic planning estimates, not benchmark results; X1 makes no one-million-request or production-scale claim.
+
+## What can I try?
+
+| Experience | What you can explore | Important boundary |
+| --- | --- | --- |
+| [Live fleet dashboard](https://x1-kashmir.vercel.app) | Dark Delhi map, 30 synthetic vehicles, routes, trails, density, filters, event freshness, and failure scenarios | Browser simulation; no real driver locations and no connection to the Go API |
+| [Passenger / driver demo](https://x1-kashmir.vercel.app/demo) | Set pickup and destination, compare cab/auto/shuttle/bike estimates, match a synthetic driver, approach pickup, start a ride, and view simulated checkout | Browser-local state; destination must be within 20 km straight-line distance of pickup; no dispatch or payment processing |
+| Go tracking API | Submit location events, inspect validation and idempotency, and subscribe to snapshot-plus-live updates over SSE | One process; latest state and subscriber buffers are in memory |
+| Android Expo app | Passenger, driver, and fleet views on one device | Separate native prototype; synthetic state and no server sync |
+
+### The passenger flow
+
+The browser asks for location permission and uses the granted position as pickup. If permission is denied or unavailable, the demo starts at Connaught Place, Delhi. Enter a destination within 20 km, choose a ride type, and confirm. The nearest synthetic vehicle of that class is assigned; the passenger can watch it approach, start the ride, and reach the simulated checkout.
+
+Fare estimates use X1's clearly labeled illustrative model. Photon place search and OSRM road routing are best-effort public services, with local Delhi place and route fallbacks for the demo. Read the [ride demo guide](docs/demo/PASSENGER_DRIVER_DEMO.md) for the precise fare inputs, privacy notes, and limitations.
+
+## What system-design problems does X1 explore?
+
+- **Freshness:** Is the position recent enough to trust? Keep event time and server receive time distinct.
+- **Retries and duplicates:** Make a repeated event safe to accept with a stable event ID.
+- **Ordering:** Prevent a delayed fix from rewinding a vehicle by enforcing monotonic device sequence numbers.
+- **Reconnects:** Send a current snapshot before the client resumes consuming live events.
+- **Slow readers:** Bound per-subscriber buffering and coalesce intermediate positions when the newest location is more useful.
+- **Fanout:** Separate driver update ingestion from the multiplied work of delivering updates to interested passenger sessions.
+- **Spatial locality:** Evaluate H3 for grouping and neighborhood queries without treating it as a message-ordering mechanism.
+- **History vs. current state:** Keep the map's latest position path distinct from replay, auditing, and analytics storage.
+
+![X1 location event lifecycle](docs/images/event-lifecycle.svg)
+
+### What is implemented, and what is proposed?
+
+| Implemented in this repository | Proposed design only |
+| --- | --- |
+| Go HTTP location ingest and request validation | Partitioned durable event log (for example, Kafka) |
+| Event-ID deduplication and per-device sequence checks | Horizontally scaled stream processors and gateway fleets |
+| In-memory latest position and snapshot-plus-live SSE | Shared latest-state store (for example, Redis) and durable history (for example, PostgreSQL or a lake) |
+| Synthetic browser scenarios, map, and capacity calculator | Multi-region failover, production dispatch, measured SLOs, and million-trip capacity |
+
+![Implemented X1 service and proposed scale-out architecture](docs/images/architecture.svg)
+
+The current browser dashboard does **not** send its simulated events to the Go API. The architecture diagram separates code that exists from services that would need implementation and measurement before any scale claim.
+
+<details>
+<summary>View the architecture page in the web dashboard</summary>
+
+![X1 architecture page showing the proposed ingest, log, processing, current-state, fanout, and history boundaries](docs/images/architecture-page.png)
+</details>
+
+## How should I interpret the capacity numbers?
+
+The capacity lab exposes its assumptions so you can change them. For example, one million active trips sending a fix every five seconds implies:
+
+```text
+1,000,000 trips ÷ 5 seconds = 200,000 location updates/second
+```
+
+At one interested passenger stream per trip, that also implies one million persistent streams. Outbound delivery load depends on the subscriber fanout ratio. These figures are workload arithmetic; they say nothing about X1's measured throughput. CPU, protocol overhead, uneven city load, reconnect storms, replication, and failure headroom still need benchmarks. See [capacity and scale design](docs/architecture/CAPACITY_AND_SCALE.md).
+
+<details>
+<summary>View the capacity lab screenshot</summary>
+
+![Capacity lab with one million active trips, a five-second update interval, one subscriber per trip, and derived planning estimates](docs/images/capacity-lab.png)
+
+<em>Illustrative controls and outputs. The chart and replica/partition counts are not benchmark evidence.</em>
+</details>
+
+## What is the stack?
+
+- **Web:** Next.js, React, TypeScript, shadcn-style UI components, Leaflet, and Recharts.
+- **API:** Go HTTP handlers and Server-Sent Events.
+- **Native companion:** Expo / React Native with Expo Router.
+- **Map data:** OpenStreetMap tiles, Photon geocoding, and OSRM routing as best-effort public demo services.
+- **Deployment:** Vercel for the web app.
+
+## How do I run it locally?
+
+Requirements: Node.js 20.9+, Go 1.23+, and (for the native app) Expo Go on Android.
+
+```sh
+git clone https://github.com/0xMudit/x1-realtime-tracking.git
+cd x1-realtime-tracking
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). To run the independent Go API in another terminal:
 
 ```sh
 go run ./cmd/x1
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The page starts with a browser simulation so the experience is immediate. On localhost, its simulator also posts fixes to the Go API and renders the trip's SSE stream; open a second tab to see another subscriber. The hosted static preview runs the same interactive scenarios client-side. Requires Go 1.23 or later for the API path.
+The API listens on [http://localhost:8080](http://localhost:8080). Post a sample location:
 
-## Why build this?
-
-This project explores the seam between **stream processing, geospatial data, and user-visible freshness**. It asks what happens when updates arrive late or twice, the driver's phone reconnects, one customer falls behind, and traffic grows beyond a single process. The goal is not to reproduce Uber's private architecture. It is to study public engineering lessons, make defensible design choices, and measure what this implementation can actually do.
-
-## How does a location get to the map?
-
-```text
-Driver simulator / mobile app
-        │ HTTPS: trip, device, sequence, GPS fix
-        ▼
-Go location API ── validate + dedupe + order ──► event stream (planned: Kafka)
-        │                                                │
-        ▼                                                ▼
-current trip snapshot (today: memory; planned: Redis) ◄─ processor
-        │
-        ▼ SSE (today; WebSocket gateway is a design option)
-customer map
-
-PostgreSQL (planned): trip lifecycle and durable trip history
+```sh
+curl -i http://localhost:8080/v1/trips/demo-trip/locations \
+  -H 'Content-Type: application/json' \
+  -H 'X-Device-ID: vehicle-01' \
+  --data '{"event_id":"evt-0001","sequence":1,"recorded_at":"2026-12-14T10:00:00Z","latitude":28.6139,"longitude":77.2090,"accuracy_m":8,"speed_mps":5.4,"heading_deg":90}'
 ```
 
-The fast path serves **the newest useful position**. A separate history path can preserve points for replay and analytics. Those reads have different latency, retention, and query needs, so X1 keeps them as distinct concerns.
+Replace `recorded_at` with a current UTC timestamp when replaying the sample; the API rejects stale location fixes.
 
-## What can I try?
+Subscribe to trip updates from a second terminal:
 
-- `POST /v1/trips/{tripID}/locations` — submit a fix. Send `X-Device-ID`; the JSON body includes a unique `event_id`, increasing `sequence`, `recorded_at`, coordinates, accuracy, speed, and heading.
-- `GET /v1/trips/{tripID}/events` — subscribe to a current snapshot and then live SSE updates.
-- `GET /healthz` — process liveness.
-
-Example fix:
-
-```json
-{
-  "event_id": "01JXEXAMPLE",
-  "sequence": 42,
-  "recorded_at": "2026-12-14T10:00:00Z",
-  "latitude": 37.7749,
-  "longitude": -122.4194,
-  "accuracy_m": 8.2,
-  "speed_mps": 6.1,
-  "heading_deg": 95
-}
+```sh
+curl -N http://localhost:8080/v1/trips/demo-trip/events
 ```
 
-## What is X1 trying to prove?
+Run project checks:
 
-Not “we used Kafka, therefore it scales.” X1 will make its guarantees, bottlenecks, load assumptions, and measured results inspectable. The target workload and SLO are not frozen yet; [the research and design brief](docs/RESEARCH_AND_DESIGN.md) explains the questions and proposes how to choose them.
+```sh
+npm run lint
+npm run build
+go test ./...
+python scripts/validate_fleet.py
+```
 
-The planned journey is:
+For the Android companion, follow [`mobile/README.md`](mobile/README.md). It has its own lint and TypeScript checks.
 
-1. **Reliable contract** — validation, idempotency, ordering, snapshot/reconnect, and an interactive simulator. (Started.)
-2. **Measured baseline** — synthetic trip generator, reproducible workload, and p50/p95/p99 latency plus loss/duplicate/staleness metrics.
-3. **Durable stream** — Kafka keyed by `trip_id`, consumer lag, replay, and explicit retry/poison-event behavior.
-4. **Distributed live state** — Redis snapshots with atomic sequence checks, TTLs, and multi-instance fanout.
-5. **Durable trip data** — PostgreSQL lifecycle/history schema, retention, and a failure-safe write path.
-6. **Production-shaped behavior** — subscriber authorization, slow-client backpressure, observability, and failure experiments.
+## Where is the detailed documentation?
+
+Start at the [documentation index](docs/README.md). It links the architecture and scale notes, research brief, fleet simulation details, API decisions, ride-demo walkthrough, and contribution guides. For a reviewer tour, see the [demo runbook](docs/demo/README.md).
 
 To establish a local baseline, run `go run ./cmd/loadgen -trips 10 -interval 1s -jitter 200ms -duration 60s -subscribers 1 -reconnect-burst 5 -seed 42`. See the [benchmark methodology](docs/benchmarking/BASELINE.md) before interpreting or publishing results.
 
-See the [GitHub issues](https://github.com/0xMudit/x1-realtime-tracking/issues) for scoped stories and acceptance criteria. Contributors are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+## Contributing
 
-## What should I read next?
-
-- [Research and design brief](docs/RESEARCH_AND_DESIGN.md) — what public articles and papers teach us, what they do not establish, and the design questions X1 will answer.
-- [Benchmark methodology and smoke result](docs/benchmarking/BASELINE.md) — workload controls, metric definitions, and a measured local run with its limits.
-- [Architecture decisions](docs/adr/) — the rationale and consequences behind choices as they are made.
-- [Security policy](SECURITY.md) — how to report a vulnerability.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+Issues describe candidate stories and acceptance criteria. Please read [CONTRIBUTING.md](CONTRIBUTING.md), keep synthetic behavior clearly labeled, and do not present planning calculations as measured results. X1 is distributed under the MIT License; see [LICENSE](LICENSE).

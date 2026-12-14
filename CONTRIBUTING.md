@@ -17,6 +17,8 @@ Thanks for helping make X1 a useful, evidence-based systems project. A good cont
 4. Run `gofmt` on changed Go files and run the relevant checks before opening a pull request.
 5. Do not include credentials, personal location traces, or real user data. Use synthetic routes and fixtures.
 
+For the dashboard, use Node.js 20.9 or later and run `npm install`, `npm run dev`, and `npm run build` from the repository root. Use `go run ./cmd/x1` in a second terminal when working on the Go API. The browser capacity lab is an illustrative workload model; do not report its output as measured service capacity.
+
 ## Pull request checklist
 
 - [ ] The issue and acceptance criteria are addressed.

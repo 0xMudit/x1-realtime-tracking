@@ -3,9 +3,13 @@
 /x1.exe
 /bin/
 /dist/
+/out/
 coverage.out
 /work/
 /.vercel/
+/node_modules/
+/.next/
+/tsconfig.tsbuildinfo
 
 # Local configuration and secrets
 .env
