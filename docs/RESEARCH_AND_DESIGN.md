@@ -10,7 +10,11 @@ X1 studies the complete path from a device's location observation to a customer-
 
 For an active trip, accept location observations and make the newest useful observation available to the right subscriber quickly. Keep enough event history to explain, replay, and analyze what happened. Degrade clearly when the signal is stale or uncertain.
 
-This project focuses on **trip tracking**, not dispatch optimization, pricing, navigation, or a claim to Uber-scale operations. Those related problems may use geospatial systems, but they have different contracts and correctness criteria.
+This project focuses on **trip tracking**, not dispatch optimization, pricing, or navigation. It does not claim Uber-scale capacity. The dashboard includes a one-million-stream planning scenario to make the math and bottlenecks discussable; its assumptions are illustrative until a distributed implementation is measured. See [Capacity and Scale Design](architecture/CAPACITY_AND_SCALE.md).
+
+## Can X1 handle one million concurrent requests today?
+
+No. The Go API is one process with in-memory trip state, and the browser console simulates its own events. Also, one million open customer streams, one million active drivers, one million requests per second, and a burst of one million HTTP requests are different workloads. The [capacity model](architecture/CAPACITY_AND_SCALE.md) defines one explicit scenario, derives rates, and shows planning-only gateway and partition assumptions. X1 must not call that model a benchmark or production capacity result.
 
 ## Why is a GPS feed not just a sequence of database writes?
 
@@ -51,7 +55,7 @@ The [trajectory data management survey](https://arxiv.org/abs/2003.11547) review
 - Go HTTP API with payload size limits and coordinate/sensor-field validation.
 - Per-trip in-memory latest state, event-ID deduplication, and per-device increasing sequence checks.
 - SSE subscriptions that send a snapshot, then coalesce queued updates to the freshest point for slow consumers.
-- A browser simulator and map-like route display.
+- A Next.js/React dashboard with synthetic location simulation, scenario controls, and an illustrative capacity model.
 
 This is a single-process learning slice. State disappears on restart, subscribers are unauthenticated, and it cannot coordinate multiple service instances. It is not production-ready.
 
@@ -104,6 +108,8 @@ Dispatch matching, surge/pricing, turn-by-turn navigation, ML ETA prediction, co
 3. Brodsky, Uber Engineering, [H3: Uber's Hexagonal Hierarchical Spatial Index](https://www.uber.com/in/en/blog/h3/). Why a hierarchical hex grid helps spatial aggregation and marketplace analysis.
 4. Wang et al., [A Survey on Trajectory Data Management, Analytics, and Learning](https://arxiv.org/abs/2003.11547), ACM Computing Surveys. Trajectory processing and analytical problem space.
 5. Schmid, [Processing GeoStreams from Moving Objects with Data Stream Management Systems](https://ceur-ws.org/Vol-1882/paper12.pdf), VLDB PhD Workshop 2017. Stream windows, unknown future observations, and moving-object uncertainty.
+6. Ola Krutrim, [Navigating India: The Journey of Ola Maps](https://blog.olakrutrim.com/navigating-india-journey-of-ola-map/). Public overview of map data sources and anonymized vehicle pings; it does not specify Ola's ride-tracking API or SLA.
+7. Ola Engineering, [High performant real-time tracking on web](https://medium.com/%40TechAtOla/high-performant-real-time-tracking-on-web-using-google-map-1fd0f575c1b4). Client map rendering case study; it is not evidence for backend service capacity.
 
 ## What should change when new evidence arrives?
 

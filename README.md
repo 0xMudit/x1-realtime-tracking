@@ -6,17 +6,30 @@ A phone can lose signal halfway down a street. GPS can drift. Retries can duplic
 
 > **What works today?** A Go service accepts versioned GPS fixes, rejects invalid or old updates, keeps the latest trip state, and streams snapshots and live changes over Server-Sent Events. A built-in simulator drives the map without credentials or a mobile app. The current store is intentionally in-process; distributed durability and scale are planned work, not claims.
 
-## See it move
+## Open the dashboard
+
+```sh
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The Next.js dashboard uses React and shadcn/ui components, with an interactive synthetic tracking demo and an editable capacity model. No credentials or real location traces are needed.
+
+The Go API runs separately:
 
 ```sh
 go run ./cmd/x1
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The page starts with a browser simulation so the experience is immediate. On localhost, its simulator also posts fixes to the Go API and renders the trip's SSE stream; open a second tab to see another subscriber. The hosted static preview runs the same interactive scenarios client-side. Requires Go 1.23 or later for the API path.
+It listens on [http://localhost:8080](http://localhost:8080). The browser simulator is currently a frontend simulation; it does not imply that the dashboard is connected to distributed backend infrastructure.
 
 ## Why build this?
 
 This project explores the seam between **stream processing, geospatial data, and user-visible freshness**. It asks what happens when updates arrive late or twice, the driver's phone reconnects, one customer falls behind, and traffic grows beyond a single process. The goal is not to reproduce Uber's private architecture. It is to study public engineering lessons, make defensible design choices, and measure what this implementation can actually do.
+
+## What stack is used?
+
+The reviewer-facing dashboard is **Next.js 16 + React 19 + TypeScript**, with shadcn/ui open components, Radix primitives, Tailwind CSS 4 design tokens, and Recharts for live and capacity-model graphs. The tracking API is **Go** using the standard library, SSE, and an in-memory store today. Kafka, Redis, and PostgreSQL are proposed next steps—not dependencies hidden behind the demo.
 
 ## How does a location get to the map?
 
@@ -77,6 +90,7 @@ See the [GitHub issues](https://github.com/0xMudit/x1-realtime-tracking/issues) 
 
 - [Research and design brief](docs/RESEARCH_AND_DESIGN.md) — what public articles and papers teach us, what they do not establish, and the design questions X1 will answer.
 - [Architecture decisions](docs/adr/) — the rationale and consequences behind choices as they are made.
+- [Capacity and scale design](docs/architecture/CAPACITY_AND_SCALE.md) — the one-million-stream planning model, formulas, architecture, failure cases, and public industry evidence. It separates estimates from measured X1 capacity.
 - [Security policy](SECURITY.md) — how to report a vulnerability.
 
 ## License
