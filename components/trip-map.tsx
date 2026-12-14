@@ -70,7 +70,7 @@ export function TripMap({ tick }: { tick: number }) {
     const route = routeEntries[routeIndex][1];
     const positionIndex = Math.min(route.length - 1, Math.floor((step / vehicle.duration) * route.length));
     const [lon, lat] = route[positionIndex];
-    const destinationNotice = step <= 2;
+    const destinationNotice = step === 0;
     return {
       ...vehicle,
       tripNumber: cycle + 1,
@@ -79,6 +79,7 @@ export function TripMap({ tick }: { tick: number }) {
       notice: destinationNotice ? completionMessage(vehicle, cycle) : "",
     };
   }), [tick]);
+  const activeArrival = fleet.find((vehicle) => vehicle.notice);
 
   async function toggleFullscreen() {
     const shell = shellRef.current;
@@ -106,7 +107,7 @@ export function TripMap({ tick }: { tick: number }) {
             {vehicle.notice || `${vehicleName[vehicle.kind]} · trip ${vehicle.tripNumber}`}<br />
             {vehicle.routeName}
           </Tooltip>
-          {vehicle.notice && <Tooltip permanent direction="top" offset={[0, -18]} className="trip-complete-tooltip">📍 {vehicle.notice}</Tooltip>}
+          {vehicle.notice && vehicle.id === activeArrival?.id && <Tooltip permanent direction="top" offset={[0, -18]} className="trip-complete-tooltip">📍 {vehicle.notice}</Tooltip>}
         </Marker>)}
       </MapContainer>
       <div className="map-top-overlay">
