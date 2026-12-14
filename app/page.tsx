@@ -53,23 +53,23 @@ function MapPanel({ sequence, tick }: { sequence: number; tick: number }) {
   return (
     <div className="map-wrap" aria-label="Simulated route map">
       <svg viewBox="0 0 620 250" role="img" aria-label="Synthetic driver route through a city grid">
-        <rect width="620" height="250" fill="#efefed" />
-        <path d="M405 0h215v250H500c-30-25-13-54-38-78s-12-52-31-75-10-58-26-97z" fill="#e5ece8" />
-        <path d="M0 163c55-16 84 4 123-8s64-46 108-23 27 52 76 61 57 38 40 57H0z" fill="#e6ebe4" />
-        <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#fff" strokeWidth="17" />
-        <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#d9d9d6" strokeWidth="1.2" strokeDasharray="3 6" />
-        <path d="M244-15c-15 50 15 79-1 124s-21 87 2 150M-5 207c73-19 108-20 165 0s98 9 144-25 75-19 122-2 94 9 142-20 67-45 98-39" fill="none" stroke="#fff" strokeWidth="13" />
+        <rect width="620" height="250" fill="#202421" />
+        <path d="M405 0h215v250H500c-30-25-13-54-38-78s-12-52-31-75-10-58-26-97z" fill="#1c2924" />
+        <path d="M0 163c55-16 84 4 123-8s64-46 108-23 27 52 76 61 57 38 40 57H0z" fill="#202b22" />
+        <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#39413d" strokeWidth="17" />
+        <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#505651" strokeWidth="1.2" strokeDasharray="3 6" />
+        <path d="M244-15c-15 50 15 79-1 124s-21 87 2 150M-5 207c73-19 108-20 165 0s98 9 144-25 75-19 122-2 94 9 142-20 67-45 98-39" fill="none" stroke="#353b37" strokeWidth="13" />
         <path d="M92 170 Q146 135 168 152 T247 130 T329 109 T408 99 T493 88 T534 64" fill="none" stroke="#06c167" strokeWidth="4" strokeLinecap="round" strokeDasharray="4 8" />
         <text x="45" y="48" fill="#777" fontSize="9" fontFamily="Arial">PACIFIC HEIGHTS</text>
         <text x="259" y="69" fill="#777" fontSize="9" fontFamily="Arial">NOB HILL</text>
         <text x="467" y="196" fill="#777" fontSize="9" fontFamily="Arial">WATERFRONT</text>
-        <circle cx="92" cy="170" r="5" fill="#111" />
+        <circle cx="92" cy="170" r="5" fill="#f5f5f5" />
         <circle cx="534" cy="64" r="5" fill="#777" />
         <g className="map-dot" transform={`translate(${x} ${y})`}>
           <circle r="12" fill="#06c167" stroke="#fff" strokeWidth="4" />
           <circle r="2.5" fill="#111" />
         </g>
-        <text x="18" y="229" fill="#6e6e6e" fontSize="9" fontFamily="monospace">SYNTHETIC · FIX {String(sequence).padStart(4, "0")}</text>
+        <text x="18" y="229" fill="#b0b0b0" fontSize="9" fontFamily="monospace">SYNTHETIC · FIX {String(sequence).padStart(4, "0")}</text>
       </svg>
       <div className="map-tag"><strong>Trip X1-2048</strong>San Francisco · simulated route</div>
       <div className="map-legend"><span />Driver position · synthetic</div>
@@ -211,7 +211,7 @@ export default function Dashboard() {
               </Card>
               <Card className="chart-card panel-card">
                 <div className="panel-heading" style={{ padding: "0 0 8px" }}><div><h2>Freshness over time</h2><p>Client-side simulated receive age</p></div><Badge variant="outline"><Activity size={12} /> LIVE</Badge></div>
-                <div className="chart-wrap" style={{ height: 128 }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -16 }}><defs><linearGradient id="freshnessFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#06c167" stopOpacity={0.19} /><stop offset="95%" stopColor="#06c167" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#ededed" vertical={false} /><XAxis dataKey="second" tick={{ fontSize: 8, fill: "#888" }} axisLine={false} tickLine={false} interval={5} /><YAxis tick={{ fontSize: 8, fill: "#888" }} axisLine={false} tickLine={false} width={36} /><Tooltip contentStyle={{ borderRadius: 9, borderColor: "#eee", fontSize: 10 }} /><Area type="monotone" dataKey="freshness" stroke="#06a35a" strokeWidth={2} fill="url(#freshnessFill)" isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
+                <div className="chart-wrap" style={{ height: 128 }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -16 }}><defs><linearGradient id="freshnessFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#06c167" stopOpacity={0.19} /><stop offset="95%" stopColor="#06c167" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#303030" vertical={false} /><XAxis dataKey="second" tick={{ fontSize: 8, fill: "#969696" }} axisLine={false} tickLine={false} interval={5} /><YAxis tick={{ fontSize: 8, fill: "#969696" }} axisLine={false} tickLine={false} width={36} /><Tooltip contentStyle={{ background: "#1b1b1b", color: "#f5f5f5", borderRadius: 9, borderColor: "#383838", fontSize: 10 }} /><Area type="monotone" dataKey="freshness" stroke="#06c167" strokeWidth={2} fill="url(#freshnessFill)" isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
                 <div className="chart-caption"><span>0 ms</span><span>Freshness age · synthetic</span><span>3,000 ms</span></div>
               </Card>
             </div>
@@ -237,7 +237,7 @@ export default function Dashboard() {
               </Card>
               <Card className="chart-card panel-card">
                 <div className="panel-heading" style={{ padding: "0 0 8px" }}><div><h2>Traffic grows with active trips</h2><p>At the selected update interval</p></div><Badge variant="warning">MODEL</Badge></div>
-                <div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={planningCurve} margin={{ top: 10, right: 9, bottom: 0, left: -10 }}><defs><linearGradient id="ingestFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#111" stopOpacity={0.15} /><stop offset="95%" stopColor="#111" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#ededed" vertical={false} /><XAxis dataKey="label" tick={{ fontSize: 9, fill: "#777" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 9, fill: "#777" }} axisLine={false} tickLine={false} /><Tooltip contentStyle={{ borderRadius: 9, borderColor: "#eee", fontSize: 10 }} /><Area type="monotone" dataKey="ingress" name="Ingest · k req/s" stroke="#111" strokeWidth={2} fill="url(#ingestFill)" isAnimationActive={false} /><Area type="monotone" dataKey="streams" name="Streams · k" stroke="#06a35a" strokeWidth={2} fill="transparent" isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
+                <div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={planningCurve} margin={{ top: 10, right: 9, bottom: 0, left: -10 }}><defs><linearGradient id="ingestFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#eee" stopOpacity={0.15} /><stop offset="95%" stopColor="#eee" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#303030" vertical={false} /><XAxis dataKey="label" tick={{ fontSize: 9, fill: "#969696" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 9, fill: "#969696" }} axisLine={false} tickLine={false} /><Tooltip contentStyle={{ background: "#1b1b1b", color: "#f5f5f5", borderRadius: 9, borderColor: "#383838", fontSize: 10 }} /><Area type="monotone" dataKey="ingress" name="Ingest · k req/s" stroke="#eee" strokeWidth={2} fill="url(#ingestFill)" isAnimationActive={false} /><Area type="monotone" dataKey="streams" name="Streams · k" stroke="#06c167" strokeWidth={2} fill="transparent" isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
                 <div className="capacity-kpis"><div className="capacity-kpi"><span>Gateway replicas @ planning limit</span><strong>{formatNumber(gateways)}</strong></div><div className="capacity-kpi"><span>Partitions @ planning limit</span><strong>{formatNumber(partitions)}</strong></div></div>
               </Card>
             </div>
