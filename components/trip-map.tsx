@@ -85,6 +85,19 @@ function FollowVehicle({ vehicle, enabled }: { vehicle?: Vehicle; enabled: boole
   return null;
 }
 
+function ResizeMap() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      window.requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 export function TripMap() {
   const shellRef = useRef<HTMLDivElement>(null);
   const [clock, setClock] = useState({ now: 0, elapsed: 0 });
@@ -195,6 +208,7 @@ export function TripMap() {
 
   return <div ref={shellRef} className="trip-map-shell">
     <MapContainer center={[28.625, 77.228]} zoom={10} scrollWheelZoom className="trip-leaflet-map" zoomControl>
+      <ResizeMap />
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
       <FitFleet points={allPoints} />
       <FollowVehicle vehicle={selected} enabled={follow} />

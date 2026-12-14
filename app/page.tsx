@@ -70,9 +70,18 @@ export default function Dashboard() {
 
   useEffect(() => {
     const hash = () => setActiveSection(window.location.hash.slice(1) || "overview");
+    hash();
     window.addEventListener("hashchange", hash);
     return () => window.removeEventListener("hashchange", hash);
   }, []);
+
+  useEffect(() => {
+    const targetId = activeSection === "live" ? "overview" : activeSection;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeSection]);
 
   useEffect(() => {
     if (!running) return;
@@ -131,7 +140,6 @@ export default function Dashboard() {
   function goTo(id: string) {
     setActiveSection(id);
     setMobileMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     history.replaceState(null, "", `#${id}`);
   }
 
@@ -168,14 +176,14 @@ export default function Dashboard() {
 
         <main className="dashboard-content">
 
-          <section className="panel-grid" id="overview">
-            <span className="map-anchor" id="live" aria-hidden="true" />
+          <section className={`panel-grid ${activeSection === "live" ? "tracking-view" : ""}`} id="overview" style={{ display: activeSection === "overview" || activeSection === "live" ? "grid" : "none" }}>
+            <span className="map-anchor" id="live-map" aria-hidden="true" />
             <Card className="panel-card live-map-card">
               <TripMap />
             </Card>
           </section>
 
-          <section className="side-stack observability-panels" id="observability">
+          <section className="side-stack observability-panels" id="live" style={{ display: activeSection === "live" ? "grid" : "none" }}>
               <Card className="panel-card">
                 <div className="panel-heading"><div><h2>Failure scenario · synthetic</h2><p>Browser-side model only · these controls do not inject faults into the Go API</p></div><Siren size={17} color="#777" /></div>
                 <div className="scenario-controls">
@@ -197,7 +205,7 @@ export default function Dashboard() {
               </Card>
           </section>
 
-          <section className="section-block" id="capacity">
+          <section className="section-block" id="capacity" style={{ display: activeSection === "capacity" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><Gauge size={13} /> Capacity lab · scenario model</div><h2>What would one million streams require?</h2><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/architecture/CAPACITY_AND_SCALE.md" target="_blank" rel="noreferrer" className="capacity-doc-link">Open the assumptions and architecture notes <ArrowRight size={13} /></a></div><p>Change the workload and see the implied ingress, egress, and fleet size. These are planning assumptions, not measured production capacity.</p></div>
             <div className="capacity-layout">
               <Card className="panel-card">
@@ -232,7 +240,7 @@ export default function Dashboard() {
             </Card>
           </section>
 
-          <section className="section-block" id="architecture">
+          <section className="section-block" id="architecture" style={{ display: activeSection === "architecture" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><Layers3 size={13} /> Architecture · proposed evolution</div><h2>Separate the freshness path from the history path.</h2></div><p>The current Go prototype is a single process. This is the path X1 would implement and benchmark before making scale claims.</p></div>
             <div className="architecture-flow">
               {[
@@ -253,7 +261,7 @@ export default function Dashboard() {
             </Card>
           </section>
 
-          <section className="section-block" id="research">
+          <section className="section-block" id="research" style={{ display: activeSection === "research" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><BookOpen size={13} /> Public engineering notes</div><h2>Borrow principles. Verify the details.</h2></div><p>Company write-ups reveal useful patterns, but rarely the complete live-tracking implementation. X1 labels what is public, inferred, and still to be measured.</p></div>
             <Tabs defaultValue="uber" className="industry-tabs">
               <TabsList><TabsTrigger value="uber">Uber</TabsTrigger><TabsTrigger value="ola">Ola</TabsTrigger><TabsTrigger value="delivery">Delivery platforms</TabsTrigger></TabsList>
@@ -275,7 +283,7 @@ export default function Dashboard() {
             </Tabs>
           </section>
 
-          <section className="section-block" id="guarantees">
+          <section className="section-block" id="guarantees" style={{ display: activeSection === "architecture" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><ShieldCheck size={13} /> What X1 addresses</div><h2>Make the failure mode visible.</h2></div><p>These are engineering properties to implement and verify—not claims that a single-process demo has solved them at production scale.</p></div>
             <div className="insight-grid">
               <Card className="insight-card"><Badge variant="outline">01 · ORDER</Badge><h3>Retries and reordered packets</h3><p>Stable event identity plus a session-scoped sequence watermark gives duplicate and stale fixes explicit outcomes.</p></Card>
@@ -287,7 +295,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <footer className="footer"><span>© 2026 X1 Kashmir · synthetic data only</span><div className="footer-links"><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/RESEARCH_AND_DESIGN.md" target="_blank" rel="noreferrer">Research brief</a><a href="https://github.com/0xMudit/x1-realtime-tracking/issues" target="_blank" rel="noreferrer">Roadmap</a><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer">GitHub</a></div></footer>
+          <footer className="footer" style={{ display: activeSection === "research" ? "flex" : "none" }}><span>© 2026 X1 Kashmir · synthetic data only</span><div className="footer-links"><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/RESEARCH_AND_DESIGN.md" target="_blank" rel="noreferrer">Research brief</a><a href="https://github.com/0xMudit/x1-realtime-tracking/issues" target="_blank" rel="noreferrer">Roadmap</a><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer">GitHub</a></div></footer>
         </main>
       </div>
     </div>

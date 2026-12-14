@@ -107,6 +107,7 @@ button { cursor: pointer; }
 .heading-meta { display: flex; flex-wrap: wrap; justify-content: end; gap: 7px; }
 .panel-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; align-items: stretch; }
 .panel-grid#overview { position: relative; height: calc(100svh - 68px); min-height: 520px; gap: 0; }
+.panel-grid#overview.tracking-view { height: min(68svh,680px); min-height: 500px; }
 .map-anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; }
 .live-map-card { height: 100%; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .live-map-card > .trip-map-shell,.live-map-card > .trip-map-loading { height: 100%; min-height: 100%; margin: 0; border: 0; border-radius: 0; }
@@ -316,6 +317,7 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
   .top-status .status-dot { width: 9px; height: 9px; }
   .dashboard-content { padding: 0 0 36px; }
   .panel-grid#overview { height: calc(100svh - 56px); min-height: 460px; }
+  .panel-grid#overview.tracking-view { height: 58svh; min-height: 440px; }
   .architecture-flow { grid-template-columns: 1fr 1fr; }
   .page-heading h1 { font-size: 35px; }
   .page-heading p { font-size: 12px; }
