@@ -60,16 +60,16 @@ function MapPanel({ sequence, tick }: { sequence: number; tick: number }) {
         <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#505651" strokeWidth="1.2" strokeDasharray="3 6" />
         <path d="M244-15c-15 50 15 79-1 124s-21 87 2 150M-5 207c73-19 108-20 165 0s98 9 144-25 75-19 122-2 94 9 142-20 67-45 98-39" fill="none" stroke="#353b37" strokeWidth="13" />
         <path d="M92 170 Q146 135 168 152 T247 130 T329 109 T408 99 T493 88 T534 64" fill="none" stroke="#06c167" strokeWidth="4" strokeLinecap="round" strokeDasharray="4 8" />
-        <text x="45" y="48" fill="#777" fontSize="9" fontFamily="Arial">PACIFIC HEIGHTS</text>
-        <text x="259" y="69" fill="#777" fontSize="9" fontFamily="Arial">NOB HILL</text>
-        <text x="467" y="196" fill="#777" fontSize="9" fontFamily="Arial">WATERFRONT</text>
+        <text x="45" y="48" fill="#777" fontSize="9" fontFamily="var(--font-sans)">PACIFIC HEIGHTS</text>
+        <text x="259" y="69" fill="#777" fontSize="9" fontFamily="var(--font-sans)">NOB HILL</text>
+        <text x="467" y="196" fill="#777" fontSize="9" fontFamily="var(--font-sans)">WATERFRONT</text>
         <circle cx="92" cy="170" r="5" fill="#f5f5f5" />
         <circle cx="534" cy="64" r="5" fill="#777" />
         <g className="map-dot" transform={`translate(${x} ${y})`}>
           <circle r="12" fill="#06c167" stroke="#fff" strokeWidth="4" />
           <circle r="2.5" fill="#111" />
         </g>
-        <text x="18" y="229" fill="#b0b0b0" fontSize="9" fontFamily="monospace">SYNTHETIC · FIX {String(sequence).padStart(4, "0")}</text>
+        <text x="18" y="229" fill="#b0b0b0" fontSize="9" fontFamily="var(--font-mono)">SYNTHETIC · FIX {String(sequence).padStart(4, "0")}</text>
       </svg>
       <div className="map-tag"><strong>Trip X1-2048</strong>San Francisco · simulated route</div>
       <div className="map-legend"><span />Driver position · synthetic</div>
