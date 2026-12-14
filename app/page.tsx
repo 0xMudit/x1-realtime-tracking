@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   Activity, ArrowRight, BookOpen, Boxes,
-  Check, ChevronRight, CircleHelp, Code2, Database, ExternalLink,
-  Gauge, Layers3, MapPinned, Network, Pause, Play, Radio,
-  ShieldCheck, Signal, Siren, Zap,
+  CircleHelp, Code2, Database, ExternalLink,
+  Gauge, Layers3, MapPinned, Network, Pause, Play,
+  ShieldCheck, Signal, Siren, Zap, Menu, X, PanelLeftClose, PanelLeftOpen,
+  CarFront,
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -28,7 +30,6 @@ type StreamEvent = { id: number; name: string; detail: string; time: string; tim
 type MetricPoint = { second: string; freshness: number };
 
 const navItems = [
-  { id: "overview", label: "Overview", icon: Gauge },
   { id: "live", label: "Live tracking", icon: MapPinned },
   { id: "capacity", label: "Capacity lab", icon: Activity },
   { id: "architecture", label: "Architecture", icon: Network },
@@ -53,7 +54,9 @@ function formatNumber(value: number) {
 }
 
 export default function Dashboard() {
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState("live");
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scenario, setScenario] = useState<Scenario>("normal");
   const [running, setRunning] = useState(true);
   const tickRef = useRef(0);
@@ -67,10 +70,24 @@ export default function Dashboard() {
   const [storedBytes, setStoredBytes] = useState(768);
 
   useEffect(() => {
-    const hash = () => setActiveSection(window.location.hash.slice(1) || "overview");
+    const hash = () => {
+      const section = window.location.hash.slice(1);
+      const validSection = navItems.some((item) => item.id === section);
+      const nextSection = !section || section === "overview" || !validSection ? "live" : section;
+      if (section !== nextSection) history.replaceState(null, "", `#${nextSection}`);
+      setActiveSection(nextSection);
+    };
+    hash();
     window.addEventListener("hashchange", hash);
     return () => window.removeEventListener("hashchange", hash);
   }, []);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(activeSection)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeSection]);
 
   useEffect(() => {
     if (!running) return;
@@ -128,14 +145,15 @@ export default function Dashboard() {
 
   function goTo(id: string) {
     setActiveSection(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setMobileMenuOpen(false);
     history.replaceState(null, "", `#${id}`);
   }
 
   return (
-    <div className="dashboard" id="overview">
+    <div className={`dashboard ${sidebarExpanded ? "sidebar-expanded" : "sidebar-collapsed"} ${mobileMenuOpen ? "mobile-menu-open" : ""}`} id="workspace">
       <aside className="sidebar" aria-label="Primary navigation">
-        <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); goTo("overview"); }}>
+        <button className="sidebar-toggle" aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)}>{sidebarExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}</button>
+        <a className="brand" href="#live" onClick={(event) => { event.preventDefault(); goTo("live"); }}>
           <span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Tracking lab</span></span>
         </a>
         <div className="nav-label">Workspace</div>
@@ -145,6 +163,7 @@ export default function Dashboard() {
               <Icon aria-hidden="true" /><span>{label}</span>
             </a>
           ))}
+          <Link className="side-link" href="/demo"><CarFront aria-hidden="true" /><span>Ride demo</span></Link>
         </nav>
         <div className="nav-label">Project</div>
         <nav className="side-nav">
@@ -153,32 +172,21 @@ export default function Dashboard() {
         </nav>
         <div className="sidebar-bottom"><Badge variant="success"><span className="status-dot" /> Synthetic environment</Badge><p>No real driver locations or customer data are used in this demo.</p></div>
       </aside>
+      {mobileMenuOpen && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} /><strong>{navItems.find((item) => item.id === activeSection)?.label ?? "Overview"}</strong></div>
-          <div className="top-actions"><Badge variant="outline">X1 · KASHMIR</Badge><span className="top-status"><span className="status-dot" />SIMULATION {running ? "RUNNING" : "PAUSED"}</span><Button variant="outline" size="sm" asChild><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer"><Code2 size={14} /> GitHub</a></Button></div>
-        </header>
+        <Button className="mobile-menu-toggle" variant="outline" size="icon" aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((value) => !value)}>{mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}</Button>
 
-        <main className="dashboard-content">
-          <section className="page-heading">
-            <div><div className="eyebrow"><Radio size={13} /> Real-time mobility observability</div><h1>Tracking is a systems problem.</h1><p>Follow one synthetic location event through freshness, ordering, fanout, and the capacity model. Every number is labeled as measured or illustrative.</p></div>
-            <div className="heading-meta"><Badge variant="outline"><Check size={12} /> Event ordering</Badge><Badge variant="outline"><Check size={12} /> Freshness</Badge><Badge variant="outline"><Check size={12} /> Backpressure</Badge></div>
+        <main className={`dashboard-content ${activeSection === "live" ? "live-view" : ""}`}>
+
+          <section className="panel-grid live-map-view" id="live" style={{ display: activeSection === "live" ? "grid" : "none" }}>
+            <span className="map-anchor" id="live-map" aria-hidden="true" />
+            <Card className="panel-card live-map-card">
+              <TripMap />
+            </Card>
           </section>
 
-          <section className="panel-grid" id="live">
-            <Card className="panel-card">
-              <div className="panel-heading"><div><h2>Live Delhi fleet</h2><p>30 synthetic vehicles · 5 sectors · each follows its own cached OpenStreetMap road route</p></div><Badge variant="success"><span className="status-dot" /> Fleet simulation live</Badge></div>
-              <TripMap />
-              <div className="metric-row">
-                <div className="metric-cell"><span className="metric-label">Fleet size · synthetic</span><strong className="metric-value">30</strong><span className="metric-sub">5 cabs · 5 autos · 5 buses · 15 bikes</span></div>
-                <div className="metric-cell"><span className="metric-label">Operating zones</span><strong className="metric-value">5 × 6</strong><span className="metric-sub">Balanced sector assignment</span></div>
-                <div className="metric-cell"><span className="metric-label">Cached road routes</span><strong className="metric-value">30</strong><span className="metric-sub">OSRM geometry · not fetched per tick</span></div>
-                <div className="metric-cell"><span className="metric-label">Motion clock</span><strong className="metric-value">Elapsed time</strong><span className="metric-sub">Speed selectable from 1× to 10×</span></div>
-              </div>
-            </Card>
-
-            <div className="side-stack">
+          <section className="side-stack observability-panels" id="monitoring-panels" style={{ display: activeSection === "live" ? "grid" : "none" }}>
               <Card className="panel-card">
                 <div className="panel-heading"><div><h2>Failure scenario · synthetic</h2><p>Browser-side model only · these controls do not inject faults into the Go API</p></div><Siren size={17} color="#777" /></div>
                 <div className="scenario-controls">
@@ -198,10 +206,9 @@ export default function Dashboard() {
                 <div className="chart-wrap" style={{ height: 128 }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -16 }}><defs><linearGradient id="freshnessFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#06c167" stopOpacity={0.19} /><stop offset="95%" stopColor="#06c167" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#303030" vertical={false} /><XAxis dataKey="second" tick={{ fontSize: 8, fill: "#969696" }} axisLine={false} tickLine={false} interval={5} /><YAxis tick={{ fontSize: 8, fill: "#969696" }} axisLine={false} tickLine={false} width={36} /><Tooltip contentStyle={{ background: "#1b1b1b", color: "#f5f5f5", borderRadius: 9, borderColor: "#383838", fontSize: 10 }} /><Area type="monotone" dataKey="freshness" stroke="#06c167" strokeWidth={2} fill="url(#freshnessFill)" isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
                 <div className="chart-caption"><span>0 ms</span><span>Freshness age · synthetic</span><span>3,000 ms</span></div>
               </Card>
-            </div>
           </section>
 
-          <section className="section-block" id="capacity">
+          <section className="section-block" id="capacity" style={{ display: activeSection === "capacity" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><Gauge size={13} /> Capacity lab · scenario model</div><h2>What would one million streams require?</h2><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/architecture/CAPACITY_AND_SCALE.md" target="_blank" rel="noreferrer" className="capacity-doc-link">Open the assumptions and architecture notes <ArrowRight size={13} /></a></div><p>Change the workload and see the implied ingress, egress, and fleet size. These are planning assumptions, not measured production capacity.</p></div>
             <div className="capacity-layout">
               <Card className="panel-card">
@@ -236,7 +243,7 @@ export default function Dashboard() {
             </Card>
           </section>
 
-          <section className="section-block" id="architecture">
+          <section className="section-block" id="architecture" style={{ display: activeSection === "architecture" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><Layers3 size={13} /> Architecture · proposed evolution</div><h2>Separate the freshness path from the history path.</h2></div><p>The current Go prototype is a single process. This is the path X1 would implement and benchmark before making scale claims.</p></div>
             <div className="architecture-flow">
               {[
@@ -257,7 +264,7 @@ export default function Dashboard() {
             </Card>
           </section>
 
-          <section className="section-block" id="research">
+          <section className="section-block" id="research" style={{ display: activeSection === "research" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><BookOpen size={13} /> Public engineering notes</div><h2>Borrow principles. Verify the details.</h2></div><p>Company write-ups reveal useful patterns, but rarely the complete live-tracking implementation. X1 labels what is public, inferred, and still to be measured.</p></div>
             <Tabs defaultValue="uber" className="industry-tabs">
               <TabsList><TabsTrigger value="uber">Uber</TabsTrigger><TabsTrigger value="ola">Ola</TabsTrigger><TabsTrigger value="delivery">Delivery platforms</TabsTrigger></TabsList>
@@ -279,7 +286,7 @@ export default function Dashboard() {
             </Tabs>
           </section>
 
-          <section className="section-block" id="guarantees">
+          <section className="section-block" id="guarantees" style={{ display: activeSection === "architecture" ? "block" : "none" }}>
             <div className="section-heading"><div><div className="eyebrow"><ShieldCheck size={13} /> What X1 addresses</div><h2>Make the failure mode visible.</h2></div><p>These are engineering properties to implement and verify—not claims that a single-process demo has solved them at production scale.</p></div>
             <div className="insight-grid">
               <Card className="insight-card"><Badge variant="outline">01 · ORDER</Badge><h3>Retries and reordered packets</h3><p>Stable event identity plus a session-scoped sequence watermark gives duplicate and stale fixes explicit outcomes.</p></Card>
@@ -291,7 +298,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <footer className="footer"><span>© 2026 X1 Kashmir · synthetic data only</span><div className="footer-links"><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/RESEARCH_AND_DESIGN.md" target="_blank" rel="noreferrer">Research brief</a><a href="https://github.com/0xMudit/x1-realtime-tracking/issues" target="_blank" rel="noreferrer">Roadmap</a><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer">GitHub</a></div></footer>
+          <footer className="footer" style={{ display: activeSection === "research" ? "flex" : "none" }}><span>© 2026 X1 Kashmir · synthetic data only</span><div className="footer-links"><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/RESEARCH_AND_DESIGN.md" target="_blank" rel="noreferrer">Research brief</a><a href="https://github.com/0xMudit/x1-realtime-tracking/issues" target="_blank" rel="noreferrer">Roadmap</a><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer">GitHub</a></div></footer>
         </main>
       </div>
     </div>
