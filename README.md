@@ -134,6 +134,8 @@ For the Android companion, follow [`mobile/README.md`](mobile/README.md). It has
 
 Start at the [documentation index](docs/README.md). It links the architecture and scale notes, research brief, fleet simulation details, API decisions, ride-demo walkthrough, and contribution guides. For a reviewer tour, see the [demo runbook](docs/demo/README.md).
 
+To establish a local baseline, run `go run ./cmd/loadgen -trips 10 -interval 1s -jitter 200ms -duration 60s -subscribers 1 -reconnect-burst 5 -seed 42`. See the [benchmark methodology](docs/benchmarking/BASELINE.md) before interpreting or publishing results.
+
 ## Contributing
 
 Issues describe candidate stories and acceptance criteria. Please read [CONTRIBUTING.md](CONTRIBUTING.md), keep synthetic behavior clearly labeled, and do not present planning calculations as measured results. X1 is distributed under the MIT License; see [LICENSE](LICENSE).

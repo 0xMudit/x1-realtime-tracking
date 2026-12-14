@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,8 +34,9 @@ type tripState struct {
 }
 
 type memoryStore struct {
-	mu    sync.Mutex
-	trips map[string]*tripState
+	mu        sync.Mutex
+	trips     map[string]*tripState
+	coalesced uint64
 }
 
 func newMemoryStore() *memoryStore { return &memoryStore{trips: make(map[string]*tripState)} }
@@ -63,6 +65,7 @@ func (s *memoryStore) accept(tripID string, loc Location) error {
 		select {
 		case ch <- loc:
 		default:
+			s.coalesced++
 			select {
 			case <-ch:
 			default:
@@ -74,6 +77,17 @@ func (s *memoryStore) accept(tripID string, loc Location) error {
 		}
 	}
 	return nil
+}
+
+func (s *memoryStore) stats() (activeTrips, activeSubscribers int, coalesced uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	activeTrips = len(s.trips)
+	coalesced = s.coalesced
+	for _, state := range s.trips {
+		activeSubscribers += len(state.subs)
+	}
+	return
 }
 
 func (s *memoryStore) subscribe(tripID string) (Location, <-chan Location, func()) {
@@ -102,11 +116,23 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", s.home)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /internal/benchmark-stats", s.benchmarkStats)
 	mux.HandleFunc("POST /v1/trips/{tripID}/locations", s.ingest)
 	mux.HandleFunc("GET /v1/trips/{tripID}/events", s.events)
 	addr := ":8080"
 	log.Printf("X1 tracking demo listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, logRequests(mux)))
+}
+
+func (s *server) benchmarkStats(w http.ResponseWriter, _ *http.Request) {
+	trips, subscribers, coalesced := s.store.stats()
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"active_trips": trips, "active_subscribers": subscribers, "coalesced_updates_total": coalesced,
+		"heap_alloc_bytes": memory.HeapAlloc, "heap_sys_bytes": memory.HeapSys, "goroutines": runtime.NumGoroutine(),
+	})
 }
 
 func (s *server) ingest(w http.ResponseWriter, r *http.Request) {

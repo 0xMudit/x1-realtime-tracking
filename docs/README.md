@@ -16,6 +16,7 @@ This index separates the working demo, implemented API behavior, design proposal
 | Understand the synthetic Delhi fleet | [Delhi fleet simulation](architecture/DELHI_FLEET_SIMULATION.md) |
 | Understand location, geocoding, and routing | [Location-aware fleet design](architecture/LOCATION_AWARE_FLEET.md) |
 | Review workload formulas and scale risks | [Capacity and scale design](architecture/CAPACITY_AND_SCALE.md) |
+| Run a reproducible Go service load test | [Benchmark methodology and smoke result](benchmarking/BASELINE.md) |
 | Read the research basis | [Research and design brief](RESEARCH_AND_DESIGN.md) |
 | Help contribute | [Contributing](../CONTRIBUTING.md) · [Code of Conduct](../CODE_OF_CONDUCT.md) · [Security](../SECURITY.md) |
 
