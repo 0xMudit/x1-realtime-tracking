@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Activity, ArrowRight, BookOpen, Boxes,
-  ChevronRight, CircleHelp, Code2, Database, ExternalLink,
+  CircleHelp, Code2, Database, ExternalLink,
   Gauge, Layers3, MapPinned, Network, Pause, Play,
   ShieldCheck, Signal, Siren, Zap, Menu, X, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
@@ -28,7 +28,6 @@ type StreamEvent = { id: number; name: string; detail: string; time: string; tim
 type MetricPoint = { second: string; freshness: number };
 
 const navItems = [
-  { id: "overview", label: "Overview", icon: Gauge },
   { id: "live", label: "Live tracking", icon: MapPinned },
   { id: "capacity", label: "Capacity lab", icon: Activity },
   { id: "architecture", label: "Architecture", icon: Network },
@@ -53,7 +52,7 @@ function formatNumber(value: number) {
 }
 
 export default function Dashboard() {
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState("live");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scenario, setScenario] = useState<Scenario>("normal");
@@ -69,16 +68,21 @@ export default function Dashboard() {
   const [storedBytes, setStoredBytes] = useState(768);
 
   useEffect(() => {
-    const hash = () => setActiveSection(window.location.hash.slice(1) || "overview");
+    const hash = () => {
+      const section = window.location.hash.slice(1);
+      const validSection = navItems.some((item) => item.id === section);
+      const nextSection = !section || section === "overview" || !validSection ? "live" : section;
+      if (section !== nextSection) history.replaceState(null, "", `#${nextSection}`);
+      setActiveSection(nextSection);
+    };
     hash();
     window.addEventListener("hashchange", hash);
     return () => window.removeEventListener("hashchange", hash);
   }, []);
 
   useEffect(() => {
-    const targetId = activeSection === "live" ? "overview" : activeSection;
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById(activeSection)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [activeSection]);
@@ -147,7 +151,7 @@ export default function Dashboard() {
     <div className={`dashboard ${sidebarExpanded ? "sidebar-expanded" : "sidebar-collapsed"} ${mobileMenuOpen ? "mobile-menu-open" : ""}`} id="workspace">
       <aside className="sidebar" aria-label="Primary navigation">
         <button className="sidebar-toggle" aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)}>{sidebarExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}</button>
-        <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); goTo("overview"); }}>
+        <a className="brand" href="#live" onClick={(event) => { event.preventDefault(); goTo("live"); }}>
           <span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Tracking lab</span></span>
         </a>
         <div className="nav-label">Workspace</div>
@@ -168,22 +172,18 @@ export default function Dashboard() {
       {mobileMenuOpen && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <div className="main-shell">
-        <header className="topbar">
-          <Button className="mobile-menu-toggle" variant="ghost" size="icon" aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((value) => !value)}>{mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}</Button>
-          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} /><strong>{navItems.find((item) => item.id === activeSection)?.label ?? "Overview"}</strong></div>
-          <div className="top-actions"><Badge variant="outline">X1 · KASHMIR</Badge><span className="top-status"><span className="status-dot" />SIMULATION {running ? "RUNNING" : "PAUSED"}</span><Button variant="outline" size="sm" asChild><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer"><Code2 size={14} /> GitHub</a></Button></div>
-        </header>
+        <Button className="mobile-menu-toggle" variant="outline" size="icon" aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((value) => !value)}>{mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}</Button>
 
-        <main className="dashboard-content">
+        <main className={`dashboard-content ${activeSection === "live" ? "live-view" : ""}`}>
 
-          <section className={`panel-grid ${activeSection === "live" ? "tracking-view" : ""}`} id="overview" style={{ display: activeSection === "overview" || activeSection === "live" ? "grid" : "none" }}>
+          <section className="panel-grid live-map-view" id="live" style={{ display: activeSection === "live" ? "grid" : "none" }}>
             <span className="map-anchor" id="live-map" aria-hidden="true" />
             <Card className="panel-card live-map-card">
               <TripMap />
             </Card>
           </section>
 
-          <section className="side-stack observability-panels" id="live" style={{ display: activeSection === "live" ? "grid" : "none" }}>
+          <section className="side-stack observability-panels" id="monitoring-panels" style={{ display: activeSection === "live" ? "grid" : "none" }}>
               <Card className="panel-card">
                 <div className="panel-heading"><div><h2>Failure scenario · synthetic</h2><p>Browser-side model only · these controls do not inject faults into the Go API</p></div><Siren size={17} color="#777" /></div>
                 <div className="scenario-controls">

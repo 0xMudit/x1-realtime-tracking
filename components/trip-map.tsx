@@ -100,7 +100,7 @@ export function TripMap() {
   const [clock, setClock] = useState({ now: 0, elapsed: 0 });
   const simulationElapsed = useRef(0);
   const lastWallTime = useRef(0);
-  const [speedFactor, setSpeedFactor] = useState(5);
+  const [speedFactor, setSpeedFactor] = useState(2);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>("BIKE-05");
@@ -108,9 +108,9 @@ export function TripMap() {
   const [kindFilter, setKindFilter] = useState<Kind[]>(kinds);
   const [sectorFilter, setSectorFilter] = useState<string[]>(sectorNames);
   const [showRoutes, setShowRoutes] = useState(true);
-  const [showEnds, setShowEnds] = useState(false);
-  const [showTrail, setShowTrail] = useState(false);
-  const [showHeat, setShowHeat] = useState(false);
+  const [showEnds, setShowEnds] = useState(true);
+  const [showTrail, setShowTrail] = useState(true);
+  const [showHeat, setShowHeat] = useState(true);
   const [follow, setFollow] = useState(false);
   const [history, setHistory] = useState<Record<string, [number, number][]>>({});
   const historyRef = useRef<Record<string, [number, number][]>>({});
