@@ -43,13 +43,79 @@ function sample(route: RouteData, rawProgress: number, direction: 1 | -1) {
   return { point: [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part] as [number, number], heading: (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360 };
 }
 function vehicleArt(kind: Kind, color: string) {
-  const defs = `<defs><linearGradient id="paint-${kind}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#263039"/><stop offset=".14" stop-color="${color}"/><stop offset=".45" stop-color="#fff" stop-opacity=".78"/><stop offset=".61" stop-color="${color}"/><stop offset=".88" stop-color="${color}"/><stop offset="1" stop-color="#263039"/></linearGradient><linearGradient id="glass-${kind}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#334b58"/><stop offset=".42" stop-color="#15252e"/><stop offset=".7" stop-color="#273d47"/><stop offset="1" stop-color="#10191e"/></linearGradient><linearGradient id="glass-glint-${kind}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#effaff" stop-opacity=".72"/><stop offset=".4" stop-color="#b8e8f6" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="rubber-${kind}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#080b0d"/><stop offset=".5" stop-color="#42494a"/><stop offset="1" stop-color="#080b0d"/></linearGradient><filter id="soft-shadow-${kind}" x="-50%" y="-30%" width="200%" height="190%"><feGaussianBlur stdDeviation="1.8"/></filter></defs>`;
-  if (kind === "cab") return `<svg class="vehicle-art vehicle-art-cab" viewBox="0 0 40 60" aria-hidden="true">${defs}<ellipse cx="22" cy="34" rx="13" ry="22" fill="#000" opacity=".66" filter="url(#soft-shadow-${kind})"/><g><path d="M11 9 14 5.5Q20 1 26 5.5L29 9l5 9 2 9v20q0 7-7 8H12q-7-1-7-8V27l2-9z" fill="url(#paint-${kind})" stroke="#9aa6aa" stroke-width="1.2"/><path d="M11 17 14 9q1-3 6-3t6 3l3 8z" fill="url(#glass-${kind})" stroke="#83969c" stroke-width="1"/><path d="m13 15 4-7q1-1 3-1v8z" fill="url(#glass-glint-${kind})" opacity=".58"/><path d="M11 19h18l2 7H9z" fill="#f8fcfc" stroke="#b7c3c6" stroke-width=".8"/><path d="M10 29h20v10H10z" fill="url(#glass-${kind})" stroke="#718087" stroke-width="1"/><path d="M12 30h6v7h-6z" fill="url(#glass-glint-${kind})" opacity=".45"/><path d="M12 42h16l-2 5H14z" fill="url(#glass-${kind})" stroke="#89999d" stroke-width=".8"/><path d="M9 28h22M11 40h18" stroke="#fff" stroke-opacity=".72" stroke-width=".8"/><path d="M5 19h3v8H5zm27 0h3v8h-3z" fill="url(#rubber-${kind})" stroke="#81898a" stroke-width=".65"/><path d="M8 12 5 14M32 12l3 2" stroke="#d6e0e1" stroke-width="1.7" stroke-linecap="round"/><path d="M7 47h4v3H7zm22 0h4v3h-4z" fill="#df4e4b" stroke="#ffd2be" stroke-width=".6"/><path d="M12 53h16" stroke="#dce6e6" stroke-width="1"/><path d="M17 17h6v2h-6z" fill="#dce5e5" stroke="#93a2a3" stroke-width=".6"/></g></svg>`;
-  if (kind === "auto") return `<svg class="vehicle-art vehicle-art-auto" viewBox="0 0 40 60" aria-hidden="true">${defs}<ellipse cx="22" cy="35" rx="14" ry="21" fill="#000" opacity=".66" filter="url(#soft-shadow-${kind})"/><path d="M17 6q3-4 6 0l4 6 6 7 2 9v17q0 8-8 9H13q-8-1-8-9V28l2-9 6-7z" fill="url(#paint-${kind})" stroke="#087747" stroke-width="1.3"/><path d="M11 17 15 8q5-4 10 0l5 9v5H10z" fill="#f0c83d" stroke="#fff0a2" stroke-width="1"/><path d="M13 18 16 10q4-3 8 0l4 8v4H12z" fill="url(#glass-${kind})" stroke="#d4e9df" stroke-width="1"/><path d="m15 17 3-6h3v7h-7z" fill="url(#glass-glint-${kind})" opacity=".5"/><path d="M11 26q0-2 3-2h12q3 0 3 2v13H11z" fill="url(#glass-${kind})" stroke="#e0f0e8" stroke-width="1"/><path d="M13 27h5v10h-5z" fill="url(#glass-glint-${kind})" opacity=".42"/><path d="M9 41h22v4H9z" fill="#d8e6de" stroke="#fff" stroke-width=".65"/><path d="M4 26h4v10H4zm28 0h4v10h-4z" fill="url(#rubber-${kind})" stroke="#7d8b84" stroke-width=".6"/><path d="M8 18h4v4H8zm20 0h4v4h-4z" fill="#f7fff8"/><path d="M12 50h4v2h-4zm12 0h4v2h-4z" fill="#e24f46"/><path d="M16 5h8" stroke="#eafff2" stroke-width="1.2" stroke-linecap="round"/><path d="M9 43h22" stroke="#fff" stroke-opacity=".64" stroke-width=".8"/></svg>`;
-  if (kind === "bus") return `<svg class="vehicle-art vehicle-art-bus" viewBox="0 0 44 62" aria-hidden="true">${defs}<ellipse cx="24" cy="36" rx="17" ry="23" fill="#000" opacity=".68" filter="url(#soft-shadow-${kind})"/><path d="M11 4h22q6 0 6 7v39q0 7-7 7H12q-7 0-7-7V11q0-7 6-7Z" fill="url(#paint-${kind})" stroke="#8f1e1b" stroke-width="1.4"/><path d="M10 11q0-3 4-3h13v10H9z" fill="url(#glass-${kind})" stroke="#f5c8c5" stroke-width=".9"/><path d="M29 8h3q3 0 3 3v7h-6z" fill="url(#glass-${kind})" stroke="#f5c8c5" stroke-width=".9"/><path d="m11 10 7-1v7h-9z" fill="url(#glass-glint-${kind})" opacity=".5"/><path d="M9 21h7v12H9zm9 0h7v12h-7zm9 0h7v12h-7z" fill="url(#glass-${kind})" stroke="#f0a19e" stroke-width=".75"/><path d="M10 22h3v9h-3zm9 0h3v9h-3zm9 0h3v9h-3z" fill="url(#glass-glint-${kind})" opacity=".36"/><path d="M9 36h26v6H9z" fill="#fff0ef" stroke="#fff" stroke-width=".75"/><path d="M10 45h24v3H10z" fill="#902523" stroke="#d78883" stroke-width=".65"/><path d="M3 10h4v7H3zm34 0h4v7h-4zM3 22h4v7H3zm34 0h4v7h-4zM3 34h4v7H3zm34 0h4v7h-4zM3 45h4v7H3zm34 0h4v7h-4z" fill="url(#rubber-${kind})" stroke="#8a999e" stroke-width=".6"/><path d="M8 12h3v3H8zm0 12h3v3H8zm0 12h3v3H8zm0 11h3v3H8zm22-35h3v3h-3zm0 12h3v3h-3zm0 12h3v3h-3zm0 11h3v3h-3z" fill="#111719" stroke="#9ba3a4" stroke-width=".6"/><circle cx="9.5" cy="13.5" r="1" fill="#aeb6b7"/><circle cx="9.5" cy="25.5" r="1" fill="#aeb6b7"/><circle cx="9.5" cy="37.5" r="1" fill="#aeb6b7"/><circle cx="9.5" cy="48.5" r="1" fill="#aeb6b7"/><circle cx="31.5" cy="13.5" r="1" fill="#aeb6b7"/><circle cx="31.5" cy="25.5" r="1" fill="#aeb6b7"/><circle cx="31.5" cy="37.5" r="1" fill="#aeb6b7"/><circle cx="31.5" cy="48.5" r="1" fill="#aeb6b7"/><path d="M11 4h21" stroke="#fff3f2" stroke-width="1.3"/><path d="M11 54h5v2h-5zm17 0h5v2h-5z" fill="#ed4f49"/><path d="M10 19h24" stroke="#fff" stroke-opacity=".8" stroke-width=".8"/></svg>`;
-  return `<svg class="vehicle-art vehicle-art-bike" viewBox="0 0 34 62" aria-hidden="true">${defs}<ellipse cx="19" cy="37" rx="10" ry="23" fill="#000" opacity=".7" filter="url(#soft-shadow-${kind})"/><path d="M17 3q4 0 4 5v5l5 8 3 10v17q0 8-12 8T5 48V31l3-10 5-8V8q0-5 4-5Z" fill="#101519" stroke="#07090a" stroke-width="1.5"/><path d="M14 7q0-2 3-2t3 2v6h-6z" fill="#d8e6ed" stroke="#fff" stroke-width=".7"/><path d="M13 15h8l4 7-3 6H12l-3-6z" fill="url(#paint-${kind})" stroke="#9d5911" stroke-width="1"/><path d="M13 16h3v9h-5z" fill="#fff" opacity=".44"/><path d="M12 30h11l2 12H10z" fill="#202b31" stroke="#718089" stroke-width=".8"/><path d="M14 31h7v8h-7z" fill="url(#glass-${kind})" stroke="#b5c9d2" stroke-width=".65"/><path d="m10 23 4 3-4 3M24 23l-4 3 4 3" fill="none" stroke="#f6a73f" stroke-width="1.2"/><path d="M12 47h10l2 4H10z" fill="url(#paint-${kind})" stroke="#9d5911" stroke-width=".8"/><path d="M9 17 4 19m21-2 5 2" stroke="#c5cfd1" stroke-width="1.7" stroke-linecap="round"/><path d="M14 3h6M14 58h6" stroke="#ef4e48" stroke-width="2" stroke-linecap="round"/><path d="M15 29h5" stroke="#fff" stroke-opacity=".75" stroke-width=".8"/></svg>`;
-}
-function iconFor(kind: Kind, heading: number, selected: boolean) {
+  const defs = `<defs>
+    <linearGradient id="body-${kind}" x1="0" y1="0" x2="1" y2="0.2"><stop stop-color="#20272b"/><stop offset=".13" stop-color="${color}"/><stop offset=".38" stop-color="#fff" stop-opacity=".82"/><stop offset=".58" stop-color="${color}"/><stop offset=".88" stop-color="${color}"/><stop offset="1" stop-color="#30383b"/></linearGradient>
+    <linearGradient id="roof-${kind}" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".92"/><stop offset=".42" stop-color="${color}"/><stop offset="1" stop-color="#626d70"/></linearGradient>
+    <linearGradient id="glass-${kind}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#526b78"/><stop offset=".35" stop-color="#172832"/><stop offset=".72" stop-color="#0e171c"/><stop offset="1" stop-color="#42535b"/></linearGradient>
+    <linearGradient id="shine-${kind}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".82"/><stop offset=".48" stop-color="#d6f0fb" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="rubber-${kind}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#080a0b"/><stop offset=".5" stop-color="#51595b"/><stop offset="1" stop-color="#090b0c"/></linearGradient>
+    <filter id="shadow-${kind}" x="-60%" y="-35%" width="230%" height="210%"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>`;
+  if (kind === "cab") return `<svg class="vehicle-art vehicle-art-cab" viewBox="0 0 40 60" aria-hidden="true">${defs}
+    <ellipse cx="22" cy="35" rx="14" ry="22" fill="#000" opacity=".7" filter="url(#shadow-${kind})"/>
+    <path d="M9 10 13 5Q20 1 27 5L31 11 35 24 34 48Q33 54 27 55H13Q6 53 6 47V25Z" transform="translate(1.5 1.5)" fill="#070a0b" opacity=".72"/>
+    <path d="M9 10 13 5Q20 1 27 5L31 11 35 24 34 48Q33 54 27 55H13Q6 53 6 47V25Z" fill="url(#body-${kind})" stroke="#c6d0d2" stroke-width="1"/>
+    <path d="M13 7Q20 3 27 7L30 16H10Z" fill="url(#glass-${kind})" stroke="#aab7ba" stroke-width=".8"/>
+    <path d="m13 8 5-2v8h-9z" fill="url(#shine-${kind})" opacity=".65"/>
+    <path d="M10 18h20l2 7H8z" fill="url(#roof-${kind})" stroke="#dce3e4" stroke-width=".7"/>
+    <path d="M10 27h20v11H10z" fill="url(#glass-${kind})" stroke="#aebabc" stroke-width=".8"/>
+    <path d="M12 28h5v8h-5z" fill="url(#shine-${kind})" opacity=".6"/>
+    <path d="M11 40h18l-2 8H13z" fill="url(#glass-${kind})" stroke="#879599" stroke-width=".8"/>
+    <path d="M5 20h3v8H5zm27 0h3v8h-3z" fill="url(#rubber-${kind})" stroke="#101516" stroke-width=".6"/>
+    <path d="M7 12 4 14m29-2 3 2" stroke="#d9e3e4" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M8 46h4v3H8zm20 0h4v3h-4z" fill="#e84b43" stroke="#ffd3c3" stroke-width=".5"/>
+    <path d="M11 17h18M11 39h18" stroke="#fff" stroke-opacity=".75" stroke-width=".7"/>
+    <path d="M17 19h6v2h-6z" fill="#d9e4e6" stroke="#8d999c" stroke-width=".5"/>
+  </svg>`;
+  if (kind === "auto") return `<svg class="vehicle-art vehicle-art-auto" viewBox="0 0 40 60" aria-hidden="true">${defs}
+    <ellipse cx="21" cy="37" rx="15" ry="21" fill="#000" opacity=".72" filter="url(#shadow-${kind})"/>
+    <path d="M10 20 14 12Q20 7 27 12L32 20 35 31V44L29 51H12L6 44V31Z" transform="translate(1.5 1.5)" fill="#050909" opacity=".72"/>
+    <path d="M10 20 14 12Q20 7 27 12L32 20 35 31V44L29 51H12L6 44V31Z" fill="url(#body-${kind})" stroke="#14744d" stroke-width="1"/>
+    <path d="M9 19 13 9Q20 3 28 9L32 19 30 25H10Z" fill="#e8b92d" stroke="#fff0a0" stroke-width="1"/>
+    <path d="M12 18 15 10Q20 6 26 10L29 18v5H11Z" fill="url(#glass-${kind})" stroke="#f5df8e" stroke-width=".8"/>
+    <path d="m14 17 3-6 4-2v10h-8z" fill="url(#shine-${kind})" opacity=".68"/>
+    <path d="M10 26h20v14H10z" fill="#142a21" stroke="#c4ddc8" stroke-width=".8"/>
+    <path d="M12 28h6v10h-6z" fill="url(#glass-${kind})"/>
+    <path d="M20 27h8v12h-8z" fill="#07100d" stroke="#63927b" stroke-width=".6"/>
+    <path d="M9 40h22v5H9z" fill="url(#roof-${kind})" stroke="#e9f0c8" stroke-width=".7"/>
+    <path d="M5 28h3v9H5zm27 0h3v9h-3z" fill="url(#rubber-${kind})" stroke="#111" stroke-width=".5"/>
+    <path d="M16 5h8" stroke="#fff7c8" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M8 21h4v3H8zm20 0h4v3h-4z" fill="#fff7dc" stroke="#8b6e1c" stroke-width=".5"/>
+    <path d="M10 47h5v3h-5zm15 0h5v3h-5z" fill="#e64b3f" stroke="#ffb6a3" stroke-width=".5"/>
+    <path d="M10 25h20M10 40h20" stroke="#fff" stroke-opacity=".72" stroke-width=".7"/>
+    <path d="M16 52h8l2 4h-12z" fill="url(#rubber-${kind})" stroke="#8e9994" stroke-width=".6"/>
+  </svg>`;
+  if (kind === "bus") return `<svg class="vehicle-art vehicle-art-bus" viewBox="0 0 44 62" aria-hidden="true">${defs}
+    <ellipse cx="24" cy="36" rx="18" ry="24" fill="#000" opacity=".72" filter="url(#shadow-${kind})"/>
+    <path d="M10 5h24q6 0 6 7v40q0 7-7 7H11q-7 0-7-7V12q0-7 6-7Z" transform="translate(1.5 1.5)" fill="#080909" opacity=".72"/>
+    <path d="M10 5h24q6 0 6 7v40q0 7-7 7H11q-7 0-7-7V12q0-7 6-7Z" fill="url(#body-${kind})" stroke="#a11c1b" stroke-width="1.2"/>
+    <path d="M9 12q0-4 5-4h14v10H8z" fill="url(#glass-${kind})" stroke="#f2bdb8" stroke-width=".8"/>
+    <path d="M30 8h3q4 0 4 4v6H30z" fill="url(#glass-${kind})" stroke="#f2bdb8" stroke-width=".7"/>
+    <path d="m10 12 7-3v7H9z" fill="url(#shine-${kind})" opacity=".6"/>
+    <path d="M8 21h8v12H8zm10 0h8v12h-8zm10 0h8v12h-8z" fill="url(#glass-${kind})" stroke="#f1aaa4" stroke-width=".7"/>
+    <path d="M9 22h3v9H9zm10 0h3v9h-3zm10 0h3v9h-3z" fill="url(#shine-${kind})" opacity=".5"/>
+    <path d="M8 35h28v7H8z" fill="url(#roof-${kind})" stroke="#fff0ed" stroke-width=".7"/>
+    <path d="M10 45h24v4H10z" fill="#851a1b" stroke="#ec8d87" stroke-width=".6"/>
+    <path d="M3 11h5v7H3zm33 0h5v7h-5zM3 22h5v7H3zm33 0h5v7h-5zM3 33h5v7H3zm33 0h5v7h-5zM3 44h5v7H3zm33 0h5v7h-5z" fill="url(#rubber-${kind})" stroke="#111" stroke-width=".5"/>
+    <path d="M5 12h2v4H5zm0 11h2v4H5zm0 11h2v4H5zm0 11h2v4H5zm32-33h2v4h-2zm0 11h2v4h-2zm0 11h2v4h-2zm0 11h2v4h-2z" fill="#899496" stroke="#d2d7d8" stroke-width=".45"/>
+    <path d="M10 5h24" stroke="#ffe5e2" stroke-width="1.2"/>
+    <path d="M10 54h5v2h-5zm19 0h5v2h-5z" fill="#ee463c" stroke="#ffd2c7" stroke-width=".5"/>
+    <path d="M8 19h28" stroke="#fff" stroke-opacity=".7" stroke-width=".7"/>
+  </svg>`;
+  return `<svg class="vehicle-art vehicle-art-bike" viewBox="0 0 34 62" aria-hidden="true">${defs}
+    <ellipse cx="19" cy="36" rx="11" ry="24" fill="#000" opacity=".72" filter="url(#shadow-${kind})"/>
+    <path d="M17 3q4 0 4 5v6l5 8 3 10v15q0 9-12 9T5 47V32l3-10 5-8V8q0-5 4-5Z" fill="#111719" stroke="#070909" stroke-width="1.4"/>
+    <path d="M14 7q0-2 3-2t3 2v6h-6z" fill="url(#glass-${kind})" stroke="#dce6e8" stroke-width=".6"/>
+    <path d="M12 16h10l4 7-4 7H12l-4-7z" fill="url(#body-${kind})" stroke="#a35e16" stroke-width=".8"/>
+    <path d="M13 17h4v10h-6z" fill="url(#shine-${kind})" opacity=".65"/>
+    <path d="M12 32h11l2 10H10z" fill="url(#glass-${kind})" stroke="#87979d" stroke-width=".7"/>
+    <path d="M14 33h7v7h-7z" fill="url(#shine-${kind})" opacity=".4"/>
+    <path d="M11 45h12l2 5H9z" fill="url(#body-${kind})" stroke="#a35e16" stroke-width=".7"/>
+    <path d="M9 18 4 20m21-2 5 2" stroke="#c9d3d5" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M14 3h6M14 58h6" stroke="#f04c43" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M15 31h5" stroke="#fff" stroke-opacity=".7" stroke-width=".7"/>
+  </svg>`;
+}function iconFor(kind: Kind, heading: number, selected: boolean) {
   const { color } = kindMeta[kind];
   return divIcon({
     className: `x1-vehicle-marker x1-vehicle-${kind}${selected ? " selected" : ""}`,
