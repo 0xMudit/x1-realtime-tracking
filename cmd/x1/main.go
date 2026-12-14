@@ -212,7 +212,7 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeFile(w, r, "web/index.html")
+	http.ServeFile(w, r, "index.html")
 }
 
 func logRequests(next http.Handler) http.Handler {

@@ -4,6 +4,8 @@
 /bin/
 /dist/
 coverage.out
+/work/
+/.vercel/
 
 # Local configuration and secrets
 .env

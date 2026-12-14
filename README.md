@@ -2,7 +2,7 @@
 
 **X1 is a real-time ride and delivery tracking system built to answer one deceptively hard question: where is the driver now, and how sure are we?**
 
-A phone can lose signal halfway down a street. GPS can drift. Retries can duplicate updates. A customer's map still needs to feel current, while the system avoids showing a stale point as truth. X1 is a hands-on system design project that makes those problems visible in a working demo, then grows the solution into a data-intensive streaming platform.
+A phone can lose signal halfway down a street. GPS can drift. Retries can duplicate updates. A customer's map still needs to feel current, while the system avoids showing a stale point as truth. X1 is a hands-on system design project that makes those problems visible in a shareable web demo, then grows the solution into a data-intensive streaming platform.
 
 > **What works today?** A Go service accepts versioned GPS fixes, rejects invalid or old updates, keeps the latest trip state, and streams snapshots and live changes over Server-Sent Events. A built-in simulator drives the map without credentials or a mobile app. The current store is intentionally in-process; distributed durability and scale are planned work, not claims.
 
@@ -12,7 +12,7 @@ A phone can lose signal halfway down a street. GPS can drift. Retries can duplic
 go run ./cmd/x1
 ```
 
-Open [http://localhost:8080](http://localhost:8080), start playback, and open a second tab to see the same trip from another subscriber. Requires Go 1.23 or later.
+Open [http://localhost:8080](http://localhost:8080). The page starts with a browser simulation so the experience is immediate. On localhost, its simulator also posts fixes to the Go API and renders the trip's SSE stream; open a second tab to see another subscriber. The hosted static preview runs the same interactive scenarios client-side. Requires Go 1.23 or later for the API path.
 
 ## Why build this?
 
