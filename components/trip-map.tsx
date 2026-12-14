@@ -126,13 +126,24 @@ export function TripMap() {
   const [requestOpen, setRequestOpen] = useState(false);
   const activeRoutes = dispatch?.routes ?? routeByVehicle;
   const lastPhotonRequestAt = useRef(0);
+  const locationResolvedRef = useRef(false);
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      window.setTimeout(() => setLocationStatus("Location unavailable · Delhi demo loaded"), 0);
-      return;
+      const timer = window.setTimeout(() => setLocationStatus("Location unavailable · Delhi demo loaded"), 0);
+      return () => window.clearTimeout(timer);
     }
+    const permissionFallback = window.setTimeout(() => {
+      if (!locationResolvedRef.current) setLocationStatus("Location permission is pending · Delhi demo remains available");
+    }, 7_000);
+    const onLocationDenied = () => {
+      locationResolvedRef.current = true;
+      window.clearTimeout(permissionFallback);
+      setLocationStatus("Delhi demo loaded · enter a city or allow location");
+    };
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      locationResolvedRef.current = true;
+      window.clearTimeout(permissionFallback);
       const center: Coordinate = [coords.longitude, coords.latitude];
       setAreaCenter(center);
       setCity("Current location");
@@ -143,9 +154,8 @@ export function TripMap() {
       } catch {
         setDispatch(makeSyntheticDispatch(center, center, center, false));
       }
-    }, () => {
-      setLocationStatus("Delhi demo loaded · enter a city or allow location");
-    }, { enableHighAccuracy: false, maximumAge: 120_000, timeout: 8_000 });
+    }, onLocationDenied, { enableHighAccuracy: false, maximumAge: 120_000, timeout: 8_000 });
+    return () => window.clearTimeout(permissionFallback);
   }, []);
 
   useEffect(() => {
