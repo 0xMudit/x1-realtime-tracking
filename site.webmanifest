@@ -1,0 +1,13 @@
+{
+  "name": "X1 Systems Lab",
+  "short_name": "X1",
+  "description": "Explore the systems behind real-time trip tracking.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111715",
+  "theme_color": "#111715",
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
