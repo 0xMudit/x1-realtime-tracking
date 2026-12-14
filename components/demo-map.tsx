@@ -5,9 +5,10 @@ import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Toolti
 import { Fragment, useEffect } from "react";
 
 type Point = [number, number];
-type DemoMapProps = { pickup: Point; destination: Point | null; fleetCenter: Point; driver: Point | null; route: Point[]; stage: string; showHeat: boolean };
+type VehicleKind = "cab" | "auto" | "bike";
+type DemoMapProps = { pickup: Point; destination: Point | null; fleetCenter: Point; driver: Point | null; route: Point[]; stage: string; showHeat: boolean; vehicle: VehicleKind };
 
-const driverIcon = divIcon({ className: "demo-car-marker", html: '<img src="/vehicles/cab-3d.webp" alt="" />', iconSize: [50, 42], iconAnchor: [25, 21] });
+const driverIcon = (kind: VehicleKind) => divIcon({ className: "demo-car-marker", html: `<img src="/vehicles/${kind}-3d.webp" alt="" />`, iconSize: [50, 42], iconAnchor: [25, 21] });
 const passengerIcon = divIcon({ className: "demo-passenger-marker", html: '<span class="passenger-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3.1"/><path d="M12 10v6m-5 7 1.8-6 3.2-2 3.2 2 1.8 6M7 13l5 2 5-2"/></svg><b>YOU</b></span>', iconSize: [52, 62], iconAnchor: [26, 58] });
 const fleetIcon = divIcon({ className: "demo-fleet-marker", html: '<span></span>', iconSize: [9, 9], iconAnchor: [4, 4] });
 
@@ -25,16 +26,16 @@ function FitRoute({ points }: { points: Point[] }) {
   return null;
 }
 
-function interpolateFleet(center: Point) {
-  return Array.from({ length: 29 }, (_, index) => {
+function interpolateFleet(center: Point, count: number) {
+  return Array.from({ length: count }, (_, index) => {
     const angle = index * 2.399963;
     const radius = 0.006 + (index % 8) * 0.0036;
     return [center[0] + Math.sin(angle) * radius, center[1] + Math.cos(angle) * radius * 0.72] as Point;
   });
 }
 
-export function DemoMap({ pickup, destination, fleetCenter, driver, route, stage, showHeat }: DemoMapProps) {
-  const fleet = interpolateFleet(fleetCenter);
+export function DemoMap({ pickup, destination, fleetCenter, driver, route, stage, showHeat, vehicle }: DemoMapProps) {
+  const fleet = interpolateFleet(fleetCenter, driver ? 29 : 30);
   const heatOffsets: Point[] = [[0.014, 0.010], [-0.018, 0.012], [0.010, -0.018], [-0.014, -0.016], [0.026, -0.004], [-0.028, -0.003]];
   return <MapContainer center={pickup} zoom={13} scrollWheelZoom className="demo-leaflet-map" zoomControl>
     <Recenter point={pickup} />
@@ -50,7 +51,7 @@ export function DemoMap({ pickup, destination, fleetCenter, driver, route, stage
     {route.length > 1 && <Polyline positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
     {route.length > 1 && <Polyline positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}
-    {driver && <Marker position={driver} icon={driverIcon} zIndexOffset={800}><Tooltip>{stage === "ride" ? "Your ride is underway" : "Your driver · approaching pickup"}</Tooltip></Marker>}
+    {driver && <Marker position={driver} icon={driverIcon(vehicle)} zIndexOffset={800}><Tooltip>{stage === "ride" ? "Your ride is underway" : "Your driver · approaching pickup"}</Tooltip></Marker>}
     <Marker position={pickup} icon={passengerIcon} zIndexOffset={900}><Tooltip>{stage === "arrived" || stage === "assigned" ? "Passenger standing at pickup · waiting for driver" : "Pickup point · passenger"}</Tooltip></Marker>
   </MapContainer>;
 }

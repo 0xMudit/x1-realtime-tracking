@@ -227,13 +227,13 @@ export function BookingDemo() {
       <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation"><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>X1 Kashmir</strong></div><div className="demo-breadcrumb"><Link href="/#live">Workspace</Link><ArrowRight size={13} /><strong>Ride demo</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
-          <DemoMap pickup={pickup.point} destination={destination?.point ?? null} fleetCenter={pickup.point} driver={movingDriver} route={activePolyline} stage={stage} showHeat={showHeat} />
+          <DemoMap pickup={pickup.point} destination={destination?.point ?? null} fleetCenter={pickup.point} driver={movingDriver} route={activePolyline} stage={stage} showHeat={showHeat} vehicle={vehicle} />
           <div className="demo-map-caption"><span className="status-dot" /> Delhi synthetic mobility · {stage === "search" ? "30 vehicles online" : statusText[stage]}</div>
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
           <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>
           {stage !== "search" && <div className="map-trip-status"><span className="status-dot" />{notice}</div>}
           <div className="passenger-map-label"><span className="passenger-dot"><UserRound size={13} /></span><span><strong>Passenger waiting</strong><small>{pickup.name}</small></span></div>
-          <div className="map-vehicle-count"><i /> 30 available nearby</div>
+          <div className="map-vehicle-count"><i /> {stage === "search" || stage === "complete" ? "30 available nearby" : "29 available · 1 assigned"}</div>
           <div className="demo-attribution">Map data © OpenStreetMap</div>
         </section>
         <aside className="demo-control-panel">
