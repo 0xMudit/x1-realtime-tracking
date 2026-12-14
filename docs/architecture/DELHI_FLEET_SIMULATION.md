@@ -35,7 +35,7 @@ At route completion, a vehicle begins a return trip along the same road geometry
 - Expand the map to fullscreen; the OpenStreetMap attribution remains visible.
 - Change simulation speed without changing the real route cache.
 
-Markers are custom top-down SVG illustrations for a cab, auto-rickshaw, bus, and motorcycle. They rotate with the current road-segment heading, use shaded glass/body panels and a ground shadow, and show a subtle halo when selected. Type color is a small accent rather than a rounded emoji tile. The drawings are illustrative, not live photographs or detailed 3D models. At city scale, multiple vehicles may still occupy nearby or shared road coordinates. Marker size and selected styling reduce clutter, but this implementation does not have a clustering or spiderfy algorithm.
+Markers are custom shaded, pseudo-3D top-down SVG illustrations for a cab, auto-rickshaw, bus, and motorcycle. All cabs share a metallic silver paint treatment, autos emerald green, buses blue, and bikes amber orange. Each illustration has consistent type color, glossy paint gradients, reflective glass, wheel details, a cast shadow, and a subtle selected halo; all rotate with the road-segment heading. These are vector illustrations rather than 3D-rendered models or live vehicle imagery. At city scale, multiple vehicles may still occupy nearby or shared road coordinates. Marker size and selected styling reduce clutter, but this implementation does not have a clustering or spiderfy algorithm.
 
 ## What route overlap remains?
 
