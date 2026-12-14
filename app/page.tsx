@@ -136,7 +136,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className={`dashboard ${sidebarExpanded ? "sidebar-expanded" : "sidebar-collapsed"} ${mobileMenuOpen ? "mobile-menu-open" : ""}`} id="overview">
+    <div className={`dashboard ${sidebarExpanded ? "sidebar-expanded" : "sidebar-collapsed"} ${mobileMenuOpen ? "mobile-menu-open" : ""}`} id="workspace">
       <aside className="sidebar" aria-label="Primary navigation">
         <button className="sidebar-toggle" aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)}>{sidebarExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}</button>
         <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); goTo("overview"); }}>
@@ -168,12 +168,14 @@ export default function Dashboard() {
 
         <main className="dashboard-content">
 
-          <section className="panel-grid" id="live">
+          <section className="panel-grid" id="overview">
+            <span className="map-anchor" id="live" aria-hidden="true" />
             <Card className="panel-card live-map-card">
               <TripMap />
             </Card>
+          </section>
 
-            <div className="side-stack">
+          <section className="side-stack observability-panels" id="observability">
               <Card className="panel-card">
                 <div className="panel-heading"><div><h2>Failure scenario · synthetic</h2><p>Browser-side model only · these controls do not inject faults into the Go API</p></div><Siren size={17} color="#777" /></div>
                 <div className="scenario-controls">
@@ -193,7 +195,6 @@ export default function Dashboard() {
                 <div className="chart-wrap" style={{ height: 128 }}><ResponsiveContainer width="100%" height="100%"><AreaChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -16 }}><defs><linearGradient id="freshnessFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#06c167" stopOpacity={0.19} /><stop offset="95%" stopColor="#06c167" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#303030" vertical={false} /><XAxis dataKey="second" tick={{ fontSize: 8, fill: "#969696" }} axisLine={false} tickLine={false} interval={5} /><YAxis tick={{ fontSize: 8, fill: "#969696" }} axisLine={false} tickLine={false} width={36} /><Tooltip contentStyle={{ background: "#1b1b1b", color: "#f5f5f5", borderRadius: 9, borderColor: "#383838", fontSize: 10 }} /><Area type="monotone" dataKey="freshness" stroke="#06c167" strokeWidth={2} fill="url(#freshnessFill)" isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>
                 <div className="chart-caption"><span>0 ms</span><span>Freshness age · synthetic</span><span>3,000 ms</span></div>
               </Card>
-            </div>
           </section>
 
           <section className="section-block" id="capacity">
