@@ -639,7 +639,8 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
 .demo-car-marker { border: 0; background: transparent; }
 .demo-car-marker img { display: block; width: 48px; height: 42px; object-fit: contain; filter: drop-shadow(0 4px 5px #000b); }
 .demo-fleet-marker { border: 0; background: transparent; }
-.demo-fleet-marker span { display: block; width: 8px; height: 8px; border: 1px solid #fff; border-radius: 50%; background: #d8e9df; box-shadow: 0 0 8px #fff8; }
+.demo-fleet-marker img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px #000c); }
+.demo-fleet-bus img { filter: drop-shadow(0 2px 3px #000c) saturate(1.1); }
 .demo-passenger-marker { border: 0; background: transparent; }
 .passenger-pin { position: relative; display: grid; place-items: center; width: 52px; height: 58px; filter: drop-shadow(0 3px 5px #000a); }
 .passenger-pin:before { position: absolute; inset: 0; content: ""; border: 2px solid #fff; border-radius: 50% 50% 50% 4px; background: #06c167; transform: rotate(-45deg) scale(.78); }
@@ -675,6 +676,8 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
 .place-suggestions strong,.place-suggestions small { display: block; }
 .place-suggestions strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .place-suggestions small { margin-top: 3px; color: #888; font-size: 9px; }
+.place-suggestions button:disabled { cursor: not-allowed; opacity: .48; }
+.place-suggestions button:disabled:hover { background: transparent; }
 .booking-section-heading { display: flex; justify-content: space-between; gap: 9px; margin: 19px 0 8px; color: #eee; font-size: 11px; font-weight: 650; }
 .booking-section-heading small { color: #888; font-size: 9px; font-weight: 400; }
 .vehicle-choice-list { display: grid; gap: 6px; }
@@ -682,6 +685,7 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
 .vehicle-choice:hover,.vehicle-choice.selected { border-color: #4a7258; background: #17221b; }
 .choice-icon { width: 34px; height: 34px; display: grid; flex: none; place-items: center; border-radius: 8px; color: #e9e9e9; background: #292929; }
 .choice-auto { color: #e9bc40; background: #3b3219; }
+.choice-bus { color: #ff7770; background: #3d1c1c; }
 .choice-bike { color: #70b6ff; background: #172c42; }
 .choice-copy { min-width: 0; flex: 1; }
 .choice-copy strong,.choice-copy small { display: block; }
@@ -693,6 +697,11 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
 .fare-breakdown { display: flex; align-items: center; justify-content: space-between; margin: 13px 0; padding: 11px 0; border-top: 1px solid #292929; color: #ddd; font-size: 10px; }
 .fare-breakdown small { display: block; margin-top: 3px; color: #888; font-size: 9px; }
 .fare-breakdown > strong { font-size: 16px; }
+.fare-detail-breakdown { display: grid; gap: 5px; margin: 11px 0; padding: 10px; border: 1px solid #303630; border-radius: 8px; background: #151a16; }
+.fare-detail-breakdown > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #e5e5e5; font-size: 10px; }
+.fare-detail-breakdown > div strong { color: #fff; font-size: 15px; }
+.fare-detail-breakdown > small { margin: 0; color: #a1a1a1; font-size: 9px; line-height: 1.45; }
+.fare-model-note { margin: 9px 0; color: #898989; font-size: 9px; line-height: 1.5; }
 .book-ride-button { width: 100%; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 8px; background: #06c167; color: #062212; font-size: 11px; font-weight: 750; }
 .book-ride-button:hover { background: #27d47c; }
 .book-ride-button:disabled { cursor: not-allowed; opacity: .45; }

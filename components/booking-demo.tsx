@@ -12,20 +12,44 @@ import profiles from "@/components/fleet-profiles.json";
 const DemoMap = dynamic(() => import("@/components/demo-map").then((mod) => mod.DemoMap), { ssr: false, loading: () => <div className="demo-map-loading">Loading live Delhi map…</div> });
 type Point = [number, number];
 type Stage = "search" | "assigned" | "arrived" | "ride" | "checkout" | "complete";
-type VehicleKind = "cab" | "auto" | "bike";
+type VehicleKind = "cab" | "auto" | "bus" | "bike";
 type Place = { point: Point; name: string; city?: string };
 type Driver = { name: string; image: string; plate: string; rating: string; vehicle: string; phone: string };
+type FleetVehicle = { id: string; type: VehicleKind; driver: string; position: Point; speedKmh: number };
+type RouteMetrics = { key: string; distanceKm: number; durationMinutes: number; source: "OSRM road estimate" | "local estimate" };
 
 declare global { interface Window { ethereum?: { request: (args: { method: string; params?: string[] }) => Promise<string | string[]> } } }
 const DELHI: Point = [28.6328, 77.2197];
 const fallbackDriver: Driver = { name: "Aarav Sharma", image: "https://randomuser.me/api/portraits/men/75.jpg", plate: "DL 1C AB 4821", rating: "4.92", vehicle: "White Hyundai Aura", phone: "+91 98••• 42 810" };
 const driverNames = ["Aarav Sharma", "Rohit Verma", "Vikram Singh", "Arjun Mehta", "Karan Yadav"];
-const vehicleCards: { id: VehicleKind; title: string; time: string; price: number; icon: typeof CarFront; note: string }[] = [
-  { id: "cab", title: "X1 Cab", time: "4 min", price: 248, icon: CarFront, note: "Comfort · 4 seats" },
-  { id: "auto", title: "X1 Auto", time: "3 min", price: 116, icon: Navigation, note: "Quick · 3 seats" },
-  { id: "bike", title: "X1 Bike", time: "2 min", price: 82, icon: Bike, note: "Solo · 1 seat" },
+const vehicleCards: { id: VehicleKind; title: string; baseFare: number; perKm: number; perMinute: number; bookingFee: number; cruiseKmh: number; icon: typeof CarFront; note: string }[] = [
+  { id: "cab", title: "X1 Cab", baseFare: 55, perKm: 14, perMinute: 1.5, bookingFee: 12, cruiseKmh: 24, icon: CarFront, note: "Comfort · 4 seats" },
+  { id: "auto", title: "X1 Auto", baseFare: 30, perKm: 10, perMinute: 1.2, bookingFee: 8, cruiseKmh: 20, icon: Navigation, note: "Quick · 3 seats" },
+  { id: "bus", title: "X1 Shuttle", baseFare: 18, perKm: 5, perMinute: 0.6, bookingFee: 5, cruiseKmh: 22, icon: BusFront, note: "Shared · 8 seats" },
+  { id: "bike", title: "X1 Bike", baseFare: 20, perKm: 7, perMinute: 0.5, bookingFee: 6, cruiseKmh: 28, icon: Bike, note: "Solo · 1 seat" },
 ];
 const profileData = profiles as { id: string; driver: string; type: string }[];
+const SERVICE_RADIUS_KM = 20;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+function distanceKm(a: Point, b: Point) {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = radians(b[0] - a[0]), dLon = radians(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a[0])) * Math.cos(radians(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+function buildNearbyFleet(center: Point): FleetVehicle[] {
+  const cosine = Math.max(0.35, Math.cos(center[0] * Math.PI / 180));
+  return profileData.map((profile, index) => {
+    const radiusKm = Math.sqrt((index + 1) / profileData.length) * 19.2;
+    const angle = index * GOLDEN_ANGLE;
+    const position: Point = [center[0] + Math.sin(angle) * radiusKm / 111.32, center[1] + Math.cos(angle) * radiusKm / (111.32 * cosine)];
+    return { id: profile.id, type: profile.type as VehicleKind, driver: profile.driver, position, speedKmh: profile.type === "bike" ? 28 : profile.type === "auto" ? 20 : profile.type === "bus" ? 22 : 24 };
+  });
+}
+
+function routeKey(a: Point, b: Point) { return [...a, ...b].map((part) => part.toFixed(5)).join(":"); }
 
 function routeLine(a: Point, b: Point): Point[] {
   const steps = 22;
@@ -45,7 +69,7 @@ function interpolatePath(points: Point[], progress: number): Point {
 export function BookingDemo() {
   const [role, setRole] = useState<"passenger" | "driver" | "fleet">("passenger");
   const [stage, setStage] = useState<Stage>("search");
-  const [pickup, setPickup] = useState<Place>({ point: DELHI, name: "Connaught Place, New Delhi" });
+  const [pickup, setPickup] = useState<Place>({ point: DELHI, name: "Connaught Place, New Delhi", city: "Delhi" });
   const [destination, setDestination] = useState<Place | null>(null);
   const [pickupQuery, setPickupQuery] = useState("Connaught Place, New Delhi");
   const [destinationQuery, setDestinationQuery] = useState("");
@@ -54,6 +78,7 @@ export function BookingDemo() {
   const [suggestions, setSuggestions] = useState<Place[]>([]);
   const [suggestionsFor, setSuggestionsFor] = useState("");
   const [driver, setDriver] = useState<Driver>(fallbackDriver);
+  const [assignedVehicleId, setAssignedVehicleId] = useState<string | null>(null);
   const [driverProgress, setDriverProgress] = useState(0);
   const [rideProgress, setRideProgress] = useState(0);
   const [wallet, setWallet] = useState("");
@@ -62,23 +87,69 @@ export function BookingDemo() {
   const [mobileNav, setMobileNav] = useState(false);
   const [busy, setBusy] = useState(false);
   const [route, setRoute] = useState<Point[]>([]);
+  const [routeMetrics, setRouteMetrics] = useState<RouteMetrics | null>(null);
+  const [locationState, setLocationState] = useState<"requesting" | "located" | "denied" | "unavailable">("requesting");
   const [now, setNow] = useState(0);
   const debounce = useRef<number | undefined>(undefined);
+  const locationRequested = useRef(false);
+  const manualPickup = useRef(false);
 
   const selectedVehicle = vehicleCards.find((item) => item.id === vehicle)!;
-  const fare = useMemo(() => {
-    if (!destination) return selectedVehicle.price;
-    const dx = (destination.point[1] - pickup.point[1]) * 85;
-    const dy = (destination.point[0] - pickup.point[0]) * 111;
-    const km = Math.max(1.2, Math.sqrt(dx * dx + dy * dy));
-    return Math.round((selectedVehicle.price + km * (vehicle === "cab" ? 21 : vehicle === "auto" ? 11 : 7)) / 5) * 5;
-  }, [destination, pickup, selectedVehicle, vehicle]);
-  const driverIndex = Math.max(0, profileData.findIndex((profile) => profile.type === vehicle));
-  const driverOrigin = useMemo<Point>(() => [pickup.point[0] + 0.006 + (driverIndex % 3) * 0.002, pickup.point[1] - 0.012 - (driverIndex % 4) * 0.002], [pickup.point, driverIndex]);
-  const movingDriver = stage === "ride" ? interpolatePath(route, rideProgress) : stage === "assigned" ? interpolatePath(routeLine(driverOrigin, pickup.point), driverProgress) : stage === "arrived" ? pickup.point : null;
-  const activePolyline = useMemo(() => stage === "ride" ? route : stage === "assigned" ? routeLine(driverOrigin, pickup.point) : [], [stage, route, driverOrigin, pickup.point]);
+  const fleet = useMemo(() => buildNearbyFleet(pickup.point), [pickup.point]);
+  const nearbyFleet = fleet.filter((candidate) => distanceKm(candidate.position, pickup.point) <= SERVICE_RADIUS_KM);
+  const serviceDistanceKm = destination ? distanceKm(pickup.point, destination.point) : 0;
+  const currentRouteKey = destination ? routeKey(pickup.point, destination.point) : "";
+  const estimatedDistanceKm = destination ? routeMetrics?.key === currentRouteKey ? routeMetrics.distanceKm : Math.max(0.6, serviceDistanceKm * 1.28) : 0;
+  const estimatedDurationMinutes = destination ? routeMetrics?.key === currentRouteKey ? routeMetrics.durationMinutes : estimatedDistanceKm / 22 * 60 : 0;
+  const quotes = useMemo(() => vehicleCards.map((option) => {
+    const supply = nearbyFleet.filter((candidate) => candidate.type === option.id);
+    const closest = [...supply].sort((a, b) => distanceKm(a.position, pickup.point) - distanceKm(b.position, pickup.point))[0];
+    const localSupply = supply.filter((candidate) => distanceKm(candidate.position, pickup.point) <= 2).length;
+    const demandMultiplier = Math.min(1.35, Math.max(1, 1 + (4 - localSupply) * 0.035));
+    const baseAndDistance = option.baseFare + estimatedDistanceKm * option.perKm;
+    const timeCharge = estimatedDurationMinutes * option.perMinute;
+    const balanceAdjustment = (baseAndDistance + timeCharge) * (demandMultiplier - 1);
+    const total = destination ? Math.round((baseAndDistance + timeCharge + balanceAdjustment + option.bookingFee) / 5) * 5 : null;
+    const etaMinutes = closest ? Math.max(1, Math.ceil((distanceKm(closest.position, pickup.point) * 1.25 / option.cruiseKmh) * 60)) : null;
+    return { ...option, count: supply.length, closest, etaMinutes, localSupply, demandMultiplier, baseAndDistance, timeCharge, balanceAdjustment, total };
+  }), [nearbyFleet, pickup.point, estimatedDistanceKm, estimatedDurationMinutes, destination]);
+  const selectedQuote = quotes.find((quote) => quote.id === vehicle)!;
+  const fare = selectedQuote.total ?? selectedQuote.baseFare + selectedQuote.bookingFee;
+  const driverOrigin = useMemo<Point>(() => nearbyFleet.find((candidate) => candidate.id === assignedVehicleId)?.position ?? pickup.point, [nearbyFleet, assignedVehicleId, pickup.point]);
+  const tripRoute = useMemo(() => routeMetrics?.key === currentRouteKey && route.length > 1 ? route : destination ? routeLine(pickup.point, destination.point) : [], [routeMetrics, currentRouteKey, route, destination, pickup.point]);
+  const movingDriver = stage === "ride" ? interpolatePath(tripRoute, rideProgress) : stage === "checkout" || stage === "complete" ? tripRoute.at(-1) ?? null : stage === "assigned" ? interpolatePath(routeLine(driverOrigin, pickup.point), driverProgress) : stage === "arrived" ? pickup.point : null;
+  const activePolyline = useMemo(() => stage === "ride" || stage === "checkout" || stage === "complete" ? tripRoute : stage === "assigned" ? routeLine(driverOrigin, pickup.point) : [], [stage, tripRoute, driverOrigin, pickup.point]);
   const activePlaceQuery = activeField === "pickup" ? pickupQuery : destinationQuery;
   const visibleSuggestions = suggestionsFor === activePlaceQuery ? suggestions : [];
+
+  const requestLocation = useCallback(() => {
+    if (locationRequested.current) return;
+    locationRequested.current = true;
+    if (!navigator.geolocation) {
+      setLocationState("unavailable");
+      setNotice("Location is not available · Delhi is ready as a fallback pickup");
+      return;
+    }
+    setLocationState("requesting");
+    setNotice("Allow location access to pin your pickup · you can still choose a place manually");
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const point: Point = [coords.latitude, coords.longitude];
+      if (!manualPickup.current) {
+        setPickup({ point, name: "Your current location" });
+        setPickupQuery("Your current location");
+        setNotice("Pickup pinned at your current location · choose a destination within 20 km");
+      }
+      setLocationState("located");
+    }, () => {
+      setLocationState("denied");
+      setNotice("Location permission was not granted · Delhi is ready, or enter your pickup manually");
+    }, { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 });
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(requestLocation, 0);
+    return () => window.clearTimeout(timer);
+  }, [requestLocation]);
 
   useEffect(() => {
     if (!activeField) return;
@@ -87,7 +158,7 @@ export function BookingDemo() {
     window.clearTimeout(debounce.current);
     debounce.current = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ q: query, limit: "5", lat: String(pickup.point[0]), lon: String(pickup.point[1]), lang: "en" });
+        const params = new URLSearchParams({ q: query, limit: "8", lang: "en" });
         const response = await fetch(`https://photon.komoot.io/api/?${params}`);
         const result = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; street?: string; city?: string; state?: string } }[] };
         setSuggestions((result.features ?? []).map((feature) => ({ point: [feature.geometry.coordinates[1], feature.geometry.coordinates[0]], name: [feature.properties.name, feature.properties.street, feature.properties.city].filter(Boolean).join(", "), city: feature.properties.city })));
@@ -99,15 +170,32 @@ export function BookingDemo() {
 
   useEffect(() => {
     if (!destination) return;
-    const points = routeLine(pickup.point, destination.point);
+    const key = routeKey(pickup.point, destination.point);
+    const fallbackPoints = routeLine(pickup.point, destination.point);
+    const fallbackDistanceKm = Math.max(0.6, distanceKm(pickup.point, destination.point) * 1.28);
+    const fallbackMetrics: RouteMetrics = { key, distanceKm: fallbackDistanceKm, durationMinutes: Math.max(3, fallbackDistanceKm / 22 * 60), source: "local estimate" };
     const params = `${pickup.point[1]},${pickup.point[0]};${destination.point[1]},${destination.point[0]}`;
+    let current = true;
     fetch(`https://router.project-osrm.org/route/v1/driving/${params}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(5000) })
       .then((res) => res.ok ? res.json() : Promise.reject())
-      .then((data: { routes?: { geometry?: { coordinates?: [number, number][] } }[] }) => {
-        const coords = data.routes?.[0]?.geometry?.coordinates;
-        if (coords?.length) setRoute(coords.map(([lon, lat]) => [lat, lon])); else setRoute(points);
-      }).catch(() => setRoute(points));
-  }, [pickup, destination]);
+      .then((data: { routes?: { distance?: number; duration?: number; geometry?: { coordinates?: [number, number][] } }[] }) => {
+        if (!current) return;
+        const selectedRoute = data.routes?.[0];
+        const coords = selectedRoute?.geometry?.coordinates;
+        if (coords?.length && selectedRoute?.distance && selectedRoute.duration) {
+          setRoute(coords.map(([lon, lat]) => [lat, lon]));
+          setRouteMetrics({ key, distanceKm: selectedRoute.distance / 1000, durationMinutes: selectedRoute.duration / 60, source: "OSRM road estimate" });
+        } else {
+          setRoute(fallbackPoints);
+          setRouteMetrics(fallbackMetrics);
+        }
+      }).catch(() => {
+        if (!current) return;
+        setRoute(fallbackPoints);
+        setRouteMetrics(fallbackMetrics);
+      });
+    return () => { current = false; };
+  }, [pickup.point, destination]);
 
   useEffect(() => {
     if (stage !== "assigned") return;
@@ -145,51 +233,58 @@ export function BookingDemo() {
   }, []);
 
   const selectSuggestion = useCallback((place: Place) => {
-    if (activeField === "pickup") { setPickup(place); setPickupQuery(place.name); }
-    else { setDestination(place); setDestinationQuery(place.name); }
+    if (activeField === "pickup") {
+      manualPickup.current = true;
+      setPickup(place); setPickupQuery(place.name); setDestination(null); setDestinationQuery(""); setLocationState("located");
+    } else {
+      const km = distanceKm(pickup.point, place.point);
+      if (km > SERVICE_RADIUS_KM) { setNotice(`That destination is ${km.toFixed(1)} km away · choose a drop-off within ${SERVICE_RADIUS_KM} km`); return; }
+      setDestination(place); setDestinationQuery(place.name);
+    }
     setActiveField(null);
-  }, [activeField]);
+  }, [activeField, pickup.point]);
 
-  async function resolvePlace(query: string, fallback: Point): Promise<Place> {
-    const response = await fetch(`https://photon.komoot.io/api/?${new URLSearchParams({ q: query, limit: "1", lat: String(fallback[0]), lon: String(fallback[1]), lang: "en" })}`, { signal: AbortSignal.timeout(5000) });
+  async function resolvePlace(query: string): Promise<Place> {
+    const response = await fetch(`https://photon.komoot.io/api/?${new URLSearchParams({ q: query, limit: "1", lang: "en" })}`, { signal: AbortSignal.timeout(5000) });
     const data = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string } }[] };
     const first = data.features?.[0];
     if (!first) throw new Error(`We couldn't find “${query}”. Choose a suggestion or try another place.`);
     return { point: [first.geometry.coordinates[1], first.geometry.coordinates[0]], name: [first.properties.name, first.properties.city].filter(Boolean).join(", ") || query, city: first.properties.city };
   }
 
-  async function useMyLocation() {
-    if (!navigator.geolocation) { setNotice("Location is unavailable in this browser · using Delhi demo"); return; }
-    setNotice("Waiting for location permission…");
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      const point: Point = [coords.latitude, coords.longitude];
-      const place = { point, name: "Current location" };
-      setPickup(place); setPickupQuery(place.name); setNotice("Pickup pinned · enter a destination to find a ride");
-    }, () => setNotice("Location permission was not granted · set your pickup manually"), { maximumAge: 60_000, timeout: 8_000 });
-  }
+  function useMyLocation() { manualPickup.current = false; locationRequested.current = false; requestLocation(); }
 
   async function bookRide(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     try {
-      const pickupPlace = pickupQuery.trim() === pickup.name ? pickup : await resolvePlace(pickupQuery, pickup.point);
-      const destinationPlace = destinationQuery.trim() && destinationQuery.trim() === destination?.name ? destination : await resolvePlace(destinationQuery, pickupPlace.point);
-      setPickup(pickupPlace); setDestination(destinationPlace);
+      const pickupPlace = pickupQuery.trim() === pickup.name ? pickup : await resolvePlace(pickupQuery);
+      const destinationPlace = destinationQuery.trim() && destinationQuery.trim() === destination?.name ? destination : await resolvePlace(destinationQuery);
+      const tripRadiusKm = distanceKm(pickupPlace.point, destinationPlace.point);
+      if (tripRadiusKm > SERVICE_RADIUS_KM) {
+        setDestination(null);
+        setNotice(`Booking stopped · destination is ${tripRadiusKm.toFixed(1)} km from pickup; this demo serves trips up to ${SERVICE_RADIUS_KM} km`);
+        return;
+      }
+      const matchedVehicle = buildNearbyFleet(pickupPlace.point).filter((candidate) => candidate.type === vehicle).sort((a, b) => distanceKm(a.position, pickupPlace.point) - distanceKm(b.position, pickupPlace.point))[0];
+      if (!matchedVehicle) { setNotice(`No ${selectedVehicle.title} is available within ${SERVICE_RADIUS_KM} km · choose another ride type`); return; }
+      setPickup(pickupPlace); setDestination(destinationPlace); setLocationState("located");
+      manualPickup.current = true;
+      setAssignedVehicleId(matchedVehicle.id);
       const nameIndex = Math.floor(Math.random() * driverNames.length);
-      let chosenName = driverNames[nameIndex];
+      let chosenName = matchedVehicle.driver || driverNames[nameIndex];
       let image = `https://randomuser.me/api/portraits/men/${[75, 44, 22, 59, 82][nameIndex]}.jpg`;
       try {
         const response = await fetch("https://randomuser.me/api/?nat=in&gender=male&inc=name,picture&noinfo", { signal: AbortSignal.timeout(3500) });
         const random = await response.json() as { results?: { name?: { first?: string; last?: string }; picture?: { large?: string } }[] };
         if (random.results?.[0]) { image = random.results[0].picture?.large || image; const person = random.results[0].name; if (person?.first) chosenName = `${person.first} ${person.last ?? ""}`.trim(); }
       } catch { /* use local synthetic Indian name and portrait fallback */ }
-      const syntheticDriver: Driver = { ...fallbackDriver, name: chosenName, image, plate: `DL ${1 + nameIndex}C ${String.fromCharCode(65 + nameIndex)}B ${4100 + ((now * 71 + nameIndex * 131) % 5899)}`, vehicle: vehicle === "cab" ? "White Hyundai Aura" : vehicle === "auto" ? "Green-yellow auto rickshaw" : "Black commuter motorcycle" };
+      const syntheticDriver: Driver = { ...fallbackDriver, name: chosenName, image, plate: `DL ${1 + nameIndex}C ${String.fromCharCode(65 + nameIndex)}B ${4100 + ((now * 71 + nameIndex * 131) % 5899)}`, vehicle: vehicle === "cab" ? "White Hyundai Aura" : vehicle === "auto" ? "Green-yellow auto rickshaw" : vehicle === "bus" ? "Red 8-wheel shuttle" : "Black commuter motorcycle" };
       setDriver(syntheticDriver);
       setDriverProgress(0); setRideProgress(0);
-      setRoute(routeLine(pickupPlace.point, destinationPlace.point));
       setStage("assigned"); setRole("passenger");
-      setNotice(`Ride confirmed · ${vehicleCards.find((item) => item.id === vehicle)?.title} ${"RIDE-" + (1000 + now)}`);
+      setNotice(`${selectedVehicle.title} matched · ${chosenName} is heading to your pickup · ${routeMetrics?.key === routeKey(pickupPlace.point, destinationPlace.point) ? routeMetrics.source : "local route estimate"}`);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not create booking · please try again"); }
     finally { setBusy(false); }
   }
@@ -211,7 +306,7 @@ export function BookingDemo() {
   function resetDemo() { setStage("search"); setDestination(null); setDestinationQuery(""); setDriverProgress(0); setRideProgress(0); setRoute([]); setNotice("Guest passenger · Delhi demo ready"); setRole("passenger"); }
 
   const statusText: Record<Stage, string> = { search: "Choose pickup and destination", assigned: "Driver is on the way", arrived: "Driver is at pickup", ride: "Ride in progress", checkout: "Destination reached", complete: "Ride complete" };
-  const eta = stage === "assigned" ? `${Math.max(1, Math.ceil((1 - driverProgress) * 12))} sec` : stage === "arrived" ? "At pickup" : stage === "ride" ? `${Math.max(1, Math.ceil((1 - rideProgress) * 15))} sec` : selectedVehicle.time;
+  const eta = stage === "assigned" ? `${Math.max(1, Math.ceil((1 - driverProgress) * 12))} sec` : stage === "arrived" ? "At pickup" : stage === "ride" ? `${Math.max(1, Math.ceil((1 - rideProgress) * 15))} sec` : selectedQuote.etaMinutes ? `~${selectedQuote.etaMinutes} min nominal` : "Finding a nearby driver";
 
   return <div className={`dashboard demo-dashboard ${mobileNav ? "mobile-menu-open" : ""}`}>
     <aside className="sidebar demo-sidebar" aria-label="Primary navigation">
@@ -227,13 +322,13 @@ export function BookingDemo() {
       <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation"><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>X1 Kashmir</strong></div><div className="demo-breadcrumb"><Link href="/#live">Workspace</Link><ArrowRight size={13} /><strong>Ride demo</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
-          <DemoMap pickup={pickup.point} destination={destination?.point ?? null} fleetCenter={pickup.point} driver={movingDriver} route={activePolyline} stage={stage} showHeat={showHeat} vehicle={vehicle} />
-          <div className="demo-map-caption"><span className="status-dot" /> Delhi synthetic mobility · {stage === "search" ? "30 vehicles online" : statusText[stage]}</div>
+          <DemoMap pickup={pickup.point} destination={destination?.point ?? null} fleetCenter={pickup.point} fleet={nearbyFleet} assignedVehicleId={stage === "search" ? null : assignedVehicleId} driver={movingDriver} route={activePolyline} stage={stage} showHeat={showHeat} vehicle={vehicle} pickupLabel={pickup.name} />
+          <div className="demo-map-caption"><span className="status-dot" /> {locationState === "located" ? "Nearby fleet · 20 km around your pickup" : locationState === "requesting" ? "Requesting pickup location · Delhi fallback ready" : "Delhi fallback · select a pickup"}</div>
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
           <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>
           {stage !== "search" && <div className="map-trip-status"><span className="status-dot" />{notice}</div>}
           <div className="passenger-map-label"><span className="passenger-dot"><UserRound size={13} /></span><span><strong>Passenger waiting</strong><small>{pickup.name}</small></span></div>
-          <div className="map-vehicle-count"><i /> {stage === "search" || stage === "complete" ? "30 available nearby" : "29 available · 1 assigned"}</div>
+          <div className="map-vehicle-count"><i /> {stage === "search" ? `${nearbyFleet.length} vehicles · 20 km` : `${Math.max(0, nearbyFleet.length - 1)} available · 1 assigned`}</div>
           <div className="demo-attribution">Map data © OpenStreetMap</div>
         </section>
         <aside className="demo-control-panel">
@@ -243,16 +338,17 @@ export function BookingDemo() {
 
           {role === "passenger" && stage === "search" && <form className="booking-form" onSubmit={bookRide}>
             <div className="booking-route-fields">
-              <label className="demo-place-field"><span className="route-point pickup-point" /><span><small>Pickup</small><Input value={pickupQuery} onFocus={() => setActiveField("pickup")} onChange={(event) => setPickupQuery(event.target.value)} placeholder="Choose pickup" /></span><button type="button" aria-label="Use my location" title="Use my location" onClick={useMyLocation}><LocateFixed size={16} /></button></label>
+              <label className="demo-place-field"><span className="route-point pickup-point" /><span><small>Pickup {locationState === "requesting" ? "· locating…" : locationState === "located" ? "· pinned" : "· Delhi fallback"}</small><Input value={pickupQuery} onFocus={() => setActiveField("pickup")} onChange={(event) => { manualPickup.current = true; setPickupQuery(event.target.value); setDestination(null); setDestinationQuery(""); }} placeholder="Choose pickup" /></span><button type="button" aria-label="Use my location" title="Use my location" onClick={useMyLocation}><LocateFixed size={16} /></button></label>
               <span className="route-dots" />
-              <label className="demo-place-field"><span className="route-point destination-point" /><span><small>Destination</small><Input value={destinationQuery} onFocus={() => setActiveField("destination")} onChange={(event) => setDestinationQuery(event.target.value)} placeholder="Where to?" required /></span><Search size={16} />
-                {activeField && visibleSuggestions.length > 0 && <div className="place-suggestions">{visibleSuggestions.map((item, index) => <button type="button" key={`${item.name}-${index}`} onMouseDown={(event) => event.preventDefault()} onClick={() => selectSuggestion(item)}><MapPin size={14} /><span><strong>{item.name}</strong><small>{item.city || "Nearby place"}</small></span></button>)}</div>}
+              <label className="demo-place-field"><span className="route-point destination-point" /><span><small>Destination · within {SERVICE_RADIUS_KM} km straight-line radius</small><Input value={destinationQuery} onFocus={() => setActiveField("destination")} onChange={(event) => { setDestinationQuery(event.target.value); setDestination(null); }} placeholder="Where to?" required /></span><Search size={16} />
+                {activeField === "destination" && visibleSuggestions.length > 0 && <div className="place-suggestions">{visibleSuggestions.map((item, index) => { const km = distanceKm(pickup.point, item.point); const outside = km > SERVICE_RADIUS_KM; return <button type="button" disabled={outside} aria-disabled={outside} key={`${item.name}-${index}`} onMouseDown={(event) => event.preventDefault()} onClick={() => selectSuggestion(item)}><MapPin size={14} /><span><strong>{item.name}</strong><small>{outside ? `${km.toFixed(1)} km · outside service radius` : `${km.toFixed(1)} km away · ${item.city || "in range"}`}</small></span></button>; })}</div>}
               </label>
             </div>
-            <div className="booking-section-heading"><span>Choose a ride</span><small>Nearby · fare estimate</small></div>
-            <div className="vehicle-choice-list">{vehicleCards.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} className={`vehicle-choice ${vehicle === item.id ? "selected" : ""}`} onClick={() => setVehicle(item.id)}><span className={`choice-icon choice-${item.id}`}><Icon size={19} /></span><span className="choice-copy"><strong>{item.title}</strong><small>{item.time} · {item.note}</small></span><strong className="choice-fare">₹{item.price}</strong><span className="choice-radio" /></button>; })}</div>
-            <div className="fare-breakdown"><span>Estimated fare <small>Final fare may vary with route</small></span><strong>₹{fare}</strong></div>
-            <Button className="book-ride-button" type="submit" disabled={busy || !destinationQuery.trim()}>{busy ? "Finding your driver…" : <>Confirm {selectedVehicle.title} <ArrowRight size={16} /></>}</Button>
+            <div className="booking-section-heading"><span>Nearby ride offers</span><small>{destination ? `${estimatedDistanceKm.toFixed(1)} km road estimate` : `${nearbyFleet.length} vehicles in range`}</small></div>
+            <div className="vehicle-choice-list">{quotes.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} className={`vehicle-choice ${vehicle === item.id ? "selected" : ""}`} onClick={() => setVehicle(item.id)}><span className={`choice-icon choice-${item.id}`}><Icon size={19} /></span><span className="choice-copy"><strong>{item.title}</strong><small>{item.etaMinutes ? `${item.etaMinutes} min pickup · ` : "Nearby · "}{item.count} available · {item.note}</small></span><strong className="choice-fare">{item.total === null ? "—" : `₹${item.total}`}</strong><span className="choice-radio" /></button>; })}</div>
+            {destination && <div className="fare-breakdown fare-detail-breakdown"><div><span>Fare estimate · {estimatedDistanceKm.toFixed(1)} km · {Math.ceil(estimatedDurationMinutes)} min</span><strong>₹{fare}</strong></div><small>Base ₹{selectedQuote.baseFare} · distance ₹{Math.round(estimatedDistanceKm * selectedQuote.perKm)} · time ₹{Math.round(estimatedDurationMinutes * selectedQuote.perMinute)}</small><small>Local balance ×{selectedQuote.demandMultiplier.toFixed(2)} · booking fee ₹{selectedQuote.bookingFee}</small><small>Tolls/taxes ₹0 modeled · {routeMetrics?.key === currentRouteKey ? routeMetrics.source : "road estimate loading"}</small></div>}
+            <p className="fare-model-note">Illustrative X1 rates inspired by publicly described upfront fare inputs; not Uber’s private formula or actual market prices.</p>
+            <Button className="book-ride-button" type="submit" disabled={busy || !destinationQuery.trim() || Boolean(destination && serviceDistanceKm > SERVICE_RADIUS_KM)}>{busy ? "Matching nearby drivers…" : <>Confirm {selectedVehicle.title} · {destination ? `₹${fare}` : "calculate estimate"} <ArrowRight size={16} /></>}</Button>
             <p className="booking-footnote"><ShieldCheck size={13} /> Guest booking · no account or payment required to try</p>
           </form>}
 

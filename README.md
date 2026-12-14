@@ -111,7 +111,7 @@ See [Capacity and scale design](docs/architecture/CAPACITY_AND_SCALE.md) for for
 | Reproducible data facts | Checked-in fleet profile and route cache; route count and validation assertions from `python scripts/validate_fleet.py` |
 | Implemented service behavior | Go request validation, event-ID dedupe, per-device sequence enforcement, in-memory latest state, and SSE snapshot/live delivery |
 | Planning estimates | One-million-trip scenario, bandwidth/storage formulas, gateway and partition counts |
-| Location-aware map | Browser-permission coordinates, one-off Photon place resolution, one batched OSRM route request, session cache, deterministic vehicle placement, and synthetic fallback routes |
+| Location-aware map and ride demo | Browser-permission pickup pin with Delhi fallback, 30 synthetic vehicles placed within 20 km, pickup and destination autocomplete with a 20 km trip guard, one OSRM road-estimate request per selected trip, and synthetic fallback routes |
 | Future work | API-connected browser simulator, benchmark harness, durable stream/history, distributed state, auth, and production observability |
 
 **There is no performance claim hidden in a chart.** The dashboard's simulated freshness and failure controls are labeled synthetic; capacity output is labeled illustrative. A future benchmark should record source revision, hardware, OS, Go version, exact workload, warmup, repeated trial results, and resource usage before making any capacity claim.
@@ -125,11 +125,11 @@ go test ./...
 python scripts/validate_fleet.py
 ```
 
-The current Go API is small and has no external service dependencies. The route validation checks the local synthetic profile and geometry cache; regenerating the checked-in route cache contacts public geocoding/routing services and is not required for normal development. The optional location-aware map flow makes one-off Photon place lookups and a batched OSRM route request after permission or a place submission; these calls never run in a simulation tick. See [the location-aware fleet notes](docs/architecture/LOCATION_AWARE_FLEET.md).
+The current Go API is small and has no external service dependencies. The route validation checks the local synthetic profile and geometry cache; regenerating the checked-in route cache contacts public geocoding/routing services and is not required for normal development. The location-aware map and `/demo` use Photon for place search and the public OSRM demo service for selected trip routing; these calls never run in a simulation tick. Browser geolocation pins the pickup only after the visitor grants permission; denied or unavailable permission leaves Delhi as the fallback. See [the location-aware fleet notes](docs/architecture/LOCATION_AWARE_FLEET.md) and [the passenger and driver demo guide](docs/demo/PASSENGER_DRIVER_DEMO.md).
 
 ## What does the demo cover?
 
-The [demo runbook](docs/demo/README.md) has a 2-minute reviewer tour, recommended clicks, API terminal demo, and an optional local screen-recording checklist. It also lists expected observations and explicitly identifies simulated panels. A real screen recording is not checked in yet; the runbook makes it straightforward to capture one without implying a recording exists.
+The [ride demo](https://x1-kashmir.vercel.app/demo) walks through pickup, destination, ride-type quotes, synthetic driver matching, pickup arrival, passenger-started ride, and checkout. The [demo runbook](docs/demo/README.md) has a 2-minute reviewer tour, recommended clicks, API terminal demo, and an optional local screen-recording checklist. It explicitly identifies simulated panels and estimates; no real booking, driver, or payment service is connected.
 
 ## What should I read next?
 
