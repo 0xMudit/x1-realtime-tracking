@@ -17,7 +17,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { VehicleKind } from "@/components/trip-map";
 
 const TripMap = dynamic(() => import("@/components/trip-map").then((module) => module.TripMap), {
   ssr: false,
@@ -57,7 +56,6 @@ function formatNumber(value: number) {
 export default function Dashboard() {
   const [activeSection, setActiveSection] = useState("overview");
   const [scenario, setScenario] = useState<Scenario>("normal");
-  const [vehicle, setVehicle] = useState<VehicleKind>("cab");
   const [running, setRunning] = useState(true);
   const [tick, setTick] = useState(0);
   const [series, setSeries] = useState<MetricPoint[]>(initialSeries);
@@ -163,8 +161,8 @@ export default function Dashboard() {
 
           <section className="panel-grid" id="live">
             <Card className="panel-card">
-              <div className="panel-heading"><div><h2>Live trip overview</h2><p>One trip · road-following route · latest useful point</p></div><div className="map-header-actions"><Tabs value={vehicle} onValueChange={(value) => setVehicle(value as VehicleKind)}><TabsList aria-label="Vehicle type"><TabsTrigger value="cab">🚕 Cab</TabsTrigger><TabsTrigger value="auto">🛺 Auto</TabsTrigger><TabsTrigger value="bus">🚌 Bus</TabsTrigger></TabsList></Tabs><Badge variant={gapNow ? "warning" : "success"}><span className="status-dot" /> {gapNow ? "Signal gap" : "Position fresh"}</Badge></div></div>
-              <TripMap vehicle={vehicle} tick={tick} />
+              <div className="panel-heading"><div><h2>Live trip overview</h2><p>Delhi · three vehicle types sharing one road route</p></div><div className="map-header-actions"><Badge variant="outline">🚕 Cab</Badge><Badge variant="outline">🛺 Auto</Badge><Badge variant="outline">🚌 Bus</Badge><Badge variant={gapNow ? "warning" : "success"}><span className="status-dot" /> {gapNow ? "Signal gap" : "Position fresh"}</Badge></div></div>
+              <TripMap tick={tick} />
               <div className="metric-row">
                 <div className="metric-cell"><span className="metric-label">Position age</span><strong className="metric-value">{gapNow ? `${(2.2 + (tick % 4) * .3).toFixed(1)}s` : `${(0.2 + (tick % 4) * .1).toFixed(1)}s`}</strong><span className="metric-sub">{gapNow ? "Last observation aging" : "Since server received"}</span></div>
                 <div className="metric-cell"><span className="metric-label">Sequence</span><strong className="metric-value">{String(accepted).padStart(4, "0")}</strong><span className="metric-sub">Session scoped</span></div>

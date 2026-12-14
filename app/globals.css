@@ -111,7 +111,11 @@ button { cursor: pointer; }
 .map-route-caption { position: absolute; bottom: 12px; left: 14px; z-index: 500; border: 1px solid #373737; border-radius: 7px; background: #111d; padding: 7px 9px; color: #e5e5e5; font: 10px var(--font-mono); pointer-events: none; }
 .x1-vehicle-marker { border: 0; background: transparent; }
 .vehicle-marker-glyph { display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid #fff; border-radius: 50%; background: #06c167; box-shadow: 0 3px 12px #0009; font-size: 21px; line-height: 1; }
+.x1-vehicle-auto .vehicle-marker-glyph { background: #f0b429; }
+.x1-vehicle-bus .vehicle-marker-glyph { background: #548cff; }
 .leaflet-container { font-family: var(--font-sans); }
+.leaflet-tile-pane { filter: brightness(.68) invert(1) hue-rotate(180deg) saturate(.42) brightness(.82); }
+.leaflet-tooltip { border: 1px solid #404040 !important; border-radius: 8px !important; background: #141414 !important; color: #f5f5f5 !important; box-shadow: 0 4px 16px #0009 !important; }
 .leaflet-control-attribution { background: #111d !important; color: #ddd !important; }
 .leaflet-control-attribution a { color: #a5e7c3 !important; }
 .leaflet-bar a { color: #111 !important; }
