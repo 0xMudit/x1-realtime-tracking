@@ -1,6 +1,6 @@
-# X1 — Follow the trip, not a stale dot.
+# X1 Kashmir — Follow the trip, not a stale dot.
 
-**X1 is a real-time ride and delivery tracking system built to answer one deceptively hard question: where is the driver now, and how sure are we?**
+**X1 Kashmir is a real-time ride and delivery tracking system built to answer one deceptively hard question: where is the driver now, and how sure are we?**
 
 A phone can lose signal halfway down a street. GPS can drift. Retries can duplicate updates. A customer's map still needs to feel current, while the system avoids showing a stale point as truth. X1 is a hands-on system design project that makes those problems visible in a shareable web demo, then grows the solution into a data-intensive streaming platform.
 

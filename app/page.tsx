@@ -131,7 +131,7 @@ export default function Dashboard() {
     <div className="dashboard" id="overview">
       <aside className="sidebar" aria-label="Primary navigation">
         <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); goTo("overview"); }}>
-          <span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Systems</span><span className="brand-caption">Tracking lab</span></span>
+          <span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Tracking lab</span></span>
         </a>
         <div className="nav-label">Workspace</div>
         <nav className="side-nav">
@@ -152,7 +152,7 @@ export default function Dashboard() {
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} /><strong>{navItems.find((item) => item.id === activeSection)?.label ?? "Overview"}</strong></div>
-          <div className="top-actions"><Badge variant="outline">X1 · SYSTEMS LAB</Badge><span className="top-status"><span className="status-dot" />SIMULATION {running ? "RUNNING" : "PAUSED"}</span><Button variant="outline" size="sm" asChild><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer"><Code2 size={14} /> GitHub</a></Button></div>
+          <div className="top-actions"><Badge variant="outline">X1 · KASHMIR</Badge><span className="top-status"><span className="status-dot" />SIMULATION {running ? "RUNNING" : "PAUSED"}</span><Button variant="outline" size="sm" asChild><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer"><Code2 size={14} /> GitHub</a></Button></div>
         </header>
 
         <main className="dashboard-content">
@@ -276,7 +276,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <footer className="footer"><span>© 2026 X1 Systems Lab · synthetic data only</span><div className="footer-links"><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/RESEARCH_AND_DESIGN.md" target="_blank" rel="noreferrer">Research brief</a><a href="https://github.com/0xMudit/x1-realtime-tracking/issues" target="_blank" rel="noreferrer">Roadmap</a><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer">GitHub</a></div></footer>
+          <footer className="footer"><span>© 2026 X1 Kashmir · synthetic data only</span><div className="footer-links"><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/docs/RESEARCH_AND_DESIGN.md" target="_blank" rel="noreferrer">Research brief</a><a href="https://github.com/0xMudit/x1-realtime-tracking/issues" target="_blank" rel="noreferrer">Roadmap</a><a href="https://github.com/0xMudit/x1-realtime-tracking/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer">GitHub</a></div></footer>
         </main>
       </div>
     </div>

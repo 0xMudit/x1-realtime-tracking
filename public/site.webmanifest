@@ -1,7 +1,7 @@
 {
-  "name": "X1 Systems Lab",
+  "name": "X1 Kashmir",
   "short_name": "X1",
-  "description": "Explore the systems behind real-time trip tracking.",
+  "description": "X1 Kashmir: explore the systems behind real-time trip tracking.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111715",
