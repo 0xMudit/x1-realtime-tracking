@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { showToast } from "@/components/ui/toast";
 
 const TripMap = dynamic(() => import("@/components/trip-map").then((module) => module.TripMap), {
   ssr: false,
@@ -58,6 +59,7 @@ export default function Dashboard() {
   const [scenario, setScenario] = useState<Scenario>("normal");
   const [running, setRunning] = useState(true);
   const tickRef = useRef(0);
+  const lastNotifiedEventRef = useRef<string | null>(null);
   const [series, setSeries] = useState<MetricPoint[]>(initialSeries);
   const [events, setEvents] = useState(initialEvents);
   const [selectedEventId, setSelectedEventId] = useState(1);
@@ -118,6 +120,12 @@ export default function Dashboard() {
                   ? { id: eventId, name: "location.burst", detail: "client-side event burst · synthetic · not a load test", time: "now", type: "warn" }
                   : { id: eventId, name: "location.delivered", detail: `seq ${String(nextTick).padStart(4, "0")} · browser simulation stage only`, time: "now", type: "ok" };
       setEvents((previous) => [{ ...nextEvent, timestamp: new Date().toISOString() }, ...previous].slice(0, 4));
+      if (nextEvent.type === "ok") {
+        lastNotifiedEventRef.current = null;
+      } else if (lastNotifiedEventRef.current !== nextEvent.name) {
+        lastNotifiedEventRef.current = nextEvent.name;
+        showToast(nextEvent.type === "error" ? "error" : "warning", `${nextEvent.name} · synthetic`, nextEvent.detail, 5000);
+      }
     }, 1100);
     return () => window.clearInterval(timer);
   }, [running, scenario]);
@@ -187,11 +195,11 @@ export default function Dashboard() {
               <Card className="panel-card">
                 <div className="panel-heading"><div><h2>Failure scenario · synthetic</h2><p>Browser-side model only · these controls do not inject faults into the Go API</p></div><Siren size={17} color="#777" /></div>
                 <div className="scenario-controls">
-                  <Select value={scenario} onValueChange={(value) => setScenario(value as Scenario)}>
+                  <Select value={scenario} onValueChange={(value) => { setScenario(value as Scenario); lastNotifiedEventRef.current = null; showToast("info", "Failure scenario selected", `${value} · browser-side synthetic model`); }}>
                     <SelectTrigger aria-label="Choose a tracking failure scenario" className="scenario-select"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="normal">Normal GPS updates</SelectItem><SelectItem value="gap">Network gap</SelectItem><SelectItem value="delay">Network delay · simulated age</SelectItem><SelectItem value="duplicate">Duplicate event</SelectItem><SelectItem value="reorder">Out-of-order event</SelectItem><SelectItem value="disconnect">Vehicle disconnect</SelectItem><SelectItem value="slow">Slow subscriber</SelectItem><SelectItem value="burst">Traffic burst · UI only</SelectItem></SelectContent>
                   </Select>
-                  <Button variant="secondary" size="icon" aria-label={running ? "Pause simulation" : "Resume simulation"} onClick={() => setRunning((value) => !value)}>{running ? <Pause size={15} /> : <Play size={15} />}</Button>
+                  <Button variant="secondary" size="icon" aria-label={running ? "Pause simulation" : "Resume simulation"} onClick={() => setRunning((value) => { showToast("info", value ? "Simulation paused" : "Simulation resumed", "Browser-side observability model"); return !value; })}>{running ? <Pause size={15} /> : <Play size={15} />}</Button>
                 </div>
                 <div className="event-list" aria-live="polite" aria-label="Recent simulated system events">
                   {events.map((event) => <button className={`event-row ${selectedEventId === event.id ? "selected" : ""}`} key={event.id} onClick={() => setSelectedEventId(event.id)} aria-pressed={selectedEventId === event.id}><span className={`event-indicator ${event.type === "ok" ? "" : event.type}`} /><span className="event-copy"><span className="event-name">{event.name}</span><span className="event-detail">{event.detail}</span></span><span className="event-time">{event.time}</span></button>)}

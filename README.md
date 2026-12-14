@@ -14,15 +14,15 @@
 
 | Dashboard area | What it demonstrates | Evidence label |
 | --- | --- | --- |
-| Delhi fleet map | 30 synthetic vehicles (5 cabs, 5 autos, 5 buses, 15 bikes), each moving along a cached road route across five sectors | Synthetic positions; checked-in route geometry |
+| Location-aware live fleet | 30 synthetic vehicles (5 cabs, 5 autos, 5 buses, 15 bikes) spread across a 15 km service area; optional pickup requests place 3 cabs, 2 autos, 1 bike, and 1 bus within 2 km | Browser location is permission-gated; routing/assignment is synthetic; map road geometry comes from OSRM or a labeled fallback |
 | Vehicle markers | Top-down cab, auto-rickshaw, bus, and motorcycle illustrations with road-aligned heading, shaded details, and ground shadow; cabs are silver, autos green/yellow, buses red with eight visible wheels, and bikes amber | Custom vector artwork; illustrative, not live vehicle imagery |
-| Failure scenario lab | Network gap, delay, duplicate, out-of-order, disconnect, slow subscriber, and burst scenarios | Synthetic browser model; not injected into Go |
+| Failure scenario lab | Network gap, delay, duplicate, out-of-order, disconnect, slow subscriber, and burst scenarios, with top-right typed notifications | Synthetic browser model; not injected into Go |
 | Event inspector | The conceptual stages from simulated GPS to map rendering, with disconnected stages called out | Illustrative lifecycle |
 | Capacity lab | Editable active-trip, update-interval, payload, and subscriber-fanout assumptions with derived load estimates | Planning model; not measured capacity |
 | Go tracking API | JSON location ingest, field validation, per-device monotonic sequence checks, event-ID deduplication, and snapshot-plus-live SSE | Implemented in a single process; memory only |
 | Architecture and research notes | Tradeoffs, failure modes, workload math, and lessons from public engineering sources | Design study; industry systems are not inferred beyond published evidence |
 
-The dashboard opens directly into a viewport-filling map with a selected vehicle and route. The desktop navigation rail starts collapsed; on phones, use the menu button to open the navigation drawer. Map filters and controls adapt to narrow screens.
+The dashboard opens directly into a viewport-filling map with a selected vehicle and route. The browser asks for location permission; if declined or unavailable, Delhi remains the default. Use **Trip** on the map to set a city, pickup, and destination. The desktop navigation rail starts collapsed; on phones, use the menu button to open the navigation drawer. Map filters and controls adapt to narrow screens. See [Location-aware fleet placement and pickup dispatch](docs/architecture/LOCATION_AWARE_FLEET.md) for the placement algorithm, batched routing, data flow, and limitations.
 
 ### Promo images and system flow
 
@@ -105,6 +105,7 @@ See [Capacity and scale design](docs/architecture/CAPACITY_AND_SCALE.md) for for
 | Reproducible data facts | Checked-in fleet profile and route cache; route count and validation assertions from `python scripts/validate_fleet.py` |
 | Implemented service behavior | Go request validation, event-ID dedupe, per-device sequence enforcement, in-memory latest state, and SSE snapshot/live delivery |
 | Planning estimates | One-million-trip scenario, bandwidth/storage formulas, gateway and partition counts |
+| Location-aware map | Browser-permission coordinates, one-off Photon place resolution, one batched OSRM route request, session cache, deterministic vehicle placement, and synthetic fallback routes |
 | Future work | API-connected browser simulator, benchmark harness, durable stream/history, distributed state, auth, and production observability |
 
 **There is no performance claim hidden in a chart.** The dashboard's simulated freshness and failure controls are labeled synthetic; capacity output is labeled illustrative. A future benchmark should record source revision, hardware, OS, Go version, exact workload, warmup, repeated trial results, and resource usage before making any capacity claim.
@@ -118,7 +119,7 @@ go test ./...
 python scripts/validate_fleet.py
 ```
 
-The current Go API is small and has no external service dependencies. The route validation checks the local synthetic profile and geometry cache; regenerating route geometry contacts public geocoding/routing services and is not required for normal development.
+The current Go API is small and has no external service dependencies. The route validation checks the local synthetic profile and geometry cache; regenerating the checked-in route cache contacts public geocoding/routing services and is not required for normal development. The optional location-aware map flow makes one-off Photon place lookups and a batched OSRM route request after permission or a place submission; these calls never run in a simulation tick. See [the location-aware fleet notes](docs/architecture/LOCATION_AWARE_FLEET.md).
 
 ## What does the demo cover?
 
@@ -129,6 +130,7 @@ The [demo runbook](docs/demo/README.md) has a 2-minute reviewer tour, recommende
 - [Demo runbook](docs/demo/README.md) — a concise narrated tour and recording guide.
 - [Capacity and scale design](docs/architecture/CAPACITY_AND_SCALE.md) — workload assumptions and a proposed 1M-trip architecture, clearly separated from measured capacity.
 - [Delhi fleet simulation](docs/architecture/DELHI_FLEET_SIMULATION.md) — route provenance, movement behavior, overlap, and map limitations.
+- [Location-aware fleet placement](docs/architecture/LOCATION_AWARE_FLEET.md) — geolocation, radius placement, nearby dispatch, batched routing, privacy, and fallback behavior.
 - [Research and design brief](docs/RESEARCH_AND_DESIGN.md) — public engineering references and the lessons X1 is evaluating.
 - [Architecture decisions](docs/adr/) — design choices and their tradeoffs.
 - [Contributing](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), and [Security policy](SECURITY.md).

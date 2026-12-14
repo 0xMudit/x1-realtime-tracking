@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { divIcon, LatLngBounds, LatLngExpression } from "leaflet";
-import { ChevronDown, Circle, Expand, LocateFixed, Search, Shrink, SlidersHorizontal, Waypoints } from "lucide-react";
-import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { ChevronDown, Circle, Expand, LocateFixed, LoaderCircle, MapPin, Search, Shrink, SlidersHorizontal, Waypoints, X } from "lucide-react";
+import { Circle as RadiusCircle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { showToast } from "@/components/ui/toast";
 import profiles from "./fleet-profiles.json";
 import routes from "./delhi-fleet-routes.json";
+import { buildFleetDispatch, makeSyntheticDispatch, type Coordinate, type FleetDispatch } from "./fleet-dispatch";
 
 type Kind = "cab" | "auto" | "bus" | "bike";
 type RouteData = { origin: [number, number]; destination: [number, number]; distanceMeters: number; durationSeconds: number; coordinates: [number, number][]; source: string };
@@ -25,6 +27,7 @@ const kindMeta: Record<Kind, { color: string; label: string }> = {
 };
 const sectorNames = [...new Set(fleetProfiles.map((v) => v.sector))];
 const seed = (value: string) => [...value].reduce((sum, char) => ((sum * 31 + char.charCodeAt(0)) >>> 0), 7);
+const initialProgress = (id: string, assigned = false) => assigned ? 0.015 : (seed(id) % 8000 + 1000) / 10000;
 const radians = (value: number) => value * Math.PI / 180;
 function meters(a: [number, number], b: [number, number]) {
   const dLat = radians(b[1] - a[1]), dLon = radians(b[0] - a[0]);
@@ -57,11 +60,9 @@ function iconFor(kind: Kind, heading: number, selected: boolean) {
 
 function FitFleet({ points }: { points: LatLngExpression[] }) {
   const map = useMap();
-  const fitted = useRef(false);
   useEffect(() => {
-    if (points.length > 1 && !fitted.current) {
-      fitted.current = true;
-      map.fitBounds(new LatLngBounds(points as [number, number][]), { padding: [88, 88], maxZoom: 12 });
+    if (points.length > 1) {
+      map.fitBounds(new LatLngBounds(points as [number, number][]), { padding: [96, 96], maxZoom: 13 });
     }
   }, [map, points]);
   return null;
@@ -115,7 +116,37 @@ export function TripMap() {
   const [history, setHistory] = useState<Record<string, [number, number][]>>({});
   const historyRef = useRef<Record<string, [number, number][]>>({});
   const tripCountersRef = useRef<Record<string, number>>({});
-  const [notice, setNotice] = useState("");
+  const [dispatch, setDispatch] = useState<FleetDispatch | null>(null);
+  const [city, setCity] = useState("Delhi");
+  const [pickupText, setPickupText] = useState("");
+  const [destinationText, setDestinationText] = useState("");
+  const [areaCenter, setAreaCenter] = useState<Coordinate>([77.228, 28.625]);
+  const [locationStatus, setLocationStatus] = useState("Delhi demo · requesting location permission");
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const activeRoutes = dispatch?.routes ?? routeByVehicle;
+  const lastPhotonRequestAt = useRef(0);
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      window.setTimeout(() => setLocationStatus("Location unavailable · Delhi demo loaded"), 0);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      const center: Coordinate = [coords.longitude, coords.latitude];
+      setAreaCenter(center);
+      setCity("Current location");
+      setLocationStatus("Near your current location · 30 vehicles · 15 km service area");
+      try {
+        const nearby = await buildFleetDispatch(center, center, center, false);
+        setDispatch(nearby);
+      } catch {
+        setDispatch(makeSyntheticDispatch(center, center, center, false));
+      }
+    }, () => {
+      setLocationStatus("Delhi demo loaded · enter a city or allow location");
+    }, { enableHighAccuracy: false, maximumAge: 120_000, timeout: 8_000 });
+  }, []);
 
   useEffect(() => {
     lastWallTime.current = Date.now();
@@ -144,9 +175,9 @@ export function TripMap() {
       const elapsed = simulationElapsed.current;
       const next = { ...historyRef.current };
       for (const profile of fleetProfiles) {
-        const route = routeByVehicle[profile.id];
+        const route = activeRoutes[profile.id];
         if (!route) continue;
-        const initial = (seed(profile.id) % 8000 + 1000) / 10000;
+        const initial = initialProgress(profile.id, Boolean(dispatch?.assignedIds.includes(profile.id)));
         const routeSeconds = Math.max(20, route.distanceMeters / (profile.nominalSpeedKmh / 3.6));
         const laps = elapsed / routeSeconds + initial;
         const trip = Math.floor(laps);
@@ -154,8 +185,7 @@ export function TripMap() {
         if (trip > previousTrip) {
           tripCountersRef.current[profile.id] = trip;
           const message = profile.type === "bus" ? "stop reached" : profile.type === "bike" ? "delivery complete · payment done" : "ride complete · payment done";
-          setNotice(`${profile.id} · ${message} · synthetic trip ${trip}`);
-          window.setTimeout(() => setNotice((current) => current.startsWith(profile.id) ? "" : current), 3800);
+          showToast("success", `📍 ${profile.id} · ${message} · synthetic trip ${trip}`, profile.type === "bus" ? "Stop reached · synthetic route continues" : "Payment complete · next synthetic trip starting", 6000);
         }
         next[profile.id] = [...(next[profile.id] ?? []), sample(route, laps % 1, trip % 2 ? -1 : 1).point].slice(-24);
       }
@@ -163,17 +193,25 @@ export function TripMap() {
       setHistory(next);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [activeRoutes, dispatch]);
 
   const allPoints = useMemo(() => {
-    const initialRoute = routeByVehicle["BIKE-05"] ?? Object.values(routeByVehicle)[0];
-    return initialRoute.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]);
-  }, []);
+    const points = Object.values(activeRoutes).flatMap((route) => [route.origin, route.destination]);
+    if (dispatch?.assignedIds.length) points.push(dispatch.pickup, dispatch.destination);
+    return points.map(([lon, lat]) => [lat, lon] as [number, number]);
+  }, [activeRoutes, dispatch]);
+  const activeProfiles = useMemo(() => fleetProfiles.map((profile) => ({
+    ...profile,
+    area: dispatch ? city : profile.area,
+    origin: dispatch?.assignedIds.includes(profile.id) ? pickupText || "Customer pickup" : profile.origin,
+    destination: dispatch?.assignedIds.includes(profile.id) ? destinationText || "Customer destination" : profile.destination,
+    passengers: dispatch?.assignedIds.includes(profile.id) ? Math.max(1, profile.passengers) : profile.passengers,
+  })), [dispatch, city, pickupText, destinationText]);
   const elapsed = clock.elapsed;
-  const fleet = useMemo(() => fleetProfiles.flatMap((profile) => {
-    const route = routeByVehicle[profile.id];
+  const fleet = useMemo(() => activeProfiles.flatMap((profile) => {
+    const route = activeRoutes[profile.id];
     if (!route || route.coordinates.length < 2) return [];
-    const initial = (seed(profile.id) % 8000 + 1000) / 10000;
+    const initial = initialProgress(profile.id, Boolean(dispatch?.assignedIds.includes(profile.id)));
     const routeSeconds = Math.max(20, route.distanceMeters / (profile.nominalSpeedKmh / 3.6));
     const laps = elapsed / routeSeconds + initial;
     const trip = Math.floor(laps);
@@ -185,7 +223,7 @@ export function TripMap() {
     const speed = stopping ? 0 : Math.max(5, Math.round(profile.nominalSpeedKmh * (0.75 + variation)));
     const occurred = clock.now ? new Date(clock.now).toISOString() : "waiting for first simulated fix";
     return [{ ...profile, route, position: position.point, heading: position.heading, speed, progress, trip: trip + 1, sequence: Math.floor(elapsed) + seed(profile.id) % 97 + 1, history: history[profile.id] ?? [], eventAt: occurred, direction }];
-  }), [elapsed, history, clock.now]);
+  }), [elapsed, history, clock.now, activeRoutes, activeProfiles, dispatch]);
   const selected = fleet.find((v) => v.id === selectedId);
   const filtered = fleet.filter((v) => kindFilter.includes(v.type) && sectorFilter.includes(v.sector) && `${v.id} ${v.driver} ${v.area}`.toLowerCase().includes(search.toLowerCase()));
   const activeRoute = selected ? (selected.direction === 1 ? selected.route.coordinates : [...selected.route.coordinates].reverse()).map(([lon, lat]) => [lat, lon] as [number, number]) : [];
@@ -203,21 +241,85 @@ export function TripMap() {
     setter(items.includes(item) ? items.filter((x) => x !== item) : [...items, item]);
   }
 
-  return <div ref={shellRef} className="trip-map-shell">
-    <MapContainer center={[28.625, 77.228]} zoom={10} scrollWheelZoom className="trip-leaflet-map" zoomControl>
+  return <div ref={shellRef} className={`trip-map-shell${requestOpen ? " request-open" : ""}`}>
+    <MapContainer center={[areaCenter[1], areaCenter[0]]} zoom={12} scrollWheelZoom className="trip-leaflet-map" zoomControl>
       <ResizeMap />
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
       <FitFleet points={allPoints} />
       <FollowVehicle vehicle={selected} enabled={follow} />
+      <RadiusCircle center={[areaCenter[1], areaCenter[0]]} radius={15_000} pathOptions={{ color: "#06c167", weight: 1, opacity: 0.48, fillColor: "#06c167", fillOpacity: 0.025, dashArray: "5 7" }} />
+      {dispatch?.assignedIds.length ? <RadiusCircle center={[dispatch.pickup[1], dispatch.pickup[0]]} radius={2_000} pathOptions={{ color: "#f2b84b", weight: 1, opacity: 0.8, fillColor: "#f2b84b", fillOpacity: 0.035, dashArray: "4 6" }} /> : null}
       {showHeat && filtered.map((v) => <CircleMarker key={`heat-${v.id}`} center={[v.position[1], v.position[0]]} radius={18} pathOptions={{ color: "#06c167", fillColor: "#06c167", fillOpacity: 0.11, weight: 1, opacity: 0.2 }} />)}
       {showTrail && filtered.map((v) => v.history.length > 1 && <Polyline key={`trail-${v.id}`} positions={v.history.map(([lon, lat]) => [lat, lon] as [number, number])} pathOptions={{ color: kindMeta[v.type].color, weight: 2, opacity: 0.4, dashArray: "3 5" }} />)}
       {showRoutes && selected && <Polyline positions={activeRoute} pathOptions={{ color: kindMeta[selected.type].color, weight: 4, opacity: 0.9 }} />}
       {showEnds && selected && activeOriginPoint && activeDestinationPoint && <><CircleMarker center={[activeOriginPoint[1], activeOriginPoint[0]]} radius={6} pathOptions={{ color: "#fff", fillColor: "#06c167", fillOpacity: 1 }}><Tooltip>Origin · {activeOrigin}</Tooltip></CircleMarker><CircleMarker center={[activeDestinationPoint[1], activeDestinationPoint[0]]} radius={6} pathOptions={{ color: "#fff", fillColor: "#f87171", fillOpacity: 1 }}><Tooltip>Destination · {activeDestination}</Tooltip></CircleMarker></>}
-      {filtered.map((v) => <Marker key={v.id} position={[v.position[1], v.position[0]]} icon={iconFor(v.type, v.heading, selectedId === v.id)} zIndexOffset={selectedId === v.id ? 1000 : 0} eventHandlers={{ click: () => setSelectedId(v.id) }}>
-        <Tooltip direction="top" offset={[0, -20]}><strong>{kindMeta[v.type].label} · {v.id}</strong><br />{v.driver} · {v.area}<br />{v.speed} km/h · seq {v.sequence}</Tooltip>
+      {dispatch?.assignedIds.length ? <><CircleMarker center={[dispatch.pickup[1], dispatch.pickup[0]]} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#06c167", fillOpacity: 1 }}><Tooltip>Customer pickup · {pickupText || city}</Tooltip></CircleMarker><CircleMarker center={[dispatch.destination[1], dispatch.destination[0]]} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1 }}><Tooltip>Customer destination · {destinationText}</Tooltip></CircleMarker></> : <CircleMarker center={[areaCenter[1], areaCenter[0]]} radius={7} pathOptions={{ color: "#fff", weight: 2, fillColor: "#3b82f6", fillOpacity: 1 }}><Tooltip>Fleet service area · {city}</Tooltip></CircleMarker>}
+      {filtered.map((v) => <Marker key={v.id} position={[v.position[1], v.position[0]]} icon={iconFor(v.type, v.heading, selectedId === v.id || Boolean(dispatch?.assignedIds.includes(v.id)))} zIndexOffset={selectedId === v.id ? 1000 : 0} eventHandlers={{ click: () => setSelectedId(v.id) }}>
+        <Tooltip direction="top" offset={[0, -20]}><strong>{kindMeta[v.type].label} · {v.id}</strong>{dispatch?.assignedIds.includes(v.id) && <><br />Customer assigned · approaching pickup</>}<br />{v.driver} · {v.area}<br />{v.speed} km/h · seq {v.sequence}</Tooltip>
       </Marker>)}
     </MapContainer>
     <div className="map-top-overlay"><div className="map-overlay-actions"><Badge variant="success" className="map-live-badge"><span className="status-dot" /> {filtered.length} / 30 visible</Badge><Button variant="outline" size="sm" className="map-fullscreen-button" onClick={toggleFullscreen}>{isFullscreen ? <Shrink size={14} /> : <Expand size={14} />}<span className="map-fullscreen-label">{isFullscreen ? "Exit fullscreen" : "Fullscreen"}</span></Button></div></div>
+    <section className="service-request-panel" aria-label="Choose your trip area">
+      <div className="service-request-head"><div><strong><MapPin size={13} /> {city} fleet</strong><small>{locationStatus}</small></div><button onClick={() => setRequestOpen((open) => !open)} aria-expanded={requestOpen} aria-label={requestOpen ? "Close trip planner" : "Open trip planner"}>{requestOpen ? <X size={15} /> : <span>Trip</span>}</button></div>
+      {requestOpen && <form className="service-request-form" onSubmit={async (event) => {
+        event.preventDefault();
+        if (locationBusy) return;
+        setLocationBusy(true);
+        try {
+          const photon = async (query: string, bias: Coordinate): Promise<{ point: Coordinate; label: string }> => {
+            const waitMs = Math.max(0, 1050 - (Date.now() - lastPhotonRequestAt.current));
+            if (waitMs) await new Promise((resolve) => window.setTimeout(resolve, waitMs));
+            lastPhotonRequestAt.current = Date.now();
+            const params = new URLSearchParams({ q: query, limit: "1", lat: String(bias[1]), lon: String(bias[0]), lang: "en" });
+            const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal: AbortSignal.timeout(9_000) });
+            if (!response.ok) throw new Error(`Place search returned ${response.status}`);
+            const data = await response.json() as { features?: { geometry?: { coordinates?: Coordinate }; properties?: { name?: string; city?: string; state?: string } }[] };
+            const feature = data.features?.[0];
+            if (!feature?.geometry?.coordinates) throw new Error(`No place found for “${query}”`);
+            return { point: feature.geometry.coordinates, label: [feature.properties?.name, feature.properties?.city, feature.properties?.state].filter(Boolean).join(", ") || query };
+          };
+          const currentLocationSelected = city.trim().toLowerCase() === "current location";
+          const requestedCity = currentLocationSelected ? "Your area" : city.trim() || "Delhi";
+          let center = areaCenter;
+          if (!currentLocationSelected && !pickupText.trim() && requestedCity.toLowerCase() !== "delhi") center = (await photon(requestedCity, areaCenter)).point;
+          else if (!currentLocationSelected && !pickupText.trim() && requestedCity.toLowerCase() === "delhi") center = [77.228, 28.625];
+          let pickup = center, destination = center;
+          const hasBooking = Boolean(pickupText.trim() && destinationText.trim());
+          if (pickupText.trim()) {
+            pickup = (await photon(`${pickupText.trim()}${currentLocationSelected ? "" : `, ${requestedCity}`}`, center)).point;
+            center = pickup;
+          }
+          if (destinationText.trim()) {
+            destination = (await photon(`${destinationText.trim()}${currentLocationSelected ? "" : `, ${requestedCity}`}`, center)).point;
+          }
+          setCity(requestedCity);
+          setAreaCenter(center);
+          let nextDispatch: FleetDispatch;
+          try {
+            nextDispatch = await buildFleetDispatch(center, pickup, destination, hasBooking);
+          } catch {
+            nextDispatch = makeSyntheticDispatch(center, pickup, destination, hasBooking);
+            showToast("warning", "Road routing unavailable", "Showing synthetic local routes. The rest of the fleet simulation remains active.");
+          }
+          setDispatch(nextDispatch);
+          setHistory({});
+          historyRef.current = {};
+          setLocationStatus(hasBooking ? `7 dispatched · 23 available · 15 km fleet radius` : `${requestedCity} · 30 vehicles within a 15 km radius`);
+          showToast("success", hasBooking ? "Nearby fleet assigned" : "Service area updated", hasBooking ? "2 autos · 1 bike · 3 cabs · 1 bus · each within 2 km of pickup" : `30 synthetic vehicles positioned around ${requestedCity}`);
+          setRequestOpen(false);
+        } catch (error) {
+          showToast("error", "Could not update service area", error instanceof Error ? error.message : "Check the place name and try again.");
+        } finally {
+          setLocationBusy(false);
+        }
+      }}>
+        <label>City or area<Input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Delhi" /></label>
+        <label>Pickup point<Input value={pickupText} onChange={(event) => setPickupText(event.target.value)} placeholder="e.g. India Gate" /></label>
+        <label>Destination<Input value={destinationText} onChange={(event) => setDestinationText(event.target.value)} placeholder="e.g. Connaught Place" /></label>
+        <p className="service-request-note">Leave both trip points blank for a 30 vehicle service area. Add pickup and destination to assign 2 autos, 1 bike, 3 cabs, and 1 bus within 2 km. Locations are sent to Photon and OSRM demo services for search and routing.</p>
+        <button className="service-request-submit" disabled={locationBusy}>{locationBusy ? <><LoaderCircle size={14} className="spin" /> Finding places and building routes…</> : "Update map and find vehicles"}</button>
+      </form>}
+    </section>
     <div className="fleet-map-toolbar">
       <div className="fleet-map-actions">
         <button className={`fleet-filter-toggle ${filtersOpen ? "open" : ""}`} aria-expanded={filtersOpen} aria-controls="fleet-filter-menu" onClick={() => setFiltersOpen((value) => !value)}><SlidersHorizontal size={13} /> Filters <span className="filter-result-count">{filtered.length}/30</span><ChevronDown className={filtersOpen ? "rotated" : ""} size={13} /></button>
@@ -230,8 +332,7 @@ export function TripMap() {
         <button className="fleet-filter-reset" onClick={() => { setSearch(""); setKindFilter(kinds); setSectorFilter(sectorNames); }}>Reset filters</button>
       </div>}
     </div>
-    {selected && <div className="vehicle-inspector"><button className="inspector-close" onClick={() => setSelectedId(null)} aria-label="Close vehicle details">×</button><div className="inspector-title"><span className="inspector-vehicle-art" style={{ color: kindMeta[selected.type].color }} dangerouslySetInnerHTML={{ __html: vehicleArt(selected.type) }} /><div><strong>{selected.id}</strong><small>{selected.driver} · {selected.area}</small></div><Badge variant="outline">SYNTHETIC</Badge></div><div className="inspector-grid"><span>Type<strong>{kindMeta[selected.type].label}</strong></span><span>Passengers<strong>{selected.passengers}</strong></span><span>Speed<strong>{selected.speed} km/h</strong></span><span>Nominal<strong>{selected.nominalSpeedKmh} km/h</strong></span><span>Heading<strong>{Math.round(selected.heading)}°</strong></span><span>Progress<strong>{Math.round(selected.progress * 100)}%</strong></span><span>Position<strong>{selected.position[1].toFixed(5)}, {selected.position[0].toFixed(5)}</strong></span><span>Sequence<strong>{selected.sequence}</strong></span><span>Trip<strong>{selected.trip}</strong></span><span>Distance travelled<strong>{(selected.progress * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>Distance left<strong>{((1 - selected.progress) * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>ETA · nominal<strong>{Math.ceil((1 - selected.progress) * selected.route.distanceMeters / (selected.nominalSpeedKmh / 3.6) / 60)} min</strong></span><span>Connection<strong>Connected · synthetic</strong></span><span>Event age<strong>≤ 250 ms · browser clock</strong></span><span>Recent fixes<strong>{selected.history.length} retained · synthetic</strong></span></div><div className="inspector-history"><strong>Recent synthetic fixes</strong>{selected.history.slice(-4).reverse().map(([lon, lat], index) => <span key={`${selected.id}-${index}`}>{lat.toFixed(5)}, {lon.toFixed(5)}</span>)}</div><div className="inspector-route"><span>{activeOrigin}</span><b>→</b><span>{activeDestination}</span></div><div className="inspector-foot">Event {selected.eventAt} · sequence {selected.sequence} · route {(selected.route.distanceMeters / 1000).toFixed(1)} km · OSRM road route</div></div>}
-    {notice && <div className="fleet-arrival-toast">📍 {notice} · payment complete</div>}
+    {selected && <div className="vehicle-inspector"><button className="inspector-close" onClick={() => setSelectedId(null)} aria-label="Close vehicle details">×</button><div className="inspector-title"><span className="inspector-vehicle-art" style={{ color: kindMeta[selected.type].color }} dangerouslySetInnerHTML={{ __html: vehicleArt(selected.type) }} /><div><strong>{selected.id}</strong><small>{selected.driver} · {selected.area}</small></div><Badge variant="outline">SYNTHETIC</Badge></div><div className="inspector-grid"><span>Type<strong>{kindMeta[selected.type].label}</strong></span><span>Availability<strong>{dispatch?.assignedIds.includes(selected.id) ? "Assigned · en route" : "Available"}</strong></span><span>Passengers<strong>{selected.passengers}</strong></span><span>Speed<strong>{selected.speed} km/h</strong></span><span>Nominal<strong>{selected.nominalSpeedKmh} km/h</strong></span><span>Heading<strong>{Math.round(selected.heading)}°</strong></span><span>Progress<strong>{Math.round(selected.progress * 100)}%</strong></span><span>Position<strong>{selected.position[1].toFixed(5)}, {selected.position[0].toFixed(5)}</strong></span><span>Sequence<strong>{selected.sequence}</strong></span><span>Trip<strong>{selected.trip}</strong></span><span>Distance travelled<strong>{(selected.progress * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>Distance left<strong>{((1 - selected.progress) * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>ETA · nominal<strong>{Math.ceil((1 - selected.progress) * selected.route.distanceMeters / (selected.nominalSpeedKmh / 3.6) / 60)} min</strong></span><span>Event age<strong>≤ 250 ms · browser clock</strong></span></div><div className="inspector-history"><strong>Recent synthetic fixes</strong>{selected.history.slice(-4).reverse().map(([lon, lat], index) => <span key={`${selected.id}-${index}`}>{lat.toFixed(5)}, {lon.toFixed(5)}</span>)}</div><div className="inspector-route"><span>{activeOrigin}</span><b>→</b><span>{activeDestination}</span></div><div className="inspector-foot">Event {selected.eventAt} · sequence {selected.sequence} · route {(selected.route.distanceMeters / 1000).toFixed(1)} km · {selected.route.source}</div></div>}
     <div className="fleet-legend" aria-label="Fleet type legend">{kinds.map((k) => <span key={k}><i style={{ background: kindMeta[k].color }} />{fleet.filter((v) => v.type === k).length} {kindMeta[k].label.toLowerCase()}{fleet.filter((v) => v.type === k).length === 1 ? "" : "s"}</span>)}</div>
   </div>;
 }
