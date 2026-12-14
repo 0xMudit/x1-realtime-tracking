@@ -77,6 +77,7 @@ See the [GitHub issues](https://github.com/0xMudit/x1-realtime-tracking/issues) 
 
 - [Research and design brief](docs/RESEARCH_AND_DESIGN.md) — what public articles and papers teach us, what they do not establish, and the design questions X1 will answer.
 - [Architecture decisions](docs/adr/) — the rationale and consequences behind choices as they are made.
+- [Location event contract](docs/adr/0002-location-event-identity-and-ordering.md) — how retries, ordering, clock skew, and device replacement should behave.
 - [Security policy](SECURITY.md) — how to report a vulnerability.
 
 ## License
