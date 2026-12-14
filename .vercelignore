@@ -1,0 +1,3 @@
+# Local benchmarks, build artifacts, and the alternate Vercel CLI auth profile.
+/work/
+/outputs/
