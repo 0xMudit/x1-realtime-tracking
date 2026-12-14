@@ -1,5 +1,11 @@
 # X1 Kashmir
 
+## Try the passenger and driver demo
+
+Open **[X1 Ride Demo](https://x1-kashmir.vercel.app/demo)** to book a synthetic cab, auto, or bike as a guest, see a driver profile and approaching vehicle, switch to the driver console to mark pickup arrival, start the ride as the passenger, and complete a simulated checkout. The map includes a waiting passenger pin and an illustrative request-demand heat layer. An EVM wallet can also sign into a local demo session; no ride payment or chain transaction is requested.
+
+All booking, driver, fare, heat-map, and checkout data in `/demo` are synthetic and browser-local. It does not dispatch real vehicles or process payments. Read the [passenger and driver demo guide](docs/demo/PASSENGER_DRIVER_DEMO.md) for the flow, data sources, architecture boundary, and limitations.
+
 ### A real-time mobility tracking lab for the hard parts behind a moving dot.
 
 **What happens when GPS updates arrive late, twice, out of order, or not at all—and thousands of customers are watching?** X1 Kashmir makes those system design questions visible through a dark, interactive Delhi fleet dashboard and a small Go service that accepts location events and streams current trip state over Server-Sent Events (SSE).

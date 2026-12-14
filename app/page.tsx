@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   Activity, ArrowRight, BookOpen, Boxes,
   CircleHelp, Code2, Database, ExternalLink,
   Gauge, Layers3, MapPinned, Network, Pause, Play,
   ShieldCheck, Signal, Siren, Zap, Menu, X, PanelLeftClose, PanelLeftOpen,
+  CarFront,
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -161,6 +163,7 @@ export default function Dashboard() {
               <Icon aria-hidden="true" /><span>{label}</span>
             </a>
           ))}
+          <Link className="side-link" href="/demo"><CarFront aria-hidden="true" /><span>Ride demo</span></Link>
         </nav>
         <div className="nav-label">Project</div>
         <nav className="side-nav">
