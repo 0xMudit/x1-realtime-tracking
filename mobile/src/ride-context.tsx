@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import * as Location from "expo-location";
 import type { LatLng } from "react-native-maps";
 
@@ -8,7 +8,7 @@ export type Place = { title: string; subtitle?: string; coordinate: LatLng; appr
 export type Driver = { name: string; photo: string; plate: string; rating: string; car: string };
 
 const DELHI: Place = { title: "Connaught Place", subtitle: "New Delhi", coordinate: { latitude: 28.6328, longitude: 77.2197 } };
-const DEFAULT_DRIVER: Driver = { name: "Aarav Sharma", photo: "https://randomuser.me/api/portraits/men/75.jpg", plate: "DL 1C AB 4821", rating: "4.92", car: "White Hyundai Aura" };
+const DEFAULT_DRIVER: Driver = { name: "Aarav Sharma", photo: "", plate: "DL 1C AB 4821", rating: "4.92", car: "White Hyundai Aura" };
 const names = ["Aarav Sharma", "Rohit Verma", "Vikram Singh", "Arjun Mehta", "Karan Yadav"];
 const OFFLINE_PLACES: Record<string, LatLng> = {
   "madan mahal": { latitude: 23.1553, longitude: 79.9006 },
@@ -44,7 +44,7 @@ type RideContextValue = {
   setDestination: (place: Place | null) => void;
   setVehicle: (kind: VehicleKind) => void;
   useCurrentLocation: () => Promise<Place | null>;
-  bookRide: (pickupText: string, destinationText: string) => Promise<void>;
+  bookRide: (pickupText: string, destinationText: string) => void;
   markArrived: () => void;
   startRide: () => void;
   checkout: () => void;
@@ -83,15 +83,20 @@ async function lookup(query: string, bias: LatLng): Promise<Place> {
       coordinate: { latitude: first.geometry.coordinates[1], longitude: first.geometry.coordinates[0] },
     };
   } catch {
-    const known = OFFLINE_PLACES[query.trim().toLowerCase()];
-    if (known) return { title: query.trim(), subtitle: "Approximate offline pin", coordinate: known, approximate: true };
-    const seed = Array.from(query.toLowerCase()).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
-    const angle = (seed % 360) * Math.PI / 180;
-    const radiusKm = 2 + (seed % 30) / 10;
-    const lat = bias.latitude + Math.sin(angle) * radiusKm / 111;
-    const lon = bias.longitude + Math.cos(angle) * radiusKm / (111 * Math.max(0.2, Math.cos(bias.latitude * Math.PI / 180)));
-    return { title: query.trim(), subtitle: "Approximate offline pin", coordinate: { latitude: lat, longitude: lon }, approximate: true };
+    return approximatePlace(query, bias);
   }
+}
+
+function approximatePlace(query: string, bias: LatLng): Place {
+  const normalized = query.trim().toLowerCase();
+  const known = OFFLINE_PLACES[normalized];
+  if (known) return { title: query.trim(), subtitle: "Approximate offline pin", coordinate: known, approximate: true };
+  const seed = Array.from(normalized).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const angle = (seed % 360) * Math.PI / 180;
+  const radiusKm = 2 + (seed % 30) / 10;
+  const lat = bias.latitude + Math.sin(angle) * radiusKm / 111;
+  const lon = bias.longitude + Math.cos(angle) * radiusKm / (111 * Math.max(0.2, Math.cos(bias.latitude * Math.PI / 180)));
+  return { title: query.trim(), subtitle: "Approximate offline pin", coordinate: { latitude: lat, longitude: lon }, approximate: true };
 }
 
 export function RideProvider({ children }: PropsWithChildren) {
@@ -107,6 +112,7 @@ export function RideProvider({ children }: PropsWithChildren) {
   const [notice, setNotice] = useState("Guest ride demo · Delhi fleet is ready");
   const [rideId, setRideId] = useState("");
   const [heat, setHeat] = useState(true);
+  const rideIdRef = useRef("");
 
   useEffect(() => {
     if (!destination) return;
@@ -167,40 +173,54 @@ export function RideProvider({ children }: PropsWithChildren) {
     }
   }
 
-  async function bookRide(pickupText: string, destinationText: string) {
-    setNotice("Finding your route and nearby driver…");
-    try {
-      const nextPickup = pickupText.trim() && pickupText.trim().toLowerCase() !== pickup.title.toLowerCase()
-        ? await lookup(pickupText, pickup.coordinate) : pickup;
-      const nextDestination = destinationText.trim().toLowerCase() === destination?.title.toLowerCase()
-        ? destination : await lookup(destinationText, nextPickup.coordinate);
-      setPickup(nextPickup);
-      setDestination(nextDestination);
-      setRoute(makeLine(nextPickup.coordinate, nextDestination.coordinate));
-      setAssignedVehicleType(vehicle);
-      const index = Math.floor(Math.random() * names.length);
-      let name = names[index];
-      let photo = `https://randomuser.me/api/portraits/men/${[75, 44, 22, 59, 82][index]}.jpg`;
-      try {
-        const response = await fetchWithTimeout("https://randomuser.me/api/?nat=in&gender=male&inc=name,picture&noinfo", 2_500);
-        const result = await response.json() as { results?: { name?: { first?: string; last?: string }; picture?: { large?: string } }[] };
-        if (result.results?.[0]) {
-          name = [result.results[0].name?.first, result.results[0].name?.last].filter(Boolean).join(" ") || name;
-          photo = result.results[0].picture?.large || photo;
-        }
-      } catch { /* use bundled synthetic name and portrait fallback */ }
-      const typeName = vehicle === "cab" ? "White Hyundai Aura" : vehicle === "auto" ? "Green-yellow auto rickshaw" : "Black commuter motorcycle";
-      setDriver({ name, photo, plate: `DL ${index + 1}C ${String.fromCharCode(65 + index)}B ${4100 + index * 137}`, rating: (4.78 + (index % 19) / 100).toFixed(2), car: typeName });
-      setRideId(`X1-${String(Date.now()).slice(-6)}`);
-      setDriverProgress(0);
-      setRideProgress(0);
-      setStage("assigned");
-      setNotice(nextPickup.approximate || nextDestination.approximate
-        ? `Place search offline · approximate pin used · ${name} accepted`
-        : `${name} accepted · ${vehicle.toUpperCase()} driver is heading to pickup`);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not book this trip · check the places and retry");
+  function bookRide(pickupText: string, destinationText: string) {
+    const typedPickup = pickupText.trim().toLowerCase() !== pickup.title.toLowerCase();
+    const typedDestination = destinationText.trim().toLowerCase() !== destination?.title.toLowerCase();
+    const nextPickup = typedPickup ? approximatePlace(pickupText, pickup.coordinate) : pickup;
+    const nextDestination = typedDestination ? approximatePlace(destinationText, nextPickup.coordinate) : destination ?? approximatePlace(destinationText, nextPickup.coordinate);
+    const index = Math.floor(Math.random() * names.length);
+    const name = names[index];
+    const rideKey = `X1-${String(Date.now()).slice(-6)}`;
+    const typeName = vehicle === "cab" ? "White Hyundai Aura" : vehicle === "auto" ? "Green-yellow auto rickshaw" : "Black commuter motorcycle";
+
+    rideIdRef.current = rideKey;
+    setPickup(nextPickup);
+    setDestination(nextDestination);
+    setRoute(makeLine(nextPickup.coordinate, nextDestination.coordinate));
+    setAssignedVehicleType(vehicle);
+    setDriver({ name, photo: "", plate: `DL ${index + 1}C ${String.fromCharCode(65 + index)}B ${4100 + index * 137}`, rating: (4.78 + (index % 19) / 100).toFixed(2), car: typeName });
+    setRideId(rideKey);
+    setDriverProgress(0);
+    setRideProgress(0);
+    setStage("assigned");
+    setNotice(typedPickup || typedDestination ? "Driver confirmed · refining approximate places in the background" : `${name} accepted · ${vehicle.toUpperCase()} driver is heading to pickup`);
+
+    if (typedPickup || typedDestination) {
+      void Promise.all([
+        typedPickup ? lookup(pickupText, pickup.coordinate) : Promise.resolve(pickup),
+        typedDestination ? lookup(destinationText, nextPickup.coordinate) : Promise.resolve(destination),
+      ]).then(([resolvedPickup, resolvedDestination]) => {
+        if (rideIdRef.current !== rideKey) return;
+        const finalPickup = resolvedPickup ?? nextPickup;
+        const finalDestination = resolvedDestination ?? nextDestination;
+        setPickup(finalPickup);
+        setDestination(finalDestination);
+        setRoute(makeLine(finalPickup.coordinate, finalDestination.coordinate));
+        setNotice(finalPickup.approximate || finalDestination.approximate
+          ? "Place search unavailable · approximate demo pins are shown"
+          : "Pickup and destination confirmed · route updated");
+      });
     }
+
+    void fetchWithTimeout("https://randomuser.me/api/?nat=in&gender=male&inc=name,picture&noinfo", 2_500)
+      .then((response) => response.json() as Promise<{ results?: { name?: { first?: string; last?: string }; picture?: { large?: string } }[] }>)
+      .then((result) => {
+        const person = result.results?.[0];
+        if (!person || rideIdRef.current !== rideKey) return;
+        const remoteName = [person.name?.first, person.name?.last].filter(Boolean).join(" ");
+        setDriver((current) => ({ ...current, name: remoteName || current.name, photo: person.picture?.large || "" }));
+      })
+      .catch(() => undefined);
   }
 
   function markArrived() {
@@ -221,6 +241,7 @@ export function RideProvider({ children }: PropsWithChildren) {
   }
 
   function resetRide() {
+    rideIdRef.current = "";
     setStage("search");
     setDestination(null);
     setRoute([]);

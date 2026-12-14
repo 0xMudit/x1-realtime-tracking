@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ImageStyle } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { DemoScreenFrame, ui } from "../../../components/DemoScreenFrame";
+import { DriverAvatar } from "../../../components/DriverAvatar";
 import { useRide, type Place, type VehicleKind } from "../../ride-context";
 import { colors } from "../../theme";
 
@@ -52,10 +53,11 @@ export default function PassengerScreen() {
     const query = focus === "pickup" ? pickupText : destinationText;
     if (query.trim().length < 3) return;
     if (debounce.current) clearTimeout(debounce.current);
+    const controller = new AbortController();
     debounce.current = setTimeout(async () => {
       try {
         const params = new URLSearchParams({ q: query, limit: "5", lat: String(ride.pickup.coordinate.latitude), lon: String(ride.pickup.coordinate.longitude), lang: "en" });
-        const response = await fetch(`https://photon.komoot.io/api/?${params}`);
+        const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal: controller.signal });
         const data = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; street?: string; city?: string } }[] };
         const matches = (data.features ?? []).map((item) => ({
           title: [item.properties.name, item.properties.street].filter(Boolean).join(", ") || query,
@@ -64,9 +66,9 @@ export default function PassengerScreen() {
         }));
         setSuggestions(matches);
         setSuggestionsFor(query);
-      } catch { setSuggestions([]); setSuggestionsFor(query); }
+      } catch { if (!controller.signal.aborted) { setSuggestions([]); setSuggestionsFor(query); } }
     }, 320);
-    return () => { if (debounce.current) clearTimeout(debounce.current); };
+    return () => { if (debounce.current) clearTimeout(debounce.current); controller.abort(); };
   }, [focus, pickupText, destinationText, ride.pickup.coordinate]);
 
   const query = focus === "pickup" ? pickupText : destinationText;
@@ -102,7 +104,7 @@ export default function PassengerScreen() {
       <View style={[ui.panel, styles.passengerPanel]}>
         <View style={styles.sheetHandle} />
         <View style={styles.sheetHeading}>
-          <View><Text style={styles.kicker}>GUEST RIDE · SYNTHETIC</Text><Text style={styles.panelHeading}>{ride.stage === "search" ? "Where to?" : stageLine}</Text></View>
+          <View><Text style={styles.kicker}>GUEST RIDE · SYNTHETIC</Text><Text style={styles.panelHeading}>{ride.stage === "search" ? "Where to?" : "Your ride"}</Text></View>
           <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>LIVE</Text></View>
         </View>
         {ride.stage !== "search" && <View style={ui.notice}><View style={ui.noticeDot} /><Text style={ui.noticeText}>{ride.notice}</Text></View>}
@@ -128,7 +130,7 @@ export default function PassengerScreen() {
         </> : <>
           <View style={styles.activeTripHeader}><Text style={ui.sectionLabel}>RIDE · {ride.rideId}</Text><Text style={styles.activeTripTitle}>{stageLine}</Text><Text style={ui.subtitle}>{ride.pickup.title} → {ride.destination?.title}</Text></View>
           <View style={styles.driverCard}>
-            <Image accessibilityLabel={`Synthetic driver ${ride.driver.name}`} source={{ uri: ride.driver.photo }} onError={() => undefined} style={styles.driverImage as ImageStyle} />
+            <DriverAvatar driver={ride.driver} size={46} />
             <View style={styles.driverCopy}><Text style={styles.driverName}>{ride.driver.name}</Text><Text style={styles.driverRating}>★ {ride.driver.rating} · synthetic Indian driver</Text><Text style={styles.driverCar}>{ride.driver.car}</Text></View>
             <View style={styles.plate}><Text style={styles.plateText}>{ride.driver.plate}</Text></View>
           </View>

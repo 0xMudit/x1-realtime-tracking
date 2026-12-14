@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import MapView, { Circle, Marker, Polyline, type LatLng, type MapViewProps } from "react-native-maps";
 import type { VehicleKind } from "../src/ride-context";
@@ -41,6 +41,12 @@ type FleetMapProps = {
   onReady?: MapViewProps["onMapReady"];
 };
 
+const StaticVehicle = memo(function StaticVehicle({ type, point }: { type: VehicleKind | "bus"; point: LatLng }) {
+  return <Marker coordinate={point} tracksViewChanges={false} anchor={{ x: 0.5, y: 0.5 }}>
+    <Image accessibilityLabel={`${type} vehicle`} source={ART[type]} resizeMode="contain" style={[styles.fleetVehicle, type === "bus" && styles.busVehicle]} />
+  </Marker>;
+});
+
 function fleetPositions(center: LatLng) {
   return VEHICLE_TYPES.map((type, index) => {
     const angle = index * 2.399963;
@@ -65,11 +71,11 @@ export function FleetMap({ center, pickup, destination, driver, vehicle, route, 
     }
   }, [route, destination]);
 
-  const hotspots = HOTSPOT_OFFSETS.map(([longitudeOffset, latitudeOffset], index) => ({
+  const hotspots = useMemo(() => HOTSPOT_OFFSETS.map(([longitudeOffset, latitudeOffset], index) => ({
     latitude: center.latitude + latitudeOffset,
     longitude: center.longitude + longitudeOffset,
     weight: 0.16 + (index % 4) * 0.05,
-  }));
+  })), [center]);
 
   return <MapView
     ref={mapRef}
@@ -91,9 +97,7 @@ export function FleetMap({ center, pickup, destination, driver, vehicle, route, 
       <Circle key={`heat-mid-${index}`} center={spot} radius={850 + (index % 3) * 220} strokeColor="transparent" fillColor={`rgba(255,142,58,${spot.weight * 0.39})`} />,
       <Circle key={`heat-core-${index}`} center={spot} radius={350 + (index % 3) * 100} strokeColor="#ffd18a77" strokeWidth={1} fillColor={`rgba(255,87,58,${spot.weight * 0.72})`} />,
     ])}
-    {positions.filter((_, index) => !(assigned && index === 0)).map(({ type, point }, index) => <Marker key={`fleet-${index}`} coordinate={point} tracksViewChanges={false} anchor={{ x: 0.5, y: 0.5 }}>
-      <Image accessibilityLabel={`${type} vehicle`} source={ART[type]} resizeMode="contain" style={[styles.fleetVehicle, type === "bus" && styles.busVehicle]} />
-    </Marker>)}
+    {positions.map(({ type, point }, index) => assigned && index === 0 ? null : <StaticVehicle key={`fleet-${index}`} type={type} point={point} />)}
     {route.length > 1 && <Polyline coordinates={route} strokeColor="#f1f8f3bb" strokeWidth={8} lineCap="round" lineJoin="round" />}
     {route.length > 1 && <Polyline coordinates={route} strokeColor={colors.green} strokeWidth={4} lineCap="round" lineJoin="round" />}
     {destination && <Marker coordinate={destination} tracksViewChanges={false} title="Drop-off" description="Destination">

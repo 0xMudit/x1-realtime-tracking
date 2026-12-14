@@ -1,6 +1,7 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { DemoScreenFrame, ui } from "../../../components/DemoScreenFrame";
+import { DriverAvatar } from "../../../components/DriverAvatar";
 import { useRide } from "../../ride-context";
 import { colors } from "../../theme";
 
@@ -23,7 +24,7 @@ export default function DriverScreen() {
           <Link href="/" asChild><Pressable style={ui.secondaryButton}><Text style={ui.secondaryText}>Open passenger screen</Text></Pressable></Link>
         </View> : <>
           <View style={styles.driverCard}>
-            <Image accessibilityLabel={`Synthetic driver ${ride.driver.name}`} source={{ uri: ride.driver.photo }} style={styles.driverImage} />
+            <DriverAvatar driver={ride.driver} size={50} />
             <View style={styles.driverIdentity}><Text style={styles.driverName}>{ride.driver.name}</Text><Text style={styles.driverRating}>★ {ride.driver.rating} · synthetic profile</Text><Text style={styles.driverVehicle}>{ride.driver.car} · {ride.driver.plate}</Text></View>
           </View>
           <View style={styles.tripRoute}>
