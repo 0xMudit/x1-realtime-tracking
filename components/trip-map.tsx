@@ -64,7 +64,7 @@ function FitFleet({ points }: { points: LatLngExpression[] }) {
   useEffect(() => {
     if (points.length > 1 && !fitted.current) {
       fitted.current = true;
-      map.fitBounds(new LatLngBounds(points as [number, number][]), { padding: [62, 62], maxZoom: 12 });
+      map.fitBounds(new LatLngBounds(points as [number, number][]), { padding: [88, 88], maxZoom: 12 });
     }
   }, [map, points]);
   return null;
@@ -93,7 +93,7 @@ export function TripMap() {
   const [speedFactor, setSpeedFactor] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>("BIKE-05");
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<Kind[]>(kinds);
   const [sectorFilter, setSectorFilter] = useState<string[]>(sectorNames);
@@ -155,7 +155,10 @@ export function TripMap() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const allPoints = useMemo(() => Object.values(routeByVehicle).flatMap((r) => r.coordinates.map(([lon, lat]) => [lat, lon] as [number, number])), []);
+  const allPoints = useMemo(() => {
+    const initialRoute = routeByVehicle["BIKE-05"] ?? Object.values(routeByVehicle)[0];
+    return initialRoute.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]);
+  }, []);
   const elapsed = clock.elapsed;
   const fleet = useMemo(() => fleetProfiles.flatMap((profile) => {
     const route = routeByVehicle[profile.id];
