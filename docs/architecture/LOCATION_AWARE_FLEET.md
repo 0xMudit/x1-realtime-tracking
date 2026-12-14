@@ -8,7 +8,7 @@ The map shows the 20 km service boundary, vehicle-class markers, illustrative de
 
 ## How does destination eligibility work?
 
-Photon provides place suggestions. For each destination suggestion the UI calculates straight-line distance from pickup with the Haversine formula, displays that distance, and disables results beyond 20 km. The booking handler repeats the check after resolving manually typed text, so the UI cannot be bypassed by submitting a far-away place. The 20 km rule is a demo product constraint on pickup-to-drop-off distance; it is distinct from routed road distance, which is usually longer.
+Photon provides place suggestions; a small built-in Delhi landmark index appears immediately and remains available if Photon is slow or unavailable. For each destination suggestion the UI calculates straight-line distance from pickup with the Haversine formula, displays that distance, and disables results beyond 20 km. The booking handler repeats the check after resolving manually typed text, so the UI cannot be bypassed by submitting a far-away place. The 20 km rule is a demo product constraint on pickup-to-drop-off distance; it is distinct from routed road distance, which is usually longer.
 
 ## How are a vehicle and ETA selected?
 

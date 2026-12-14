@@ -7,7 +7,7 @@
 ## How do I try it?
 
 1. Open [the ride demo](https://x1-kashmir.vercel.app/demo). The browser asks for location permission. Allow it to pin your current pickup, or deny it and use the Delhi default. You can also search for a pickup manually. No account is required.
-2. Enter a destination within 20 km straight-line distance of pickup. Autocomplete shows the distance and disables out-of-radius destinations. Photon provides place suggestions; the map requests OSRM road geometry for a route estimate and uses a local illustrative route if routing is unavailable.
+2. Enter a destination within 20 km straight-line distance of pickup. Autocomplete shows the distance and disables out-of-radius destinations. A built-in Delhi place index keeps common demo destinations searchable if Photon is slow or unavailable; other places use Photon. The map requests OSRM road geometry and uses a local illustrative route if routing is unavailable.
 3. Compare cab, auto, shuttle bus, and bike offers. Each shows synthetic nearby supply, a nominal pickup estimate, and an X1 fare estimate. Confirm one to match a synthetic driver profile, portrait, registration, fare estimate, and approaching vehicle.
 4. Switch to **Driver** in the left navigation and mark arrival, or let the short demonstration arrival timer complete.
 5. Return to **Passenger** and explicitly start the ride. The vehicle marker moves along the displayed route. At arrival, review the illustrative fare and complete the simulated checkout.

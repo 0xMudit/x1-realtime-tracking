@@ -20,6 +20,21 @@ type RouteMetrics = { key: string; distanceKm: number; durationMinutes: number; 
 
 declare global { interface Window { ethereum?: { request: (args: { method: string; params?: string[] }) => Promise<string | string[]> } } }
 const DELHI: Point = [28.6328, 77.2197];
+const DELHI_PLACES: Place[] = [
+  { point: [28.6129, 77.2295], name: "India Gate, New Delhi", city: "Delhi" },
+  { point: [28.6562, 77.241], name: "Red Fort, Old Delhi", city: "Delhi" },
+  { point: [28.6431, 77.2197], name: "New Delhi Railway Station", city: "Delhi" },
+  { point: DELHI, name: "Connaught Place, New Delhi", city: "Delhi" },
+  { point: [28.6271, 77.2166], name: "Jantar Mantar, New Delhi", city: "Delhi" },
+  { point: [28.6264, 77.2091], name: "Gurudwara Bangla Sahib, New Delhi", city: "Delhi" },
+  { point: [28.6001, 77.2272], name: "Khan Market, New Delhi", city: "Delhi" },
+  { point: [28.5931, 77.2197], name: "Lodhi Garden, New Delhi", city: "Delhi" },
+  { point: [28.6517, 77.1909], name: "Karol Bagh, New Delhi", city: "Delhi" },
+  { point: [28.6506, 77.2303], name: "Chandni Chowk, Old Delhi", city: "Delhi" },
+  { point: [28.6233, 77.2433], name: "Pragati Maidan, New Delhi", city: "Delhi" },
+  { point: [28.5672, 77.21], name: "AIIMS, New Delhi", city: "Delhi" },
+  { point: [28.5562, 77.1], name: "Indira Gandhi International Airport, Delhi", city: "Delhi" },
+];
 const fallbackDriver: Driver = { name: "Aarav Sharma", image: "https://randomuser.me/api/portraits/men/75.jpg", plate: "DL 1C AB 4821", rating: "4.92", vehicle: "White Hyundai Aura", phone: "+91 98••• 42 810" };
 const driverNames = ["Aarav Sharma", "Rohit Verma", "Vikram Singh", "Arjun Mehta", "Karan Yadav"];
 const vehicleCards: { id: VehicleKind; title: string; baseFare: number; perKm: number; perMinute: number; bookingFee: number; cruiseKmh: number; icon: typeof CarFront; note: string }[] = [
@@ -50,6 +65,26 @@ function buildNearbyFleet(center: Point): FleetVehicle[] {
 }
 
 function routeKey(a: Point, b: Point) { return [...a, ...b].map((part) => part.toFixed(5)).join(":"); }
+
+function localPlaceMatches(query: string) {
+  const normalized = query.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
+  if (!normalized) return [];
+  const terms = normalized.split(" ");
+  return DELHI_PLACES.map((place) => {
+    const name = place.name.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ");
+    const score = name.includes(normalized) ? 100 : terms.filter((term) => name.includes(term)).length;
+    return { place, score };
+  }).filter((match) => match.score > 0).sort((a, b) => b.score - a.score).map((match) => match.place).slice(0, 5);
+}
+
+function localPlaceFor(query: string) {
+  const normalized = query.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
+  return DELHI_PLACES.find((place) => {
+    const fullName = place.name.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
+    const primaryName = fullName.split(" new delhi")[0].split(" old delhi")[0].trim();
+    return normalized === fullName || normalized === primaryName;
+  });
+}
 
 function routeLine(a: Point, b: Point): Point[] {
   const steps = 22;
@@ -156,16 +191,25 @@ export function BookingDemo() {
     const query = activeField === "pickup" ? pickupQuery : destinationQuery;
     if (query.trim().length < 3) return;
     window.clearTimeout(debounce.current);
+    const controller = new AbortController();
     debounce.current = window.setTimeout(async () => {
+      const localPlaces = localPlaceMatches(query);
+      setSuggestions(localPlaces);
+      setSuggestionsFor(query);
+      const timeout = window.setTimeout(() => controller.abort(), 3500);
       try {
         const params = new URLSearchParams({ q: query, limit: "8", lang: "en" });
-        const response = await fetch(`https://photon.komoot.io/api/?${params}`);
+        const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal: controller.signal });
         const result = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; street?: string; city?: string; state?: string } }[] };
-        setSuggestions((result.features ?? []).map((feature) => ({ point: [feature.geometry.coordinates[1], feature.geometry.coordinates[0]], name: [feature.properties.name, feature.properties.street, feature.properties.city].filter(Boolean).join(", "), city: feature.properties.city })));
+        const remotePlaces = (result.features ?? []).map((feature) => ({ point: [feature.geometry.coordinates[1], feature.geometry.coordinates[0]] as Point, name: [feature.properties.name, feature.properties.street, feature.properties.city].filter(Boolean).join(", "), city: feature.properties.city }));
+        const merged = [...remotePlaces, ...localPlaces.filter((local) => !remotePlaces.some((remote) => distanceKm(remote.point, local.point) < 0.15))];
+        setSuggestions(merged);
         setSuggestionsFor(query);
-      } catch { setSuggestions([]); setSuggestionsFor(query); }
+      } catch {
+        // Keep local place suggestions available if the public geocoder times out.
+      } finally { window.clearTimeout(timeout); }
     }, 260);
-    return () => window.clearTimeout(debounce.current);
+    return () => { window.clearTimeout(debounce.current); controller.abort(); };
   }, [activeField, pickupQuery, destinationQuery, pickup.point]);
 
   useEffect(() => {
@@ -245,11 +289,19 @@ export function BookingDemo() {
   }, [activeField, pickup.point]);
 
   async function resolvePlace(query: string): Promise<Place> {
-    const response = await fetch(`https://photon.komoot.io/api/?${new URLSearchParams({ q: query, limit: "1", lang: "en" })}`, { signal: AbortSignal.timeout(5000) });
-    const data = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string } }[] };
-    const first = data.features?.[0];
-    if (!first) throw new Error(`We couldn't find “${query}”. Choose a suggestion or try another place.`);
-    return { point: [first.geometry.coordinates[1], first.geometry.coordinates[0]], name: [first.properties.name, first.properties.city].filter(Boolean).join(", ") || query, city: first.properties.city };
+    const localPlace = localPlaceFor(query);
+    try {
+      const response = await fetch(`https://photon.komoot.io/api/?${new URLSearchParams({ q: query, limit: "1", lang: "en" })}`, { signal: AbortSignal.timeout(3500) });
+      if (!response.ok) throw new Error("Place search unavailable");
+      const data = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string } }[] };
+      const first = data.features?.[0];
+      if (first) return { point: [first.geometry.coordinates[1], first.geometry.coordinates[0]], name: [first.properties.name, first.properties.city].filter(Boolean).join(", ") || query, city: first.properties.city };
+      if (localPlace) return localPlace;
+    } catch {
+      if (localPlace) return localPlace;
+      throw new Error(`Place search timed out for “${query}”. Try a suggested Delhi place or check your connection.`);
+    }
+    throw new Error(`We couldn't find “${query}”. Choose a suggestion or try another place.`);
   }
 
   function useMyLocation() { manualPickup.current = false; locationRequested.current = false; requestLocation(); }
