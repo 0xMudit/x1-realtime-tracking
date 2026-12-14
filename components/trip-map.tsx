@@ -42,85 +42,16 @@ function sample(route: RouteData, rawProgress: number, direction: 1 | -1) {
   const a = coordinates[index - 1], b = coordinates[index];
   return { point: [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part] as [number, number], heading: (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360 };
 }
-function vehicleArt(kind: Kind, color: string) {
-  const defs = `<defs>
-    <linearGradient id="body-${kind}" x1="0" y1="0" x2="1" y2="0.2"><stop stop-color="#20272b"/><stop offset=".13" stop-color="${color}"/><stop offset=".38" stop-color="#fff" stop-opacity=".82"/><stop offset=".58" stop-color="${color}"/><stop offset=".88" stop-color="${color}"/><stop offset="1" stop-color="#30383b"/></linearGradient>
-    <linearGradient id="roof-${kind}" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".92"/><stop offset=".42" stop-color="${color}"/><stop offset="1" stop-color="#626d70"/></linearGradient>
-    <linearGradient id="glass-${kind}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#526b78"/><stop offset=".35" stop-color="#172832"/><stop offset=".72" stop-color="#0e171c"/><stop offset="1" stop-color="#42535b"/></linearGradient>
-    <linearGradient id="shine-${kind}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".82"/><stop offset=".48" stop-color="#d6f0fb" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <linearGradient id="rubber-${kind}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#080a0b"/><stop offset=".5" stop-color="#51595b"/><stop offset="1" stop-color="#090b0c"/></linearGradient>
-    <filter id="shadow-${kind}" x="-60%" y="-35%" width="230%" height="210%"><feGaussianBlur stdDeviation="2"/></filter>
-  </defs>`;
-  if (kind === "cab") return `<svg class="vehicle-art vehicle-art-cab" viewBox="0 0 40 60" aria-hidden="true">${defs}
-    <ellipse cx="22" cy="35" rx="14" ry="22" fill="#000" opacity=".7" filter="url(#shadow-${kind})"/>
-    <path d="M9 10 13 5Q20 1 27 5L31 11 35 24 34 48Q33 54 27 55H13Q6 53 6 47V25Z" transform="translate(1.5 1.5)" fill="#070a0b" opacity=".72"/>
-    <path d="M9 10 13 5Q20 1 27 5L31 11 35 24 34 48Q33 54 27 55H13Q6 53 6 47V25Z" fill="url(#body-${kind})" stroke="#c6d0d2" stroke-width="1"/>
-    <path d="M13 7Q20 3 27 7L30 16H10Z" fill="url(#glass-${kind})" stroke="#aab7ba" stroke-width=".8"/>
-    <path d="m13 8 5-2v8h-9z" fill="url(#shine-${kind})" opacity=".65"/>
-    <path d="M10 18h20l2 7H8z" fill="url(#roof-${kind})" stroke="#dce3e4" stroke-width=".7"/>
-    <path d="M10 27h20v11H10z" fill="url(#glass-${kind})" stroke="#aebabc" stroke-width=".8"/>
-    <path d="M12 28h5v8h-5z" fill="url(#shine-${kind})" opacity=".6"/>
-    <path d="M11 40h18l-2 8H13z" fill="url(#glass-${kind})" stroke="#879599" stroke-width=".8"/>
-    <path d="M5 20h3v8H5zm27 0h3v8h-3z" fill="url(#rubber-${kind})" stroke="#101516" stroke-width=".6"/>
-    <path d="M7 12 4 14m29-2 3 2" stroke="#d9e3e4" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M8 46h4v3H8zm20 0h4v3h-4z" fill="#e84b43" stroke="#ffd3c3" stroke-width=".5"/>
-    <path d="M11 17h18M11 39h18" stroke="#fff" stroke-opacity=".75" stroke-width=".7"/>
-    <path d="M17 19h6v2h-6z" fill="#d9e4e6" stroke="#8d999c" stroke-width=".5"/>
-  </svg>`;
-  if (kind === "auto") return `<svg class="vehicle-art vehicle-art-auto" viewBox="0 0 40 60" aria-hidden="true">${defs}
-    <ellipse cx="21" cy="37" rx="15" ry="21" fill="#000" opacity=".72" filter="url(#shadow-${kind})"/>
-    <path d="M10 20 14 12Q20 7 27 12L32 20 35 31V44L29 51H12L6 44V31Z" transform="translate(1.5 1.5)" fill="#050909" opacity=".72"/>
-    <path d="M10 20 14 12Q20 7 27 12L32 20 35 31V44L29 51H12L6 44V31Z" fill="url(#body-${kind})" stroke="#14744d" stroke-width="1"/>
-    <path d="M9 19 13 9Q20 3 28 9L32 19 30 25H10Z" fill="#e8b92d" stroke="#fff0a0" stroke-width="1"/>
-    <path d="M12 18 15 10Q20 6 26 10L29 18v5H11Z" fill="url(#glass-${kind})" stroke="#f5df8e" stroke-width=".8"/>
-    <path d="m14 17 3-6 4-2v10h-8z" fill="url(#shine-${kind})" opacity=".68"/>
-    <path d="M10 26h20v14H10z" fill="#142a21" stroke="#c4ddc8" stroke-width=".8"/>
-    <path d="M12 28h6v10h-6z" fill="url(#glass-${kind})"/>
-    <path d="M20 27h8v12h-8z" fill="#07100d" stroke="#63927b" stroke-width=".6"/>
-    <path d="M9 40h22v5H9z" fill="url(#roof-${kind})" stroke="#e9f0c8" stroke-width=".7"/>
-    <path d="M5 28h3v9H5zm27 0h3v9h-3z" fill="url(#rubber-${kind})" stroke="#111" stroke-width=".5"/>
-    <path d="M16 5h8" stroke="#fff7c8" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M8 21h4v3H8zm20 0h4v3h-4z" fill="#fff7dc" stroke="#8b6e1c" stroke-width=".5"/>
-    <path d="M10 47h5v3h-5zm15 0h5v3h-5z" fill="#e64b3f" stroke="#ffb6a3" stroke-width=".5"/>
-    <path d="M10 25h20M10 40h20" stroke="#fff" stroke-opacity=".72" stroke-width=".7"/>
-    <path d="M16 52h8l2 4h-12z" fill="url(#rubber-${kind})" stroke="#8e9994" stroke-width=".6"/>
-  </svg>`;
-  if (kind === "bus") return `<svg class="vehicle-art vehicle-art-bus" viewBox="0 0 44 62" aria-hidden="true">${defs}
-    <ellipse cx="24" cy="36" rx="18" ry="24" fill="#000" opacity=".72" filter="url(#shadow-${kind})"/>
-    <path d="M10 5h24q6 0 6 7v40q0 7-7 7H11q-7 0-7-7V12q0-7 6-7Z" transform="translate(1.5 1.5)" fill="#080909" opacity=".72"/>
-    <path d="M10 5h24q6 0 6 7v40q0 7-7 7H11q-7 0-7-7V12q0-7 6-7Z" fill="url(#body-${kind})" stroke="#a11c1b" stroke-width="1.2"/>
-    <path d="M9 12q0-4 5-4h14v10H8z" fill="url(#glass-${kind})" stroke="#f2bdb8" stroke-width=".8"/>
-    <path d="M30 8h3q4 0 4 4v6H30z" fill="url(#glass-${kind})" stroke="#f2bdb8" stroke-width=".7"/>
-    <path d="m10 12 7-3v7H9z" fill="url(#shine-${kind})" opacity=".6"/>
-    <path d="M8 21h8v12H8zm10 0h8v12h-8zm10 0h8v12h-8z" fill="url(#glass-${kind})" stroke="#f1aaa4" stroke-width=".7"/>
-    <path d="M9 22h3v9H9zm10 0h3v9h-3zm10 0h3v9h-3z" fill="url(#shine-${kind})" opacity=".5"/>
-    <path d="M8 35h28v7H8z" fill="url(#roof-${kind})" stroke="#fff0ed" stroke-width=".7"/>
-    <path d="M10 45h24v4H10z" fill="#851a1b" stroke="#ec8d87" stroke-width=".6"/>
-    <path d="M3 11h5v7H3zm33 0h5v7h-5zM3 22h5v7H3zm33 0h5v7h-5zM3 33h5v7H3zm33 0h5v7h-5zM3 44h5v7H3zm33 0h5v7h-5z" fill="url(#rubber-${kind})" stroke="#111" stroke-width=".5"/>
-    <path d="M5 12h2v4H5zm0 11h2v4H5zm0 11h2v4H5zm0 11h2v4H5zm32-33h2v4h-2zm0 11h2v4h-2zm0 11h2v4h-2zm0 11h2v4h-2z" fill="#899496" stroke="#d2d7d8" stroke-width=".45"/>
-    <path d="M10 5h24" stroke="#ffe5e2" stroke-width="1.2"/>
-    <path d="M10 54h5v2h-5zm19 0h5v2h-5z" fill="#ee463c" stroke="#ffd2c7" stroke-width=".5"/>
-    <path d="M8 19h28" stroke="#fff" stroke-opacity=".7" stroke-width=".7"/>
-  </svg>`;
-  return `<svg class="vehicle-art vehicle-art-bike" viewBox="0 0 34 62" aria-hidden="true">${defs}
-    <ellipse cx="19" cy="36" rx="11" ry="24" fill="#000" opacity=".72" filter="url(#shadow-${kind})"/>
-    <path d="M17 3q4 0 4 5v6l5 8 3 10v15q0 9-12 9T5 47V32l3-10 5-8V8q0-5 4-5Z" fill="#111719" stroke="#070909" stroke-width="1.4"/>
-    <path d="M14 7q0-2 3-2t3 2v6h-6z" fill="url(#glass-${kind})" stroke="#dce6e8" stroke-width=".6"/>
-    <path d="M12 16h10l4 7-4 7H12l-4-7z" fill="url(#body-${kind})" stroke="#a35e16" stroke-width=".8"/>
-    <path d="M13 17h4v10h-6z" fill="url(#shine-${kind})" opacity=".65"/>
-    <path d="M12 32h11l2 10H10z" fill="url(#glass-${kind})" stroke="#87979d" stroke-width=".7"/>
-    <path d="M14 33h7v7h-7z" fill="url(#shine-${kind})" opacity=".4"/>
-    <path d="M11 45h12l2 5H9z" fill="url(#body-${kind})" stroke="#a35e16" stroke-width=".7"/>
-    <path d="M9 18 4 20m21-2 5 2" stroke="#c9d3d5" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M14 3h6M14 58h6" stroke="#f04c43" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M15 31h5" stroke="#fff" stroke-opacity=".7" stroke-width=".7"/>
-  </svg>`;
-}function iconFor(kind: Kind, heading: number, selected: boolean) {
+function vehicleArt(kind: Kind) {
+  return `<img class="vehicle-art vehicle-art-${kind}" src="/vehicles/${kind}-3d.webp" alt="" draggable="false" />`;
+}
+
+function iconFor(kind: Kind, heading: number, selected: boolean) {
   const { color } = kindMeta[kind];
   return divIcon({
     className: `x1-vehicle-marker x1-vehicle-${kind}${selected ? " selected" : ""}`,
-    html: `<span class="vehicle-marker-shell" style="--vehicle-color:${color};--vehicle-heading:${heading}deg" aria-hidden="true"><i class="vehicle-marker-halo"></i>${vehicleArt(kind, color)}</span>`,
-    iconSize: [36, 46], iconAnchor: [18, 23],
+    html: `<span class="vehicle-marker-shell" style="--vehicle-color:${color};--vehicle-heading:${heading}deg" aria-hidden="true"><i class="vehicle-marker-halo"></i>${vehicleArt(kind)}</span>`,
+    iconSize: [44, 50], iconAnchor: [22, 25],
   });
 }
 
@@ -299,7 +230,7 @@ export function TripMap() {
         <button className="fleet-filter-reset" onClick={() => { setSearch(""); setKindFilter(kinds); setSectorFilter(sectorNames); }}>Reset filters</button>
       </div>}
     </div>
-    {selected && <div className="vehicle-inspector"><button className="inspector-close" onClick={() => setSelectedId(null)} aria-label="Close vehicle details">×</button><div className="inspector-title"><span className="inspector-vehicle-art" style={{ color: kindMeta[selected.type].color }} dangerouslySetInnerHTML={{ __html: vehicleArt(selected.type, kindMeta[selected.type].color) }} /><div><strong>{selected.id}</strong><small>{selected.driver} · {selected.area}</small></div><Badge variant="outline">SYNTHETIC</Badge></div><div className="inspector-grid"><span>Type<strong>{kindMeta[selected.type].label}</strong></span><span>Passengers<strong>{selected.passengers}</strong></span><span>Speed<strong>{selected.speed} km/h</strong></span><span>Nominal<strong>{selected.nominalSpeedKmh} km/h</strong></span><span>Heading<strong>{Math.round(selected.heading)}°</strong></span><span>Progress<strong>{Math.round(selected.progress * 100)}%</strong></span><span>Position<strong>{selected.position[1].toFixed(5)}, {selected.position[0].toFixed(5)}</strong></span><span>Sequence<strong>{selected.sequence}</strong></span><span>Trip<strong>{selected.trip}</strong></span><span>Distance travelled<strong>{(selected.progress * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>Distance left<strong>{((1 - selected.progress) * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>ETA · nominal<strong>{Math.ceil((1 - selected.progress) * selected.route.distanceMeters / (selected.nominalSpeedKmh / 3.6) / 60)} min</strong></span><span>Connection<strong>Connected · synthetic</strong></span><span>Event age<strong>≤ 250 ms · browser clock</strong></span><span>Recent fixes<strong>{selected.history.length} retained · synthetic</strong></span></div><div className="inspector-history"><strong>Recent synthetic fixes</strong>{selected.history.slice(-4).reverse().map(([lon, lat], index) => <span key={`${selected.id}-${index}`}>{lat.toFixed(5)}, {lon.toFixed(5)}</span>)}</div><div className="inspector-route"><span>{activeOrigin}</span><b>→</b><span>{activeDestination}</span></div><div className="inspector-foot">Event {selected.eventAt} · sequence {selected.sequence} · route {(selected.route.distanceMeters / 1000).toFixed(1)} km · OSRM road route</div></div>}
+    {selected && <div className="vehicle-inspector"><button className="inspector-close" onClick={() => setSelectedId(null)} aria-label="Close vehicle details">×</button><div className="inspector-title"><span className="inspector-vehicle-art" style={{ color: kindMeta[selected.type].color }} dangerouslySetInnerHTML={{ __html: vehicleArt(selected.type) }} /><div><strong>{selected.id}</strong><small>{selected.driver} · {selected.area}</small></div><Badge variant="outline">SYNTHETIC</Badge></div><div className="inspector-grid"><span>Type<strong>{kindMeta[selected.type].label}</strong></span><span>Passengers<strong>{selected.passengers}</strong></span><span>Speed<strong>{selected.speed} km/h</strong></span><span>Nominal<strong>{selected.nominalSpeedKmh} km/h</strong></span><span>Heading<strong>{Math.round(selected.heading)}°</strong></span><span>Progress<strong>{Math.round(selected.progress * 100)}%</strong></span><span>Position<strong>{selected.position[1].toFixed(5)}, {selected.position[0].toFixed(5)}</strong></span><span>Sequence<strong>{selected.sequence}</strong></span><span>Trip<strong>{selected.trip}</strong></span><span>Distance travelled<strong>{(selected.progress * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>Distance left<strong>{((1 - selected.progress) * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>ETA · nominal<strong>{Math.ceil((1 - selected.progress) * selected.route.distanceMeters / (selected.nominalSpeedKmh / 3.6) / 60)} min</strong></span><span>Connection<strong>Connected · synthetic</strong></span><span>Event age<strong>≤ 250 ms · browser clock</strong></span><span>Recent fixes<strong>{selected.history.length} retained · synthetic</strong></span></div><div className="inspector-history"><strong>Recent synthetic fixes</strong>{selected.history.slice(-4).reverse().map(([lon, lat], index) => <span key={`${selected.id}-${index}`}>{lat.toFixed(5)}, {lon.toFixed(5)}</span>)}</div><div className="inspector-route"><span>{activeOrigin}</span><b>→</b><span>{activeDestination}</span></div><div className="inspector-foot">Event {selected.eventAt} · sequence {selected.sequence} · route {(selected.route.distanceMeters / 1000).toFixed(1)} km · OSRM road route</div></div>}
     {notice && <div className="fleet-arrival-toast">📍 {notice} · payment complete</div>}
     <div className="fleet-legend" aria-label="Fleet type legend">{kinds.map((k) => <span key={k}><i style={{ background: kindMeta[k].color }} />{fleet.filter((v) => v.type === k).length} {kindMeta[k].label.toLowerCase()}{fleet.filter((v) => v.type === k).length === 1 ? "" : "s"}</span>)}</div>
   </div>;

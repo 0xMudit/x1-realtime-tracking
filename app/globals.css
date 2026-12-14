@@ -129,16 +129,16 @@ button { cursor: pointer; }
 .trip-map-shell:fullscreen .trip-leaflet-map { height: 100vh; }
 .x1-vehicle-marker { border: 0; background: transparent; }
 .leaflet-marker-icon.x1-vehicle-marker { transition: transform .24s linear; will-change: transform; }
-.vehicle-marker-shell { position: relative; display: grid; place-items: center; width: 36px; height: 46px; transform: rotate(var(--vehicle-heading)); transform-origin: center; transition: filter .16s ease; }
+.vehicle-marker-shell { position: relative; display: grid; place-items: center; width: 44px; height: 50px; transform: rotate(var(--vehicle-heading)); transform-origin: center; transition: filter .16s ease; }
 .vehicle-marker-halo { position: absolute; inset: 50% auto auto 50%; width: 34px; height: 34px; border: 2px solid var(--vehicle-color); border-radius: 50%; background: #101613cc; box-shadow: 0 2px 8px #0009; opacity: 0; transform: translate(-50%,-50%) scale(.84); transition: opacity .16s ease,transform .16s ease; }
-.vehicle-art { position: relative; z-index: 1; display: block; width: 27px; height: 39px; overflow: visible; filter: drop-shadow(0 2px 2px #000b); transition: filter .16s ease; }
-.vehicle-art-auto { width: 28px; height: 40px; }
-.vehicle-art-bus { width: 32px; height: 42px; }
-.vehicle-art-bike { width: 23px; height: 39px; }
+.vehicle-art { position: relative; z-index: 1; display: block; width: 35px; height: 44px; object-fit: contain; overflow: visible; filter: drop-shadow(0 2px 2px #000b); transition: filter .16s ease; user-select: none; pointer-events: none; }
+.vehicle-art-auto { width: 36px; height: 44px; }
+.vehicle-art-bus { width: 40px; height: 49px; }
+.vehicle-art-bike { width: 25px; height: 44px; }
 .x1-vehicle-marker.selected .vehicle-marker-halo { opacity: .9; transform: translate(-50%,-50%) scale(1); }
 .x1-vehicle-marker.selected .vehicle-art { filter: drop-shadow(0 0 4px var(--vehicle-color)) drop-shadow(0 2px 3px #000); }
 .inspector-vehicle { display: grid; place-items: center; width: 30px; height: 34px; margin-right: 2px; }
-.inspector-vehicle svg { width: 22px; height: 32px; filter: drop-shadow(0 2px 2px #000); }
+.inspector-vehicle img { width: 30px; height: 34px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
 .leaflet-container { font-family: var(--font-sans); }
 .leaflet-tile-pane { filter: brightness(.68) invert(1) hue-rotate(180deg) saturate(.42) brightness(.82); }
 .leaflet-tooltip { border: 1px solid #404040 !important; border-radius: 8px !important; background: #141414 !important; color: #f5f5f5 !important; box-shadow: 0 4px 16px #0009 !important; }
