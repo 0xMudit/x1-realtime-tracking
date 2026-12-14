@@ -15,12 +15,14 @@
 | Dashboard area | What it demonstrates | Evidence label |
 | --- | --- | --- |
 | Delhi fleet map | 30 synthetic vehicles (5 cabs, 5 autos, 5 buses, 15 bikes), each moving along a cached road route across five sectors | Synthetic positions; checked-in route geometry |
-| Vehicle markers | Top-down cab, auto-rickshaw, bus, and motorcycle illustrations with road-aligned heading, shaded glass/body details, ground shadow, and a selected-vehicle halo | Custom vector artwork; illustrative, not live vehicle imagery |
+| Vehicle markers | Top-down cab, auto-rickshaw, bus, and motorcycle illustrations with road-aligned heading, shaded details, and ground shadow; cabs are silver, autos green/yellow, buses red with eight visible wheels, and bikes amber | Custom vector artwork; illustrative, not live vehicle imagery |
 | Failure scenario lab | Network gap, delay, duplicate, out-of-order, disconnect, slow subscriber, and burst scenarios | Synthetic browser model; not injected into Go |
 | Event inspector | The conceptual stages from simulated GPS to map rendering, with disconnected stages called out | Illustrative lifecycle |
 | Capacity lab | Editable active-trip, update-interval, payload, and subscriber-fanout assumptions with derived load estimates | Planning model; not measured capacity |
 | Go tracking API | JSON location ingest, field validation, per-device monotonic sequence checks, event-ID deduplication, and snapshot-plus-live SSE | Implemented in a single process; memory only |
 | Architecture and research notes | Tradeoffs, failure modes, workload math, and lessons from public engineering sources | Design study; industry systems are not inferred beyond published evidence |
+
+The dashboard opens directly into a viewport-filling map with a selected vehicle and route. The desktop navigation rail starts collapsed; on phones, use the menu button to open the navigation drawer. Map filters and controls adapt to narrow screens.
 
 ### Promo images and system flow
 

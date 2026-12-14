@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Activity, ArrowRight, BookOpen, Boxes,
-  Check, ChevronRight, CircleHelp, Code2, Database, ExternalLink,
-  Gauge, Layers3, MapPinned, Network, Pause, Play, Radio,
-  ShieldCheck, Signal, Siren, Zap,
+  ChevronRight, CircleHelp, Code2, Database, ExternalLink,
+  Gauge, Layers3, MapPinned, Network, Pause, Play,
+  ShieldCheck, Signal, Siren, Zap, Menu, X, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -54,6 +54,8 @@ function formatNumber(value: number) {
 
 export default function Dashboard() {
   const [activeSection, setActiveSection] = useState("overview");
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scenario, setScenario] = useState<Scenario>("normal");
   const [running, setRunning] = useState(true);
   const tickRef = useRef(0);
@@ -128,13 +130,15 @@ export default function Dashboard() {
 
   function goTo(id: string) {
     setActiveSection(id);
+    setMobileMenuOpen(false);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     history.replaceState(null, "", `#${id}`);
   }
 
   return (
-    <div className="dashboard" id="overview">
+    <div className={`dashboard ${sidebarExpanded ? "sidebar-expanded" : "sidebar-collapsed"} ${mobileMenuOpen ? "mobile-menu-open" : ""}`} id="overview">
       <aside className="sidebar" aria-label="Primary navigation">
+        <button className="sidebar-toggle" aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)}>{sidebarExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}</button>
         <a className="brand" href="#overview" onClick={(event) => { event.preventDefault(); goTo("overview"); }}>
           <span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Tracking lab</span></span>
         </a>
@@ -153,29 +157,20 @@ export default function Dashboard() {
         </nav>
         <div className="sidebar-bottom"><Badge variant="success"><span className="status-dot" /> Synthetic environment</Badge><p>No real driver locations or customer data are used in this demo.</p></div>
       </aside>
+      {mobileMenuOpen && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <div className="main-shell">
         <header className="topbar">
+          <Button className="mobile-menu-toggle" variant="ghost" size="icon" aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((value) => !value)}>{mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}</Button>
           <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} /><strong>{navItems.find((item) => item.id === activeSection)?.label ?? "Overview"}</strong></div>
           <div className="top-actions"><Badge variant="outline">X1 · KASHMIR</Badge><span className="top-status"><span className="status-dot" />SIMULATION {running ? "RUNNING" : "PAUSED"}</span><Button variant="outline" size="sm" asChild><a href="https://github.com/0xMudit/x1-realtime-tracking" target="_blank" rel="noreferrer"><Code2 size={14} /> GitHub</a></Button></div>
         </header>
 
         <main className="dashboard-content">
-          <section className="page-heading">
-            <div><div className="eyebrow"><Radio size={13} /> Real-time mobility observability</div><h1>Tracking is a systems problem.</h1><p>Follow one synthetic location event through freshness, ordering, fanout, and the capacity model. Every number is labeled as measured or illustrative.</p></div>
-            <div className="heading-meta"><Badge variant="outline"><Check size={12} /> Event ordering</Badge><Badge variant="outline"><Check size={12} /> Freshness</Badge><Badge variant="outline"><Check size={12} /> Backpressure</Badge></div>
-          </section>
 
           <section className="panel-grid" id="live">
-            <Card className="panel-card">
-              <div className="panel-heading"><div><h2>Live Delhi fleet</h2><p>30 synthetic vehicles · 5 sectors · each follows its own cached OpenStreetMap road route</p></div><Badge variant="success"><span className="status-dot" /> Fleet simulation live</Badge></div>
+            <Card className="panel-card live-map-card">
               <TripMap />
-              <div className="metric-row">
-                <div className="metric-cell"><span className="metric-label">Fleet size · synthetic</span><strong className="metric-value">30</strong><span className="metric-sub">5 cabs · 5 autos · 5 buses · 15 bikes</span></div>
-                <div className="metric-cell"><span className="metric-label">Operating zones</span><strong className="metric-value">5 × 6</strong><span className="metric-sub">Balanced sector assignment</span></div>
-                <div className="metric-cell"><span className="metric-label">Cached road routes</span><strong className="metric-value">30</strong><span className="metric-sub">OSRM geometry · not fetched per tick</span></div>
-                <div className="metric-cell"><span className="metric-label">Motion clock</span><strong className="metric-value">Elapsed time</strong><span className="metric-sub">Speed selectable from 1× to 10×</span></div>
-              </div>
             </Card>
 
             <div className="side-stack">
