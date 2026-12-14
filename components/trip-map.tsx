@@ -90,7 +90,7 @@ export function TripMap() {
   const [clock, setClock] = useState({ now: 0, elapsed: 0 });
   const simulationElapsed = useRef(0);
   const lastWallTime = useRef(0);
-  const [speedFactor, setSpeedFactor] = useState(1);
+  const [speedFactor, setSpeedFactor] = useState(5);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>("BIKE-05");
