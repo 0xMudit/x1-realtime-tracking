@@ -113,3 +113,9 @@ X1 is a learning implementation. It borrows broadly applicable ideas—partition
 The Go demo accepts fixes, keeps trip state and subscriber queues in memory, validates basic fields, rejects non-increasing per-device sequences, deduplicates event IDs, and serves snapshot-plus-live SSE. `cmd/loadgen` creates synthetic route workloads. The frontend's live console and capacity model are simulations. There is no Kafka, Redis, PostgreSQL, authentication, session epoch service, multi-instance fanout, or measured million-stream run yet.
 
 This gap is intentional and visible. The next work is to harden event/session semantics, establish a reproducible baseline, add shared state and durable streaming one seam at a time, and rerun the same workload after each change.
+
+## What powers the interactive map?
+
+The dashboard renders OpenStreetMap standard raster tiles through Leaflet and shows visible OpenStreetMap attribution on the map. The vehicle route is requested once when the map loads from the public OSRM demo endpoint, using a fixed synthetic San Francisco trip; the marker advances along the returned road geometry. If routing is unavailable, the UI falls back to a clearly labeled illustrative line. OSM data is open, but the community tile service is best-effort and has no SLA; OSRM's public demo is for reasonable non-commercial use, limited to at most one request per second, and has no uptime guarantee. These public endpoints are appropriate for a low-volume resume demo, not a customer-facing or high-traffic service. A production system should select and budget for a map/routing provider or host the stack itself.
+
+References: [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/), [OSRM demo server notes](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server).

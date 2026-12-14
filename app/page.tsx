@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Boxes,
   Check, ChevronRight, CircleHelp, Code2, Database, ExternalLink,
@@ -16,6 +17,12 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { VehicleKind } from "@/components/trip-map";
+
+const TripMap = dynamic(() => import("@/components/trip-map").then((module) => module.TripMap), {
+  ssr: false,
+  loading: () => <div className="trip-map-loading">Loading OpenStreetMap…</div>,
+});
 
 type Scenario = "normal" | "gap" | "reorder" | "slow";
 type StreamEvent = { id: number; name: string; detail: string; time: string; type: "ok" | "warn" | "error" };
@@ -47,39 +54,10 @@ function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
 }
 
-function MapPanel({ sequence, tick }: { sequence: number; tick: number }) {
-  const points = [[92, 170], [132, 146], [168, 152], [210, 118], [247, 130], [282, 100], [329, 109], [364, 82], [408, 99], [451, 70], [493, 88], [534, 64]];
-  const [x, y] = points[tick % points.length];
-  return (
-    <div className="map-wrap" aria-label="Simulated route map">
-      <svg viewBox="0 0 620 250" role="img" aria-label="Synthetic driver route through a city grid">
-        <rect width="620" height="250" fill="#202421" />
-        <path d="M405 0h215v250H500c-30-25-13-54-38-78s-12-52-31-75-10-58-26-97z" fill="#1c2924" />
-        <path d="M0 163c55-16 84 4 123-8s64-46 108-23 27 52 76 61 57 38 40 57H0z" fill="#202b22" />
-        <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#39413d" strokeWidth="17" />
-        <path d="M-12 68c76 4 89 44 157 40s83-50 150-42 101 43 166 18 92-45 170-42" fill="none" stroke="#505651" strokeWidth="1.2" strokeDasharray="3 6" />
-        <path d="M244-15c-15 50 15 79-1 124s-21 87 2 150M-5 207c73-19 108-20 165 0s98 9 144-25 75-19 122-2 94 9 142-20 67-45 98-39" fill="none" stroke="#353b37" strokeWidth="13" />
-        <path d="M92 170 Q146 135 168 152 T247 130 T329 109 T408 99 T493 88 T534 64" fill="none" stroke="#06c167" strokeWidth="4" strokeLinecap="round" strokeDasharray="4 8" />
-        <text x="45" y="48" fill="#777" fontSize="9" fontFamily="var(--font-sans)">PACIFIC HEIGHTS</text>
-        <text x="259" y="69" fill="#777" fontSize="9" fontFamily="var(--font-sans)">NOB HILL</text>
-        <text x="467" y="196" fill="#777" fontSize="9" fontFamily="var(--font-sans)">WATERFRONT</text>
-        <circle cx="92" cy="170" r="5" fill="#f5f5f5" />
-        <circle cx="534" cy="64" r="5" fill="#777" />
-        <g className="map-dot" transform={`translate(${x} ${y})`}>
-          <circle r="12" fill="#06c167" stroke="#fff" strokeWidth="4" />
-          <circle r="2.5" fill="#111" />
-        </g>
-        <text x="18" y="229" fill="#b0b0b0" fontSize="9" fontFamily="var(--font-mono)">SYNTHETIC · FIX {String(sequence).padStart(4, "0")}</text>
-      </svg>
-      <div className="map-tag"><strong>Trip X1-2048</strong>San Francisco · simulated route</div>
-      <div className="map-legend"><span />Driver position · synthetic</div>
-    </div>
-  );
-}
-
 export default function Dashboard() {
   const [activeSection, setActiveSection] = useState("overview");
   const [scenario, setScenario] = useState<Scenario>("normal");
+  const [vehicle, setVehicle] = useState<VehicleKind>("cab");
   const [running, setRunning] = useState(true);
   const [tick, setTick] = useState(0);
   const [series, setSeries] = useState<MetricPoint[]>(initialSeries);
@@ -185,8 +163,8 @@ export default function Dashboard() {
 
           <section className="panel-grid" id="live">
             <Card className="panel-card">
-              <div className="panel-heading"><div><h2>Live trip overview</h2><p>One trip · synthetic route · latest useful point</p></div><Badge variant={gapNow ? "warning" : "success"}><span className="status-dot" /> {gapNow ? "Signal gap" : "Position fresh"}</Badge></div>
-              <MapPanel sequence={accepted} tick={accepted - 42} />
+              <div className="panel-heading"><div><h2>Live trip overview</h2><p>One trip · road-following route · latest useful point</p></div><div className="map-header-actions"><Tabs value={vehicle} onValueChange={(value) => setVehicle(value as VehicleKind)}><TabsList aria-label="Vehicle type"><TabsTrigger value="cab">🚕 Cab</TabsTrigger><TabsTrigger value="auto">🛺 Auto</TabsTrigger><TabsTrigger value="bus">🚌 Bus</TabsTrigger></TabsList></Tabs><Badge variant={gapNow ? "warning" : "success"}><span className="status-dot" /> {gapNow ? "Signal gap" : "Position fresh"}</Badge></div></div>
+              <TripMap vehicle={vehicle} tick={tick} />
               <div className="metric-row">
                 <div className="metric-cell"><span className="metric-label">Position age</span><strong className="metric-value">{gapNow ? `${(2.2 + (tick % 4) * .3).toFixed(1)}s` : `${(0.2 + (tick % 4) * .1).toFixed(1)}s`}</strong><span className="metric-sub">{gapNow ? "Last observation aging" : "Since server received"}</span></div>
                 <div className="metric-cell"><span className="metric-label">Sequence</span><strong className="metric-value">{String(accepted).padStart(4, "0")}</strong><span className="metric-sub">Session scoped</span></div>
