@@ -12,6 +12,7 @@ This index separates the working demo, implemented API behavior, design proposal
 | Follow a location update through the system | [Event lifecycle diagram](images/event-lifecycle.svg) and [architecture overview](images/architecture.svg) |
 | See what is built versus proposed | [Architecture and scale design](architecture/CAPACITY_AND_SCALE.md) and [README implementation boundary](../README.md#what-is-implemented-and-what-is-proposed) |
 | Review the API's design choices | [Architecture decision records](adr/) and the [Go API source](../cmd/x1/) |
+| Understand location event identity, ordering, and device handoff | [ADR 0002: location event contract](adr/0002-location-event-identity-and-ordering.md) |
 | Understand the synthetic Delhi fleet | [Delhi fleet simulation](architecture/DELHI_FLEET_SIMULATION.md) |
 | Understand location, geocoding, and routing | [Location-aware fleet design](architecture/LOCATION_AWARE_FLEET.md) |
 | Review workload formulas and scale risks | [Capacity and scale design](architecture/CAPACITY_AND_SCALE.md) |
