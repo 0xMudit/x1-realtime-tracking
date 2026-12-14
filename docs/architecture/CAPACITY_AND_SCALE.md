@@ -91,7 +91,7 @@ Define a workload contract first: active trips, update interval and jitter, subs
 
 Measure request rate and accepted rate; ingest and request-to-subscriber p50/p95/p99; subscriber freshness; duplicate, stale, rejected, missed, and coalesced events; per-partition lag and skew; open streams and reconnect success; gateway and processor CPU, memory, network, and file descriptors; plus recovery time under failures. Keep **connection capacity**, **ingest throughput**, **fanout throughput**, and **durable history throughput** as separate results.
 
-The present `cmd/loadgen` provides a first single-process workload and records a small smoke result. It does not create one million connections, provision distributed infrastructure, measure broker throughput, or prove 1M capacity. See the [baseline methodology](../benchmarking/BASELINE.md) and [smoke result](../benchmarking/results/2026-12-14-smoke.md).
+There is **no benchmark harness or measured performance baseline in the repository today**. The interactive dashboard is an assumption-driven calculator; it does not generate API traffic. Before publishing any throughput or connection claim, add a reproducible load generator, run it against a named machine and revision, repeat the trial, and record resource consumption, latency percentiles, loss, and recovery behavior. The [demo runbook](../demo/README.md) shows the current API separately from the synthetic dashboard.
 
 ## What have Uber, Ola, and delivery platforms made public?
 
@@ -110,7 +110,7 @@ X1 is a learning implementation. It borrows broadly applicable ideas—partition
 
 ## What does X1 implement today?
 
-The Go demo accepts fixes, keeps trip state and subscriber queues in memory, validates basic fields, rejects non-increasing per-device sequences, deduplicates event IDs, and serves snapshot-plus-live SSE. `cmd/loadgen` creates synthetic route workloads. The frontend's live console and capacity model are simulations. There is no Kafka, Redis, PostgreSQL, authentication, session epoch service, multi-instance fanout, or measured million-stream run yet.
+The Go demo accepts fixes, keeps latest trip state and subscriber queues in memory, validates basic fields, rejects non-increasing per-device sequences, deduplicates event IDs, and serves snapshot-plus-live SSE. The frontend fleet, live console, failure scenarios, and capacity model are browser simulations; the fleet does not send its points to the Go API. There is no Kafka, Redis, PostgreSQL, authentication, session epoch service, multi-instance fanout, load generator, benchmark baseline, or measured million-stream run yet.
 
 This gap is intentional and visible. The next work is to harden event/session semantics, establish a reproducible baseline, add shared state and durable streaming one seam at a time, and rerun the same workload after each change.
 
