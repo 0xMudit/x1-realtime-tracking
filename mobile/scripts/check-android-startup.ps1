@@ -22,9 +22,9 @@ if (!($installed -match "versionCode=$VersionCode\b")) {
 }
 for ($i = 1; $i -le $Runs; $i++) {
   Invoke-X1Adb shell am force-stop $package
-  $launch = Invoke-X1Adb shell am start -W -n "$package/.MainActivity"
-  if (!($launch -match 'Status: ok')) { throw 'Android rejected launch' }
-  # Android can return Status: ok even if its initialization provider then crashes.
+  # Avoid am start -W. A provider crash can leave that command hanging on API 24.
+  Invoke-X1Adb shell am start -n "$package/.MainActivity"
+  Start-Sleep -Seconds 3
   $process = Invoke-X1Adb shell pidof $package
   Start-Sleep -Seconds 12
   $foreground = Invoke-X1Adb shell dumpsys activity activities
