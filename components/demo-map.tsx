@@ -182,13 +182,13 @@ export function DemoMap({ comparison,playback:cityFrame,inspect,onInspect,city,c
       html:`<img alt="" src="/vehicles/${trip.kind}-3d.webp" style="transform:rotate(${playback.heading}deg)" />`
     })}/>}
     {cityFrame && !playback && <StreetActivity frame={cityFrame.frame} pickup={showPickup?pickup:undefined} heat={showHeat} inspect={inspect}/>}
-    {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
-    {comparison?.slice().reverse().map(c=><Polyline key={c.id} positions={c.approach.points}
+    {!comparison && route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
+    {comparison?.slice().sort((a,b)=>Number(a.id===trip?.candidate.id)-Number(b.id===trip?.candidate.id)).map(c=><Polyline key={c.id} positions={c.approach.points}
       pathOptions={{weight:c.id===trip?.candidate.id?5:3,opacity:.95,color:c.id===trip?.candidate.id?"#21dd96":"#56abff"}}>
       <Tooltip>{c.id}</Tooltip></Polyline>)}
-    {trip?.pool && stage==="ride" && [trip.pool.board,trip.pool.exit].map((f,i)=>f>0 && <CircleMarker key={i} center={roadPose(route,f).position} radius={6} pathOptions={{color:"#fff",fillColor:"#9768eb",fillOpacity:1}}>
+    {!comparison && trip?.pool && stage==="ride" && [trip.pool.board,trip.pool.exit].map((f,i)=>f>0 && <CircleMarker key={i} center={roadPose(route,f).position} radius={6} pathOptions={{color:"#fff",fillColor:"#9768eb",fillOpacity:1}}>
       <Tooltip>{trip.pool?.name} · {i===0?"pickup":"drop-off"}</Tooltip></CircleMarker>)}
-    {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
+    {!comparison && route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {trip?.closure && <Circle center={trip.closure} radius={45} pathOptions={{color:"#fd625e",fillOpacity:.4}}><Tooltip permanent>Closed</Tooltip></Circle>}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}
     {showPickup &&
