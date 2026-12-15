@@ -5,7 +5,7 @@ import { localCheckout, openCheckout, reconcile, refund, stripeAvailable } from 
 import {cityProfiles as profiles, canRequest} from "@/shared/city-fleet";
 import { load, save, secret, type RecordData } from "@/lib/journey-store";
 import { cityLimitKm, distanceKm, pointAlong, type Place, type Point, type RoadPath } from "@/shared/geo-client";
-import { offerMs, progress, quote, travelMs, type Access, type Plan, type Snapshot } from "@/shared/journey";
+import { offerMs, progress, quote, bookedTravelMs, type Access, type Plan, type Snapshot } from "@/shared/journey";
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => reply({ error }, status);
@@ -24,12 +24,12 @@ function advance(t: RecordData, now: number) {
     t.since = t.departure;
   }
   while (t.stage === "offered" && now >= t.since + offerMs) reassign(t, t.since + offerMs);
-  if (t.stage === "assigned" && now >= t.since + travelMs(t.candidate.approach)) {
-    t.since += travelMs(t.candidate.approach);
+  if (t.stage === "assigned" && now >= t.since + bookedTravelMs(t.candidate.approach)) {
+    t.since += bookedTravelMs(t.candidate.approach);
     t.stage = "arrived";
   }
-  if (t.stage === "ride" && now >= t.since + travelMs(t.road)) {
-    t.since += travelMs(t.road);
+  if (t.stage === "ride" && now >= t.since + bookedTravelMs(t.road)) {
+    t.since += bookedTravelMs(t.road);
     t.stage = "checkout";
   }
 }

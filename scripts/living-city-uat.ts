@@ -1,6 +1,6 @@
 // npx tsx scripts/living-city-uat.ts
 import {rate} from "../shared/rush";
-import {travelMs} from "../shared/journey";
+import {bookedTravelMs, progress, travelMs} from "../shared/journey";
 import assert from "node:assert/strict";
 import {cityProfiles, nearIds} from "../shared/city-fleet";
 import {LivingCity,actorPose,scenarios,type Scenario} from "../shared/living-city";
@@ -20,6 +20,14 @@ const cars:RoutedVehicle[]=cityProfiles.map((p,i)=>{
 assert.equal(rate,1);
 assert.equal(travelMs(rings[0]),420000);
 assert.equal(travelMs({...rings[0],duration:12.75}),12750);
+const approach={...rings[0],duration:110};
+const booking={since:1000,road:rings[0],candidate:{id:"CAB-01",position:approach.points[0],approach}};
+assert.equal(bookedTravelMs(approach),27500);
+assert.equal(progress({...booking,stage:"assigned"},14750),.5);
+assert.equal(progress({...booking,stage:"ride"},53500),.5);
+assert.equal(progress({...booking,stage:"ride"},106000),1);
+assert.equal(travelMs(approach),110000);
+console.log("PASS 4× booked pickup and ride, 1× receipt replay");
 const realtime=new LivingCity(cars);
 const before=realtime.snapshot().actors.find(d=>d.car.id==="CAB-01")!;
 realtime.advance(1);

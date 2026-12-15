@@ -8,7 +8,7 @@ import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Me
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
-import { labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
+import { bookedTravelMs, bookingSpeed, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import type {Selection} from "./road-markers";
 import {useCity} from "./use-city";
 import {CityConsole,Pulse} from "./city-console";
@@ -282,6 +282,9 @@ export function BookingDemo({section,roleTab,children}:{
   const approaching = stage==="assigned";
   const activeRoad = approaching ? trip?.candidate.approach : trip?.road ?? road;
   const pct = trip ? progress(trip,clock) : 0;
+  const secondsLeft = trip && activeRoad
+    ? Math.ceil(Math.max(0, bookedTravelMs(activeRoad) - Math.max(0, clock - trip.since)) / 1000)
+    : 0;
   const position = !trip || finished || stage==="scheduled" ? null :
     stage==="offered" ? trip.candidate.position :
     stage==="arrived" ? pickup.point : pointAlong(activeRoad!.points,stage==="checkout"?1:pct);
@@ -428,7 +431,7 @@ export function BookingDemo({section,roleTab,children}:{
               <div><span className="status-dot"/>Selected · {choice.id}
                 <button type="button" onClick={()=>setChoice(null)}>Clear</button></div>
               <strong>{choice.driver}</strong>
-              <small>{selectedApproach ? Math.ceil(selectedApproach.duration/60)+" min to pickup · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
+              <small>{selectedApproach ? Math.ceil(bookedTravelMs(selectedApproach)/1000)+"s to pickup at "+bookingSpeed+"× · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
                 approach?.error || "Calculating pickup route…"}</small>
               {road && selectedApproach ? <Button className="book-ride-button" disabled={busy} onClick={book}>
                 {busy?"Requesting…":(departure?"Schedule ":"Book ")+choice.id+" · ₹"+directFare}</Button> :
@@ -449,7 +452,7 @@ export function BookingDemo({section,roleTab,children}:{
               <details><summary>Schedule</summary><label>Within 12 hours<Input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></details>
             </div>
             {!choice && <div className="pick-hint"><span className="status-dot"/>Tap a bright vehicle to request that driver</div>}
-            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(road.duration/60)+" min":"Within 2 km"}</small></div>
+            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(bookedTravelMs(road)/1000)+"s at "+bookingSpeed+"×":"Within 2 km"}</small></div>
             {path && !road && <p>{preview?.key===key?preview.error:"Finding road route…"}</p>}
             <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(!choice && item.id===vehicle?"selected":"")} onClick={()=>{setChoice(null);setVehicle(item.id);}}>
               <span className={"choice-icon choice-"+item.id}><item.icon size={19}/></span>
@@ -491,7 +494,7 @@ export function BookingDemo({section,roleTab,children}:{
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
             </div>
             <div className="trip-route">
-              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"} · {Math.ceil(trip.candidate.approach.duration/60)} min to pickup at dispatch</small>}
+              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"}{stage==="offered" && " · "+Math.ceil(bookedTravelMs(trip.candidate.approach)/1000)+"s to pickup at "+bookingSpeed+"×"}</small>}
               <small>Pickup</small><strong>{pickup.name}</strong>
               {trip.stops.map((p,i)=><span key={i}>Via {p.name}</span>)}
               <small>Destination</small><strong>{trip.destination.name}</strong>
@@ -504,8 +507,8 @@ export function BookingDemo({section,roleTab,children}:{
             </>}
             {(approaching || stage==="ride") && activeRoad && <>
               <div className="driver-progress"><div style={{width:pct*100+"%"}}/></div>
-              <div className="trip-row"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{Math.ceil((1-pct)*activeRoad.duration/60)} min ETA</span></div>
-              <small>Real time · 1× · {Math.ceil((1-pct)*travelMs(activeRoad)/1000)} seconds left</small>
+              <div className="trip-row"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{approaching ? "Pickup" : "Ride"} · {bookingSpeed}×</span></div>
+              <small>{secondsLeft} {secondsLeft===1?"second":"seconds"} to {approaching ? "pickup" : "destination"}</small>
             </>}
             {approaching && role==="driver" && (!trip.verified || !owner) && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
             {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}

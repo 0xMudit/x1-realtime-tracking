@@ -1,6 +1,6 @@
 # What happens while you book a ride?
 
-[Open Living City](https://x1-kashmir.vercel.app/). Choose a pickup or use the Delhi fallback. Once the street circuits load, 100 synthetic passengers request rides from the same 100 vehicles you see in Ride Demo. The city opens 145 simulated seconds into the run, with rides already underway. It advances at 1× while the tab is visible. A visitor's trip uses the server clock even in the background.
+[Open Living City](https://x1-kashmir.vercel.app/). Choose a pickup or use the Delhi fallback. Once the street circuits load, 100 synthetic passengers request rides from the same 100 vehicles you see in Ride Demo. The city opens 145 simulated seconds into the run, with rides already underway. It advances at 1× while the tab is visible. A visitor's booked vehicle runs at 4× during pickup and travel, using the server clock even in the background.
 
 ## How do I take a ride?
 

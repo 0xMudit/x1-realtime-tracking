@@ -4,7 +4,7 @@
 
 ## What happens in Living City?
 
-[Open the passenger map](https://x1-kashmir.vercel.app/) to ride alongside 100 simulated passengers. Open the [Living City panel](demo/LIVING_CITY.md) for dispatch comparisons, scenarios, trip inspection and five minutes of replay. City motion and guest trips start at 1×.
+[Open the passenger map](https://x1-kashmir.vercel.app/) to ride alongside 100 simulated passengers. Open the [Living City panel](demo/LIVING_CITY.md) for dispatch comparisons, scenarios, trip inspection and five minutes of replay. City traffic starts at 1×. Your booked vehicle runs at 4× to pickup and destination.
 
 ## What can I test in Rush Hour?
 

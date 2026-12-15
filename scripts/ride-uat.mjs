@@ -70,7 +70,7 @@ t=await action(t,token,"reroute",{road:{...path(pickup,stop),distance:330,durati
 assert.equal(t.fare,fare);
 assert.deepEqual(t.destination,stop);
 console.log("PASS reassignment, stale action, shared state, check-in, PIN, reroute and fare lock");
-const payment = waitStage(t,token,t.road.duration*1000+500);
+const payment = waitStage(t,token,t.road.duration*1000/4+500);
 const delayed=await create({departure:Date.now()+8000,stops:[stop],road:{...plan.road,points:[pickup.point,stop.point,destination.point]}});
 assert.equal(delayed.stage,"scheduled");
 const timed=local ? await create() : null;

@@ -23,14 +23,14 @@ async function checkLeg(ride,phase,next){
   assert.equal(ride.stage,phase);
   const elapsed=ride.serverTime-ride.since;
   const start=performance.now()-elapsed;
-  await wait(Math.max(0,26000-elapsed));
+  await wait(Math.max(0,4000-elapsed));
   const midway=await act(ride,"read");
   assert.equal(midway.stage,phase);
-  await wait(Math.max(0,36500-(performance.now()-start)));
+  await wait(Math.max(0,9500-(performance.now()-start)));
   const end=await act(ride,"read");
   assert.equal(end.stage,next);
-  assert.equal(end.since-ride.since,36000);
-  console.log("PASS",phase,"still active after 26s, transitioned after",end.since-ride.since,"ms");
+  assert.equal(end.since-ride.since,9000);
+  console.log("PASS",phase,"36s leg at 4× still active after 4s, transitioned after",end.since-ride.since,"ms");
   return end;
 }
 const arrived=await checkLeg(t,"assigned","arrived");
