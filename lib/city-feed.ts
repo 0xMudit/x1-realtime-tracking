@@ -1,3 +1,4 @@
+import {appendSample,recentSamples} from "./telemetry";
 import {hasRedis,transaction} from "./dispatch";
 import {occupancy} from "./inventory";
 
@@ -6,12 +7,17 @@ let streams=0;
 const samples:Sample[]=[];
 const inFlight=new Map<string,Promise<string[]>>();
 
-export function cityHealth(now=Date.now()){
-  const recent=samples.filter(s=>s.at>now-60000);
+const statsKey="x1:web:v1:city";
+export async function sharedCityHealth(){
+  const shared=await recentSamples<Sample>(statsKey);
+  return cityHealth(Date.now(),shared);
+}
+export function cityHealth(now=Date.now(),shared?:Sample[]|null){
+  const recent=shared??samples.filter(s=>s.at>now-60000);
   const hits=recent.filter(s=>s.source==="hit").length;
   const reads=hits+recent.filter(s=>s.source==="miss").length;
   const sorted=recent.map(s=>s.elapsed).sort((a,b)=>a-b);
-  return {streams,snapshots:recent.length,redis:hasRedis,reads,hits,
+  return {shared:!!shared,streams,snapshots:recent.length,redis:hasRedis,reads,hits,
     errors:recent.filter(s=>s.source==="offline").length,
     p95:sorted.length?Math.round(sorted[Math.ceil(sorted.length*.95)-1]*10)/10:null};
 }
@@ -43,7 +49,9 @@ async function snapshot(cell:string){
     }
     return ids;
   }finally{
-    samples.push({at:Date.now(),elapsed:performance.now()-start,source});
+    const sample={at:Date.now(),elapsed:Math.round((performance.now()-start)*10)/10,source};
+    samples.push(sample);
+    if(hasRedis)void appendSample(statsKey,sample);
     if(samples.length>10000)samples.shift();
   }
 }

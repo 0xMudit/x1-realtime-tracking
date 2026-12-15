@@ -3,7 +3,7 @@ import {cases,exercise} from "../shared/experiments";
 import {buildTour} from "../shared/tour";
 import {clears} from "../shared/detour";
 import {quote} from "../shared/journey";
-import {metrics,instrument} from "../lib/telemetry";
+import {aggregate,metrics,instrument} from "../lib/telemetry";
 
 async function test(){
   const run=buildTour();
@@ -25,6 +25,10 @@ async function test(){
     assert(result.lines.join(" ").includes(checks[i]));
     console.log("PASS",c,result.lines);
   }
+  const joined=aggregate(["a","b","a"].map((instance,i)=>({
+    at:100000+i,instance,writes:1,elapsed:i+1,rejected:i===2?1:0,duplicates:0
+  })),"shared",100100);
+  assert.deepEqual([joined.instances,joined.requests,joined.p50,joined.p95,joined.failed,joined.writes],[2,3,2,3,1,.05]);
   await instrument(async()=>new Response("ok"));
   const sample=metrics();
   assert.equal(sample.active,0);

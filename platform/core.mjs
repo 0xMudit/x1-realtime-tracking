@@ -2,12 +2,21 @@ import {Kafka,logLevel} from "kafkajs";
 import {createClient} from "redis";
 import pg from "pg";
 
-export const sql=new pg.Pool({connectionString:process.env.DATABASE_URL||"postgres://x1:x1-local@127.0.0.1:15432/x1",max:8});
+const database=process.env.DATABASE_URL?.replace("sslmode=require","sslmode=verify-full");
+export const sql=new pg.Pool({connectionString:database||"postgres://x1:x1-local@127.0.0.1:15432/x1",
+  max:4,idleTimeoutMillis:15000,connectionTimeoutMillis:12000});
+sql.on("error",e=>console.warn("database connection closed",e.code));
 export const redis=()=>createClient({url:process.env.REDIS_URL||"redis://127.0.0.1:16379",disableOfflineQueue:true})
   .on("error",err=>console.warn("redis",err.code));
-export const kafka=new Kafka({clientId:"x1",brokers:(process.env.KAFKA_BROKERS||"127.0.0.1:19092").split(","),
+const pem=value=>value?.replaceAll("\\n","\n");
+const tls=process.env.KAFKA_TLS==="true"?{
+  ca:pem(process.env.KAFKA_CA),cert:pem(process.env.KAFKA_CERT),key:pem(process.env.KAFKA_KEY),
+  rejectUnauthorized:true}:false;
+const sasl=process.env.KAFKA_USERNAME?{mechanism:"plain",username:process.env.KAFKA_USERNAME,password:process.env.KAFKA_PASSWORD}:undefined;
+if(sasl && !tls)throw Error("Kafka credentials require TLS");
+export const kafka=new Kafka({ssl:tls,sasl,connectionTimeout:10000,clientId:"x1",brokers:(process.env.KAFKA_BROKERS||"127.0.0.1:19092").split(","),
   logLevel:logLevel.ERROR,retry:{retries:5}});
-export const topic="x1.location.v1";
+export const topic=process.env.KAFKA_TOPIC||"x1.location.v1";
 export const group="x1-projector-v1";
 export const channel="x1:fix";
 export const validId=id=>typeof id==="string" && /^[a-zA-Z0-9-]{1,64}$/.test(id);
@@ -23,7 +32,12 @@ export async function setup(){
     CREATE INDEX IF NOT EXISTS x1_time ON x1_events(received)`);
   const admin=kafka.admin();
   await admin.connect();
-  try{await admin.createTopics({topics:[{topic,numPartitions:6,replicationFactor:1}],waitForLeaders:true});}
+  try{
+    if(!(await admin.listTopics()).includes(topic)){
+      if(process.env.KAFKA_MANAGED==="true")throw Error("Create the configured Kafka topic in the provider console first");
+      await admin.createTopics({topics:[{topic,numPartitions:6,replicationFactor:1}],waitForLeaders:true});
+    }
+  }
   finally{await admin.disconnect();}
 }
 export function messages(events){

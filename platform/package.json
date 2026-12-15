@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node gateway.mjs",
+    "host": "node host.mjs",
     "worker": "node worker.mjs",
     "test": "node test.mjs"
   },

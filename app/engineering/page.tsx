@@ -47,7 +47,7 @@ export default function Engineering(){
   }
   const ms=(v?:number|null)=>v==null?"—":v+" ms";
   const cards=[
-    ["Requests / sec",data?.rps.toFixed(2)],["In flight",data?.active],["Trip writes / sec",data?.writes.toFixed(2)],
+    ["Requests / sec",data?.rps.toFixed(2)],["In flight here",data?.active],["Trip writes / sec",data?.writes.toFixed(2)],
     ["Failed bookings",data?.failed],["P50",ms(data?.p50)],["P95",ms(data?.p95)],["P99",ms(data?.p99)],["Duplicate approvals",data?.duplicates],
   ];
   const max=Math.max(1,...(data?.bars??[]));
@@ -55,15 +55,16 @@ export default function Engineering(){
     <header><Link href="/"><ArrowLeft/> Ride demo</Link><a className="primary" href="/engineering/tour"><Play/> Watch X1 in action</a></header>
     <label className="eyeline"><Activity/> ENGINEERING / X1 KASHMIR</label>
     <h1>Control room</h1>
-    <p>Book a ride in another tab to produce traffic. Each sample covers one API instance and the preceding 60 seconds.</p>
+    <p>Book a ride in another tab to produce traffic. The rolling window covers the last 60 seconds. {data?.scope==="shared"?
+      "Redis combined completed requests from "+data.instances+" reporting instances.":"Showing the responding instance only."}</p>
     <div className="tray">
       <div className="tray-top"><h2>Journey API</h2><b>{online?"Measured · updates every 5s":"Offline · last sample"}</b></div>
       <div className="stats">{cards.map(([name,value])=><div key={name}><small>{name}</small><strong>{value??"—"}</strong></div>)}</div>
       <div className="spark">{data?.bars.map((v,i)=><i key={i} title={v+" requests"} style={{height:Math.max(3,100*v/max)+"%"}}/>)}</div>
-      <p>{data?.requests??0} requests · 2s bins · up to 10,000 samples. In flight counts active handlers.</p>
+      <p>{data?.requests??0} requests · 2s bins · up to 10,000 samples. In flight counts active handlers on this instance.</p>
     </div>
     <div className="tray">
-      <div className="tray-top"><h2>Shared availability</h2><b>{feed?"Measured · city API instance":"Waiting for city API"}</b></div>
+      <div className="tray-top"><h2>Shared availability</h2><b>{feed?feed.shared?"Measured · shared snapshots":"Measured · city API instance":"Waiting for city API"}</b></div>
       <div className="stats">
         <div><small>Open streams</small><strong>{feed?.streams??"—"}</strong></div>
         <div><small>Snapshots / min</small><strong>{feed?.snapshots??"—"}</strong></div>

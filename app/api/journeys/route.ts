@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { count, instrument, metrics } from "@/lib/telemetry";
+import { count, instrument, webMetrics } from "@/lib/telemetry";
 import { demoPool, remainingPool } from "@/shared/pooling";
 import { clears } from "@/shared/detour";
 import { reserve, releaseOthers } from "@/lib/inventory";
@@ -102,8 +102,8 @@ async function create(plan: Plan,request:Request) {
   return reply({ ...view(t,"owner"), token: t.keys.owner },201);
 }
 
-export function GET(){
-  return Response.json(metrics(),{headers:{"Cache-Control":"no-store"}});
+export async function GET(){
+  return Response.json(await webMetrics(),{headers:{"Cache-Control":"no-store"}});
 }
 export async function POST(request:Request){
   return instrument(()=>handle(request));

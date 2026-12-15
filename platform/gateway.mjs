@@ -20,7 +20,8 @@ export function sink(stream){
   }
   return send;
 }
-export async function gateway(port){
+export async function gateway(port,host="127.0.0.1"){
+  if(host!=="127.0.0.1" && (process.env.X1_GATEWAY_TOKEN?.length??0)<32)throw Error("A gateway secret is required");
   const cache=redis(),sub=redis();
   const producer=kafka.producer();
   const rooms=new Map();
@@ -38,6 +39,7 @@ export async function gateway(port){
   const server=createServer(async(req,res)=>{
     const json=(status,value)=>{res.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});res.end(JSON.stringify(value));};
     try{
+      if(req.method==="GET" && req.url==="/healthz")return json(200,{ready:true});
       if(process.env.X1_GATEWAY_TOKEN && req.headers.authorization!=="Bearer "+process.env.X1_GATEWAY_TOKEN)return json(401,{});
       const [path,trip]=req.url.slice(1).split("/");
       if(req.method==="GET" && path==="metrics")return json(200,await metrics(cache));
@@ -66,7 +68,7 @@ export async function gateway(port){
       send(await latest(cache,trip));
     }catch{if(res.headersSent)res.end();else json(503,{error:"Service unavailable"});}
   });
-  await new Promise((resolve,reject)=>server.once("error",reject).listen(port,"127.0.0.1",resolve));
+  await new Promise((resolve,reject)=>server.once("error",reject).listen(port,host,resolve));
   return {port:server.address().port,async stop(){
     server.closeAllConnections();server.close();sub.destroy();cache.destroy();await producer.disconnect();
   }};

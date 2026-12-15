@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 375, "height": 667}, has_touch=True, is_mobile=True)
     page.set_default_timeout(20000)
     page.goto(base + "/engineering", wait_until="domcontentloaded", timeout=90000)
-    expect(page.get_by_text("Measured · city API instance")).to_be_visible(timeout=25000)
+    expect(page.get_by_text("Measured · city API instance").or_(page.get_by_text("Measured · shared snapshots"))).to_be_visible(timeout=25000)
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     for name, outcome in [
         ("Disconnect driver", "Driver rejoined"),
