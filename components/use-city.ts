@@ -1,5 +1,6 @@
 "use client";
 
+import type {useRoom} from "./use-room";
 import {useEffect,useRef,useState} from "react";
 import {LivingCity,type Frame,type Scenario,type Policy} from "@/shared/living-city";
 import {labels,type Snapshot} from "@/shared/journey";
@@ -8,7 +9,7 @@ import type {Point} from "@/shared/geo-client";
 import type {RoutedVehicle} from "./demo-fleet";
 
 export type CityPlayback={frame:Frame;stamp:number;rate:number};
-export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,pickup:Point,choice?:string) {
+export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,pickup:Point,room:ReturnType<typeof useRoom>,choice?:string) {
   const sim=useRef<LivingCity|null>(null);
   const claims=useRef<string[]>([]);
   const cell=district(pickup);
@@ -101,26 +102,46 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
     if(!ready || !fleet.length) return;
     const city=new LivingCity(fleet,claims.current);
     sim.current=city;
-    city.advance(cityAge(Date.now()+drift.current));
+    if(!room.snapshot)city.advance(cityAge(Date.now()+drift.current));
     const init=window.setTimeout(()=>{
       setHistory([city.snapshot()]);setPast(null);setInspect("");setOpen(false);
       setMode("auto");setPolicy("eta");
     },0);
     return ()=>{window.clearTimeout(init);sim.current=null;};
+  // A new fleet always has a new layout. Periodic checkpoints should
+  // preserve panel state and replay history.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[fleet,ready]);
+  const shared=room.snapshot;
+  const sync=!!shared && speed===1 && policy==="eta";
+  const origin=useRef(0);
+  useEffect(()=>{
+    if(!sync || !shared || !ready)return;
+    const restored=LivingCity.restore(fleet,shared.state);
+    origin.current=shared.at-restored.time*1000-shared.offset;
+    restored.advance(Math.max(0,Math.floor((Date.now()+shared.offset-shared.at)/1000)));
+    restored.reconcile([...claims.current,...others.current]);
+    sim.current=restored;
+    const init=window.setTimeout(()=>setMode(restored.mode),0);
+    return ()=>clearTimeout(init);
+  },[shared,sync,ready,fleet]);
 
   useEffect(()=>{
-    const engine=sim.current;
+    let engine=sim.current;
     if(!ready || !engine) return;
     let last=performance.now(),fraction=0,checkpoint=engine.time;
     const tick=()=>{
+      if(sim.current && sim.current!==engine){engine=sim.current;fraction=0;}
+      if(!engine)return;
       const now=performance.now();
       const elapsed=Math.min(.5,(now-last)/1000);
       last=now;
       if(document.hidden) return;
       // A visitor can pause or accelerate their own scenario without changing the room.
       fraction+=speed*elapsed;
-      if(speed===1 && mode==="auto" && policy==="eta"){
+      if(sync){
+        fraction=Math.max(0,(Date.now()-origin.current)/1000-engine.time);
+      }else if(speed===1 && mode==="auto" && policy==="eta"){
         const behind=cityAge(Date.now()+drift.current)-engine.time;
         if(behind>1 && behind<1800)fraction=Math.max(fraction,behind);
       }
@@ -137,7 +158,7 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
     const start=window.setTimeout(tick,0);
     const timer=window.setInterval(tick,200);
     return ()=>{clearInterval(timer);clearTimeout(start);};
-  },[fleet,ready,speed,mode,policy]);
+  },[fleet,ready,speed,mode,policy,sync]);
 
   function hold(ids:string[]){
     if(ids.some(id=>remote.includes(id)) || (sim.current && !sim.current.claim(ids))) return false;
@@ -154,10 +175,10 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
   const current=ready && live?{...live,frame:{...live.frame,actors:live.frame.actors.map(a=>
     remote.includes(a.car.id) && a.car.id!==driver?{...a,phase:"held" as const,mps:0}:a)}}:undefined;
   return {
-    connected:board?.cell===cell,transport:board?.transport,remote,
+    synced:sync && !room.offline,connected:board?.cell===cell,transport:board?.transport,remote,
     live:current,playback:ready?(past?{frame:past,stamp:0,rate:0}:current):undefined,
     open,inspect,follow,close,hold,release,history,past,setPast,speed,setSpeed,mode,policy,
-    scenario:(s:Scenario)=>{sim.current?.change(s);setMode(s);},
+    scenario:(s:Scenario)=>{if(sync)room.change(s);else sim.current?.change(s);setMode(s);},
     dispatch:(p:Policy)=>{if(sim.current)sim.current.policy=p;setPolicy(p);},
   };
 }

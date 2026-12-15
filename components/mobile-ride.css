@@ -74,3 +74,34 @@
   .demo-dashboard .demo-body .heat-toggle span {display:none}
   .demo-dashboard .demo-body .demo-leaflet-map .leaflet-control-attribution {font-size:9px}
 }
+
+/* Keep the panel mounted, including draft fields and the active trip. */
+.demo-dashboard .demo-main .demo-body {position:relative}
+.ride-panel-toggle {
+  position:absolute;z-index:1050;grid-column:2;top:50%;left:0;
+  transform:translate(-100%,-50%);display:flex;gap:8px;align-items:center;
+  justify-content:center;min-width:44px;min-height:48px;
+  color:#f5f6f6;border:1px solid #404342;border-right:0;background:#121513;
+  border-radius:12px 0 0 12px;box-shadow:0 4px 16px #0004;font-size:13px;
+  font-weight:600;cursor:pointer;white-space:nowrap
+}
+.ride-panel-toggle:hover {background:#223229}
+.ride-panel-toggle:focus-visible {outline:2px solid #76edb4;outline-offset:-3px}
+.demo-dashboard .demo-main .demo-body[data-panel=hidden] {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)
+}
+.demo-dashboard .demo-body[data-panel=hidden] .ride-sheet {display:none}
+.demo-dashboard .demo-body[data-panel=hidden] .ride-panel-toggle {
+  grid-column:1;left:auto;right:0;transform:translateY(-50%);padding:0 14px
+}
+@media (max-width:700px) and (orientation:portrait), (max-width:540px) {
+  .demo-dashboard .demo-body .ride-panel-toggle {
+    grid-column:1;grid-row:2;top:0;left:auto;right:0;transform:none;
+    border:0;border-radius:0;box-shadow:none;background:#101010
+  }
+  .demo-dashboard .demo-body .sheet-toggle {padding-right:52px}
+  .demo-dashboard .demo-body[data-panel=hidden] .ride-panel-toggle {
+    grid-row:1;top:50%;border-radius:12px 0 0 12px;box-shadow:0 4px 16px #0004
+  }
+  .demo-main[data-keyboard] .demo-body:has(input:focus) .ride-panel-toggle {display:none}
+}

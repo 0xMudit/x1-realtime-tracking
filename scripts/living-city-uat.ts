@@ -1,4 +1,5 @@
 // npx tsx scripts/living-city-uat.ts
+import {packFleet,unpackFleet} from "../shared/city-room";
 import {demoPool,matchPool,remainingPool} from "../shared/pooling";
 import {rate} from "../shared/rush";
 import {legEnd, progress, travelMs} from "../shared/journey";
@@ -46,6 +47,13 @@ assert.equal(remainingPool(matched,matched.board).board,0);
 assert.equal(remainingPool(matched,matched.exit).exit,0);
 assert.notDeepEqual(matched,demoPool({...corridor,distance:6671}));
 console.log("PASS ordered pool stops, walking limit and detour progress");
+const canonical=unpackFleet(packFleet(cars));
+const source=new LivingCity(canonical);
+source.advance(145);source.change("rain");source.advance(61);
+const copy=LivingCity.restore(unpackFleet(JSON.parse(JSON.stringify(packFleet(cars)))),source.checkpoint(canonical));
+source.advance(60);copy.advance(60);
+assert.deepEqual(JSON.parse(JSON.stringify(copy.snapshot())),JSON.parse(JSON.stringify(source.snapshot())));
+console.log("PASS cold join and deterministic replay of shared city with rain");
 const realtime=new LivingCity(cars);
 const before=realtime.snapshot().actors.find(d=>d.car.id==="CAB-01")!;
 realtime.advance(1);

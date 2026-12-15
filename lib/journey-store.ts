@@ -1,3 +1,4 @@
+import {recordJourney} from "./stream-bridge";
 import {count} from "./telemetry";
 import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { setTimeout as delay } from "node:timers/promises";
@@ -76,6 +77,6 @@ export async function writeRecord<T extends Stored>(bucket: string, value: T, et
 export const load = (id:string) => readRecord<RecordData>("journeys",id);
 export async function save(value:RecordData,etag?:string){
   const ok=await writeRecord("journeys",value,etag);
-  if(ok)count("writes");
+  if(ok){count("writes");recordJourney(value);}
   return ok;
 }

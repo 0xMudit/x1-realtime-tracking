@@ -8,9 +8,12 @@ import type {cityHealth} from "@/lib/city-feed";
 import type {metrics} from "@/lib/telemetry";
 import "./room.css";
 
+type CityMetrics=ReturnType<typeof cityHealth> & {pipeline?:{
+  events:number;trips:number;age:number|null;lag:number|null;hits:number;misses:number;redis:boolean
+}};
 export default function Engineering(){
   const [data,setData]=useState<ReturnType<typeof metrics>>();
-  const [feed,setFeed]=useState<ReturnType<typeof cityHealth>>();
+  const [feed,setFeed]=useState<CityMetrics>();
   const [online,setOnline]=useState(true);
   const [running,setRunning]=useState("");
   const [result,setResult]=useState<Awaited<ReturnType<typeof exercise>>>();
@@ -69,6 +72,18 @@ export default function Engineering(){
       </div>
       <p>Open streams count connected maps on this instance. Snapshot timing includes server reads and excludes network delivery.
         {feed && (feed.redis?" "+feed.hits+" hits in "+feed.reads+" cache reads · "+feed.errors+" Redis errors.":" Redis is off. Reads use the reservation store directly.")}</p>
+    </div>
+    <div className="tray">
+      <div className="tray-top"><h2>Fleet event pipeline</h2><b>{feed?.pipeline?"Measured · shared PostgreSQL":"No gateway connected"}</b></div>
+      {feed?.pipeline ? <>
+        <div className="stats">
+          <div><small>Vehicle fixes / min</small><strong>{feed.pipeline.events}</strong></div>
+          <div><small>Latest fix age</small><strong>{ms(feed.pipeline.age)}</strong></div>
+          <div><small>Ingest lag P95</small><strong>{ms(feed.pipeline.lag)}</strong></div>
+          <div><small>Redis hits / misses</small><strong>{feed.pipeline.redis?feed.pipeline.hits+" / "+feed.pipeline.misses:"Offline"}</strong></div>
+        </div>
+        <p>Last 60 seconds across workers · synthetic GPS time to database write. Cache counters cover the Redis lifetime.</p>
+      </> : <p>Connect the streaming gateway to measure vehicle freshness and ingestion delay. The exercises below use a separate simulated feed.</p>}
     </div>
     <div className="tray">
       <div className="tray-top"><h2>Failure experiments</h2><b>Isolated · browser</b></div>

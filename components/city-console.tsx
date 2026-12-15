@@ -12,12 +12,12 @@ const eventColors:Record<CityEvent["kind"],string>={
   pickup:"#6abaff",drop:"#fbc66b",match:"#6abaff",cancel:"#ff917c",request:"#b8bfc5",
   payment:"#69ecad",system:"#d0b3ff",rating:"#efcc68",guest:"#fff",
 };
-export function Pulse({lab}:{lab:CityControls}){
+export function Pulse({lab,onOpen}:{lab:CityControls;onOpen:()=>void}){
   const frame=lab.playback?.frame;
   if(!frame || lab.open) return null;
   // Keep the current headline legible even when a burst creates several events.
   const e=frame.events.find(event=>event.kind!=="rating" && event.at<=Math.floor(frame.time/20)*20);
-  return <button className="city-pulse" onClick={()=>lab.follow("")} aria-label="Open Living City">
+  return <button className="city-pulse" onClick={onOpen} aria-label="Open Living City">
     <span className="pulse-icon"><Activity size={19}/></span>
     <span className="pulse-copy"><strong>Living City <span>{frame.onboard} riding · {lab.speed}×</span></strong>
       <small>{e?[e.vehicle,e.text].filter(Boolean).join(" · "):scenarios[frame.scenario]}</small>
@@ -81,7 +81,7 @@ export function CityConsole({lab}:{lab:CityControls}) {
     </>}
     {!focus && tab==="Scenarios" && <>
       <h3>Simulate a disruption</h3>
-      <p>Change the background city. Your own trip keeps its original clock and fare.</p>
+      <p>{lab.synced?"Changes apply to visitors in this pickup zone.":"Changes apply to your local simulation."} Your trip keeps its clock and fare.</p>
       <div className="scenario-list">{(Object.keys(scenarios) as Scenario[]).map(name=>
         <button key={name} disabled={!!lab.past} aria-pressed={lab.mode===name} onClick={()=>lab.scenario(name)}>{scenarios[name]}</button>)}</div>
       <h3>Match by</h3>
@@ -112,6 +112,6 @@ export function CityConsole({lab}:{lab:CityControls}) {
         <small>{time(e.at)}</small>{e.vehicle && !focus && <MapPin size={13}/>}
       </button>)}
     </>}
-    <p>{lab.connected?"Shared pickup zone · "+lab.remote.length+" reserved · "+lab.transport:"Connecting to shared inventory…"} · Scenario controls are local.</p>
+    <p>{lab.connected?"Shared pickup zone · "+lab.remote.length+" reserved · "+lab.transport:"Connecting to shared inventory…"} · {lab.synced?"Synchronized city":"Local playback"}</p>
   </section>;
 }

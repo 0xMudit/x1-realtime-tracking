@@ -81,6 +81,30 @@ export class LivingCity {
       left:Infinity,until:0,lostUntil:0,lastFix:0,
     }));
   }
+  // Road identity determines which vehicles can compete. Encode each street
+  // loop once and restore references, including orders that are still queued.
+  checkpoint(fleet:RoutedVehicle[]){
+    const roads=[...new Set(fleet.map(c=>c.road))];
+    const cars=new Map(fleet.map(c=>[c.id,c]));
+    return JSON.stringify(this,(key,value)=>{
+      if(key==="car" && cars.has(value.id))return value.id;
+      if(key==="road")return roads.indexOf(value);
+      if(value===Infinity)return "infinite";
+      return value;
+    });
+  }
+  static restore(fleet:RoutedVehicle[],state:string){
+    const roads=[...new Set(fleet.map(c=>c.road))];
+    const cars=new Map(fleet.map(c=>[c.id,c]));
+    const snapshot=JSON.parse(state,(key,value)=>{
+      if(key==="car")return cars.get(value);
+      if(key==="road")return roads[value];
+      if(value==="infinite")return Infinity;
+      return value;
+    });
+    return Object.assign(new LivingCity([]),snapshot) as LivingCity;
+  }
+  get mode(){return this.selected;}
   get scenario() {return this.selected==="auto"?cycle[Math.floor(this.time/180)%cycle.length]:this.selected;}
   private random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
   private pick<T>(a:T[]){return a[Math.floor(this.random()*a.length)];}

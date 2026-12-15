@@ -61,9 +61,9 @@ export function legPath(leg: Leg): RoadPath {
   return { points, distance: leg.distance, duration: leg.duration };
 }
 
-export async function roadLegs(points: Point[]): Promise<RoadPath[]> {
+export async function roadLegs(points: Point[], request:typeof fetch=fetch): Promise<RoadPath[]> {
   const coordinates = points.map(([lat, lon]) => `${lon.toFixed(6)},${lat.toFixed(6)}`).join(";");
-  const response = await fetch(`/api/geo/route?${new URLSearchParams({ coordinates, steps: "true" })}`, { signal: AbortSignal.timeout(14000) });
+  const response = await request(`/api/geo/route?${new URLSearchParams({ coordinates, steps: "true" })}`, { signal: AbortSignal.timeout(14000) });
   if (!response.ok) throw new Error("Road routing is unavailable");
   const data = await response.json() as RoadResponse;
   const route = data.routes?.[0];

@@ -1,10 +1,11 @@
 import {isValidCell,getResolution} from "h3-js";
 import {cityFeed,cityHealth} from "@/lib/city-feed";
+import {streamMetrics} from "@/lib/stream-bridge";
 import {occupancy} from "@/lib/inventory";
 
 export async function GET(request:Request){
   const params=new URL(request.url).searchParams;
-  if(params.has("metrics"))return Response.json(cityHealth(),{headers:{"Cache-Control":"no-store"}});
+  if(params.has("metrics"))return Response.json({...cityHealth(),pipeline:await streamMetrics()},{headers:{"Cache-Control":"no-store"}});
   const cell=params.get("cell")??"";
   if(!isValidCell(cell)||getResolution(cell)!==8)return Response.json({}, {status:400});
   if(params.get("stream")==="1")return cityFeed(cell,request.signal);

@@ -16,10 +16,10 @@ const bookable=new Set(cityProfiles.filter((p,i)=>nearIds.includes(p.id) || i%3!
 export const canRequest=(id:string)=>bookable.has(id);
 
 export type CityArea={center:Point; east:number; north:number; name:string};
-export async function cityArea(pickup:Point):Promise<CityArea> {
+export async function cityArea(pickup:Point,request:typeof fetch=fetch):Promise<CityArea> {
   const fallback={center:pickup,east:28,north:28,name:"City"};
   try {
-    const res=await fetch("/api/geo/city?lat="+pickup[0].toFixed(2)+"&lon="+pickup[1].toFixed(2),
+    const res=await request("/api/geo/city?lat="+pickup[0].toFixed(2)+"&lon="+pickup[1].toFixed(2),
       {signal:AbortSignal.timeout(4500)});
     if(!res.ok) return fallback;
     const feature=(await res.json()).features?.[0];

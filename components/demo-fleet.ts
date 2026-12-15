@@ -10,14 +10,14 @@ const outer=cityProfiles.filter(v=>!nearIds.includes(v.id));
 
 // One directed road circuit supplies many drivers, including the return leg.
 // Choose anchors on nested ellipses around the city, with alternating directions.
-async function circuit(origin:Point, area:CityArea, scale:number, turn:number, limit:number) {
+async function circuit(origin:Point, area:CityArea, scale:number, turn:number, limit:number,request:typeof fetch) {
   const corners=limit===2?5:9;
   const points=Array.from({length:corners},(_,i)=>{
     const angle=(turn%2?-1:1)*i*Math.PI*2/corners+turn*.41;
     const x=area.east*Math.sin(angle)*scale, y=area.north*Math.cos(angle)*scale;
     return offset(area.center,Math.hypot(x,y),Math.atan2(x,y));
   });
-  const road=joinRoads(await roadLegs([...points,points[0]]));
+  const road=joinRoads(await roadLegs([...points,points[0]],request));
   if(road.distance<350 || road.points.length<5 || distanceKm(road.points[0],road.points.at(-1)!)>.025 ||
     road.points.some(p=>distanceKm(origin,p)>limit)) throw Error("Circuit out of bounds");
   return road;
@@ -28,14 +28,14 @@ function place(group:typeof cityProfiles,road:RoadPath,shift:number):RoutedVehic
     road,phase:(i+shift)/group.length,position:road.points[0],
   }));
 }
-export async function routeDemoFleet(center:Point,onBatch:(vehicles:RoutedVehicle[])=>void,cancelled:()=>boolean) {
+export async function routeDemoFleet(center:Point,onBatch:(vehicles:RoutedVehicle[])=>void,cancelled:()=>boolean,request:typeof fetch=fetch) {
   center=anchor(center);
-  const area=cityArea(center);
+  const area=cityArea(center,request);
   const local={center,east:1,north:1,name:"Pickup"};
   let close:RoadPath|undefined;
   for(const [i,scale] of [.94,.58,.31].entries()){
     if(cancelled()) return;
-    try {close=await circuit(center,local,scale,i,2);break;} catch { /* Retry tighter around pickup. */ }
+    try {close=await circuit(center,local,scale,i,2,request);break;} catch { /* Retry tighter around pickup. */ }
   }
   if(close && !cancelled()) onBatch(place(near,close,.26));
   const city=await area;
@@ -51,7 +51,7 @@ export async function routeDemoFleet(center:Point,onBatch:(vehicles:RoutedVehicl
     while(!cancelled() && next<scales.length) {
       const i=next++;
       try {
-        const road=await circuit(center,city,scales[i],i,cityLimitKm);
+        const road=await circuit(center,city,scales[i],i,cityLimitKm,request);
         roads[i]=road;
         assign(i,road);
       } catch {missing.push(i);}

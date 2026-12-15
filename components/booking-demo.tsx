@@ -6,9 +6,10 @@ import Image from "next/image";
 import { detour } from "@/shared/detour";
 import { DispatchInspector } from "./dispatch-inspector";
 import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
-import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, ChevronDown, ChevronUp, X, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, ChevronDown, ChevronUp, X, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {useRoom} from "./use-room";
 import { useJourney, closed, currentAccount } from "./use-journey";
 import { bookingLegMs, legEnd, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import type {Selection} from "./road-markers";
@@ -173,6 +174,7 @@ export function BookingDemo({section,roleTab,children}:{
   },[playing,replayDuration]);
   const [showHeat, setShowHeat] = useState(true);
   const [mobileNav, setMobileNav] = useState(false);
+  const [panelHidden,setPanelHidden]=useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const panelRef=useRef<HTMLElement>(null);
   const mainRef=useRef<HTMLElement>(null);
@@ -196,8 +198,8 @@ export function BookingDemo({section,roleTab,children}:{
   },[]);
   const [busy, setBusy] = useState(false);
   const acting=useRef(false);
-  const [routedFleet, setRoutedFleet] = useState<RoutedVehicle[]>([]);
-  const [fleetLoading, setFleetLoading] = useState(true);
+  const [fallbackFleet, setRoutedFleet] = useState<RoutedVehicle[]>([]);
+  const [loadingLocal, setFleetLoading] = useState(true);
   const [fleetRetry, setFleetRetry] = useState(0);
   const [fleetEpoch,setFleetEpoch]=useState(0);
 
@@ -242,6 +244,10 @@ export function BookingDemo({section,roleTab,children}:{
     return ()=>{clearTimeout(timer);};
   },[ready,started,trip,choosePickup,locate]);
 
+  const room=useRoom(pickup.point,ready && started && isDemo,fleetRetry);
+  const sharedFleet=room.snapshot?.fleet;
+  const routedFleet=sharedFleet??fallbackFleet;
+  const fleetLoading=!sharedFleet && loadingLocal;
   const pickupLat = pickup.point[0], pickupLon = pickup.point[1];
   useEffect(() => {
     if (!ready || !started || !isDemo) return;
@@ -250,6 +256,7 @@ export function BookingDemo({section,roleTab,children}:{
       setRoutedFleet([]);
       setFleetLoading(true);
       setFleetEpoch(start);setNow(start);
+      if(sharedFleet)return;
       void routeDemoFleet([pickupLat, pickupLon], (batch) => {
         if (!cancelled) setRoutedFleet((current) => {
           const merged=new Map(current.map(v=>[v.id,v]));
@@ -257,13 +264,13 @@ export function BookingDemo({section,roleTab,children}:{
           return [...merged.values()];
         });
       }, () => cancelled).finally(() => { if (!cancelled) setFleetLoading(false); });
-    }, 150);
+    }, sharedFleet?0:room.offline?150:3500);
     const start = Date.now();
     const timer = window.setInterval(() => { const time = Date.now(); setNow(time); }, 250);
     return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
-  }, [pickupLat, pickupLon, fleetRetry, ready, started, isDemo]);
+  }, [pickupLat, pickupLon, fleetRetry, ready, started, isDemo,sharedFleet,room.offline]);
   const fleetClock=Math.max(0,now-fleetEpoch)/1000;
-  const lab=useCity(routedFleet,isDemo && !fleetLoading,trip,pickup.point,choice?.id);
+  const lab=useCity(routedFleet,isDemo && !fleetLoading,trip,pickup.point,room,choice?.id);
   const actors=lab.live?.frame.actors;
   const fleet=useMemo(()=>actors?actors.map(a=>actorPose(a)):movingFleet(routedFleet,fleetClock),[actors,routedFleet,fleetClock]);
   const phases=new Map(actors?.map(a=>[a.car.id,a.stale?"offline":a.phase]));
@@ -272,6 +279,7 @@ export function BookingDemo({section,roleTab,children}:{
   const playback=viewing?lab.playback:lab.live;
   function openActivity(id:string) {
     if(busy || (trip && role!=="fleet")) return;
+    setPanelHidden(false);
     lab.follow(id);
     const panel=document.querySelector(".demo-control-panel");
     if(panel) panel.scrollTop=0;
@@ -310,7 +318,7 @@ export function BookingDemo({section,roleTab,children}:{
   function chooseDriver(v:Selection) {
     if(acting.current || trip || !pinPlace) return;
     if(!lab.hold([v.id])) {setNotice("This driver just accepted a trip. Select another bright vehicle.");return;}
-    lab.close();setChoice(v);setVehicle(v.type);setNotice("");
+    setPanelHidden(false);lab.close();setChoice(v);setVehicle(v.type);setNotice("");
     void roadLegs([v.position,pinPlace.point]).then(([leg])=>{
       if(leg.points.length<2 || leg.distance<=0) throw Error();
       setApproach(current=>current?.choice===v?{choice:v,road:leg}:current);
@@ -442,14 +450,14 @@ export function BookingDemo({section,roleTab,children}:{
         {expanded?<PanelLeftClose size={17}/>:<PanelLeftOpen size={17}/>}
       </button>
       </div>
-      <SidebarLinks active={section} role={isDemo?role:undefined} chooseRole={owner?setRole:undefined} showRoles={owner} close={()=>setMobileNav(false)}/>
+      <SidebarLinks active={section} role={isDemo?role:undefined} chooseRole={owner?next=>{setPanelHidden(false);setRole(next);}:undefined} showRoles={owner} close={()=>setMobileNav(false)}/>
       <div className="sidebar-bottom"><span className="demo-guest-label"><ShieldCheck size={13} /> Synthetic demo</span><p>Use sample places. Drivers and payments are simulated.</p></div>
     </aside>
     {mobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
     <main ref={mainRef} className="demo-main" inert={mobileNav}>
       <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
       {!isDemo ? children : !ready ? <div className="demo-map-loading">Opening ride…</div> :
-      <div className="demo-body" data-bookable={!!readyToBook} data-sheet={sheetOpen?"open":"split"} data-stage={stage}>
+      <div className="demo-body" data-panel={panelHidden?"hidden":"shown"} data-bookable={!!readyToBook} data-sheet={sheetOpen?"open":"split"} data-stage={stage}>
         <section className="demo-map-panel" data-night={playback?.frame.night} aria-label="Live trip map">
 
           <DemoMap comparison={compare && !viewing && trip?.access==="owner" ? trip.comparison:undefined} playback={playback} inspect={viewing?lab.inspect:""}
@@ -463,7 +471,7 @@ export function BookingDemo({section,roleTab,children}:{
               <LocateFixed size={15}/>{city || viewing?"Near pickup":"City view"}<span>{fleet.length}/{cityProfiles.length}</span>
             </button>}
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
-          {!trip && <Pulse lab={lab}/>}
+          {!trip && <Pulse lab={lab} onOpen={()=>openActivity("")}/>}
           {showHeat && !(replay && replay.id===trip?.id) && <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>}
 
           {stage==="complete" && trip && replay?.id===trip.id ?
@@ -477,6 +485,13 @@ export function BookingDemo({section,roleTab,children}:{
             {!fleetLoading && nearbyFleet.length<cityProfiles.length && <button onClick={()=>{setChoice(null);setFleetRetry(n=>n+1);}}>Retry routes</button>}
           </div>}
         </section>
+        <button type="button" className="ride-panel-toggle" aria-controls="ride-controls"
+          aria-expanded={!panelHidden} title={panelHidden?"Show ride panel":"Hide ride panel"}
+          aria-label={panelHidden?"Show ride panel":"Hide ride panel"}
+          onClick={()=>{setSheetOpen(false);setPanelHidden(hidden=>!hidden);}}>
+          {panelHidden?<PanelRightOpen size={19}/>:<PanelRightClose size={19}/>}
+          {panelHidden && <span>{viewing?"Living City":trip?labels[trip.stage]:"Ride panel"}</span>}
+        </button>
         <div className="ride-sheet">
         <aside ref={panelRef} className="demo-control-panel" id="ride-controls">
           <button type="button" aria-controls="ride-controls" aria-expanded={sheetOpen} className="sheet-toggle"
