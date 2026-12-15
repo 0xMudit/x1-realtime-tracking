@@ -1,5 +1,9 @@
 # X1 Kashmir · Real-time ride tracking
 
+**[Watch X1 in 90 seconds](https://x1-kashmir.vercel.app/engineering/tour)** · [Open the control room](https://x1-kashmir.vercel.app/engineering) · [Reproduce the tests](docs/demo/ENGINEERING.md)
+
+What happens when two passengers request the same cab? A conditional write awards one reservation. In the [shared booking test](scripts/shared-uat.mjs), the other request receives a conflict. Try the tour to see H3 driver discovery, a road closure and payment recovery on the Delhi sample.
+
 **[Book a ride in Living City](https://x1-kashmir.vercel.app/)** while 100 simulated passengers request trips, board, pay and rate drivers. Open **Living City** on the map to follow an event, compare dispatch rules or rewind the last five minutes. [Read the walkthrough](docs/demo/LIVING_CITY.md).
 
 City traffic starts at **1×**. Your booked vehicle runs at **4×** during pickup and travel, so a five-minute pickup takes 75 seconds. Living City and Rush Hour offer optional faster playback for experiments.

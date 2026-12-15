@@ -1,57 +1,57 @@
 # X1 passenger and engineering stories
 
-Build in order. Each story includes two acceptance checks. The 100-person background simulation defaults to 1× and visitor pickup and ride legs stay at 4×.
+[Try the guided tour](https://x1-kashmir.vercel.app/engineering/tour) or [repeat the checks](ENGINEERING.md). Each story includes two acceptance checks. The 100-person background simulation defaults to 1× and visitor pickup and ride legs stay at 4×.
 
-## 1. Share a city and prevent competing bookings
+## [Share a city and prevent competing bookings](https://github.com/0xMudit/x1-realtime-tracking/issues/30)
 
 As a passenger I want to see the same available vehicles as another visitor in my area.
 
 - Synchronize a common simulation start and fleet for nearby pickups. Surface occupied IDs without publishing passenger coordinates.
 - Race two bookings for one driver. Exactly one wins. Rejection, cancellation, completion and expiry free inventory safely.
 
-## 2. Price and dispatch a passenger ride using live conditions
+## [Price and dispatch a passenger ride using live conditions](https://github.com/0xMudit/x1-realtime-tracking/issues/31)
 
 As a rider I want a reproducible quote and a fast pickup.
 
 - Rank up to ten routed candidates, show neighborhood pressure and rain adjustments and lock the accepted price.
 - Offer a discounted pooled cab with a synthetic co-rider and show boarding and alighting. Compare the original arrival estimate with actual elapsed time.
 
-## 3. Forecast demand and reposition available drivers
+## [Forecast demand and reposition available drivers](https://github.com/0xMudit/x1-realtime-tracking/issues/32)
 
 As a dispatcher I want to see where demand will exceed supply.
 
 - Forecast requests for the next 15 minutes from recent local arrivals. Show supply, forecast and multiplier per zone.
 - Move eligible empty vehicles along existing streets toward unmet demand. Preserve the user's choice and active bookings.
 
-## 4. Reroute around a closure and reconcile a missing payment response
+## [Reroute around a closure and reconcile a missing payment response](https://github.com/0xMudit/x1-realtime-tracking/issues/33)
 
 As a passenger I want to finish my trip when the unexpected happens.
 
 - Block a road ahead, route around it and preserve fare. Explain if no valid alternative exists.
 - Model a lost payment acknowledgement and recover the original sandbox receipt once, including on retry.
 
-## 5. Simulate a day in the city and driver economics
+## [Simulate a day in the city and driver economics](https://github.com/0xMudit/x1-realtime-tracking/issues/34)
 
 As a fleet operator I want visible traffic, rider and driver behavior.
 
 - Add day and night, rain, signals, station and airport queues, stadium and concert demand, ambulance and construction slowdowns and impatient riders.
 - Show break, fuel and EV charging cycles with charge levels, costs, earnings and profit. Background 1×, user legs 4×.
 
-## 6. Measure the system in an Engineering Control Room
+## [Measure the system in an Engineering Control Room](https://github.com/0xMudit/x1-realtime-tracking/issues/35)
 
 As an interviewer I want to see what was measured and reproduce failures.
 
 - Provide /engineering with throughput, percentiles, sessions, freshness, lag, writes, misses, duplicates, Redis hits and cost provenance.
 - Run disconnect, delayed GPS, payment replay, reconnect and Redis outage exercises. Process 10,000 isolated requests without load on production.
 
-## 7. Explain the winning driver on the booking map
+## [Explain the winning driver on the booking map](https://github.com/0xMudit/x1-realtime-tracking/issues/36)
 
 As a passenger I want to know why this driver won.
 
 - Expand a comparison of distance, road ETA, synthetic rating, winner and decision reason for each candidate.
 - Overlay candidate routes on the real map. Keep exact requests distinct from automatic picks and handle sparse supply.
 
-## 8. Guide visitors through a 90-second interview demo
+## [Guide visitors through a 90-second interview demo](https://github.com/0xMudit/x1-realtime-tracking/issues/37)
 
 As a recruiter I want a single entry point that demonstrates the system.
 
