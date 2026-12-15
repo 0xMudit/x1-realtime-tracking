@@ -18,8 +18,8 @@ export async function transaction(commands: Command[]) {
   return rows.map(r=>r.result);
 }
 
-export async function shortlist(origin: Point, kind: Kind, candidates: Candidate[]) {
-  const eligible = candidates.filter(c=>c.id.startsWith(kind.toUpperCase()+"-") && distanceKm(origin,c.position)<=2);
+export async function shortlist(origin: Point, kind: Kind, candidates: Candidate[], radius=2) {
+  const eligible = candidates.filter(c=>c.id.startsWith(kind.toUpperCase()+"-") && distanceKm(origin,c.position)<=radius);
   // Radius limits eligibility. Rank eligible drivers by the routed pickup time.
   const byPickupTime=(a:Candidate,b:Candidate)=>
     a.approach.duration-b.approach.duration || a.approach.distance-b.approach.distance || a.id.localeCompare(b.id);
@@ -30,7 +30,7 @@ export async function shortlist(origin: Point, kind: Kind, candidates: Candidate
     const [,expiry,ids,ttl] = await transaction([
       ["GEOADD",key,...eligible.flatMap(c=>[c.position[1],c.position[0],c.id])],
       ["EXPIRE",key,60],
-      ["GEOSEARCH",key,"FROMLONLAT",origin[1],origin[0],"BYRADIUS",2,"KM","ASC"],
+      ["GEOSEARCH",key,"FROMLONLAT",origin[1],origin[0],"BYRADIUS",radius,"KM","ASC"],
       ["TTL",key],
     ]);
     if (expiry!==1 || Number(ttl)<1 || Number(ttl)>60 || !Array.isArray(ids)) throw Error("Invalid GEO response");

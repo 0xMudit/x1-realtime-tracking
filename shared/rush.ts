@@ -5,7 +5,7 @@ export const interval = 15;
 export const totalRequests = 300;
 export const fleetSize = 64;
 export const runLimit = 3600;
-export const version = 1;
+export const version = 2;
 
 export type Node = {name:string; point:Point};
 export type Link = {a:number; b:number; seconds:number; km:number; points:Point[]};
@@ -27,6 +27,7 @@ export type Sample = {
   arrivals:number[]; queue:number[]; idle:number[]; surge:number[]; traffic:number[];
 };
 export type Run = {
+  network?:Network; center?:Point;
   version:number; seed:number; pool:boolean; balance:boolean; jobs:Job[]; initial:number[];
   zones:Zone[]; samples:Sample[]; duration:number;
 };

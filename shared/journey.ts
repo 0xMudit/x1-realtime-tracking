@@ -5,7 +5,7 @@ export type Access = "owner" | "driver" | "viewer";
 export type Candidate = { id: string; position: Point; approach: RoadPath };
 export type Plan = {
   pickup: Place; destination: Place; stops: Place[]; road: RoadPath;
-  kind: Kind; candidates: Candidate[]; manual: boolean; departure: number; verified?: boolean;
+  kind: Kind; requestedVehicle?: string; candidates: Candidate[]; manual: boolean; departure: number; verified?: boolean;
 };
 export type Phase = "scheduled" | "offered" | "assigned" | "arrived" | "ride" | "checkout" | "complete" | "cancelled" | "unmatched";
 export type Journey = Omit<Plan, "candidates"> & {

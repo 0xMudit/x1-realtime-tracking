@@ -1,8 +1,8 @@
 import { searchRailStations } from "@/shared/rail-search";
-import { distanceKm, type Point } from "@/shared/geo-client";
+import { cityLimitKm, distanceKm, type Point } from "@/shared/geo-client";
 import type { NextRequest } from "next/server";
 
-const RADIUS_KM = 20;
+const RADIUS_KM = cityLimitKm;
 function coordinate(value: string | null, limit: number) {
   if (!value || !/^-?\d+(\.\d+)?$/.test(value)) return null;
   const number = Number(value);
@@ -29,11 +29,15 @@ export async function GET(request: NextRequest) {
   let target: string;
   let center: Point | null = null;
   let nearby = false;
-  if (service === "search" || service === "reverse") {
+  if (service === "search" || service === "reverse" || service === "city") {
     const lat = coordinate(query.get("lat"), 90), lon = coordinate(query.get("lon"), 180);
     if (lat === null || lon === null) return Response.json({ error: "Valid coordinates required" }, { status: 400 });
     center = [lat, lon];
     const params = new URLSearchParams({ lang: "en", lat: String(lat), lon: String(lon) });
+    if(service==="city") {
+      params.set("layer","city");
+      params.set("limit","1");
+    }
     if (service === "search") {
       const q = query.get("q")?.trim() || "";
       const scope = query.get("scope") || "nearby";

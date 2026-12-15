@@ -3,14 +3,14 @@
 import {useLayoutEffect,useMemo,useRef} from "react";
 import {divIcon,marker,latLngBounds,type Marker as CabMarker} from "leaflet";
 import {MapContainer,TileLayer,Polygon,Polyline,Tooltip,CircleMarker,Marker,useMap} from "react-leaflet";
-import {nodes,links,poseAt} from "@/shared/rush-motion";
+import {networkOf,poseAt} from "@/shared/rush-motion";
 import {cabLabel, type Job,type Run,type Sample} from "@/shared/rush";
 
 type Props = {
   run:Run; frame:Sample; schedules:Job[][]; time:number; speed:number;
   focus:Job|null; inspect:(job:Job)=>void; heat:boolean; gps:boolean; zone:number;
 };
-const bounds=latLngBounds(nodes.map(n=>n.point));
+
 const tones=["#38d6aa","#ffc252","#ff674f"];
 export function tone(n:number) {return tones[n>=1.8?2:n>=1.3?1:0];}
 
@@ -38,7 +38,7 @@ function Vehicles(props:Props) {
       const order=run.initial.map((_,i)=>i);
       if(focus) order.unshift(...order.splice(focus.cab,1));
       for(const id of order) {
-        const pose=poseAt(schedules[id],run.initial[id],t);
+        const pose=poseAt(schedules[id],run.initial[id],t,networkOf(run));
         const selected=focus?.cab===id;
         if(!pose.job && !selected) continue;
         const xy=map.latLngToLayerPoint(pose.position);
@@ -74,13 +74,14 @@ function Vehicles(props:Props) {
   return null;
 }
 
-function Viewport({focus,gps,zone}:Pick<Props,"focus"|"gps"|"zone">) {
+function Viewport({focus,gps,zone,run}:Pick<Props,"focus"|"gps"|"zone"|"run">) {
+  const {nodes,links}=networkOf(run);
   const map=useMap();
   useLayoutEffect(()=>{
     function fit(){
       map.invalidateSize({animate:false});
       if(focus && gps) return;
-      const box=focus?latLngBounds(focus.steps.flatMap(s=>links[s.edge].points)):bounds;
+      const box=focus?latLngBounds(focus.steps.flatMap(s=>links[s.edge].points)):latLngBounds(nodes.map(n=>n.point));
       if(zone!==-1 && !focus) map.setView(nodes[zone].point,14,{animate:false});
       else map.fitBounds(box,{padding:[26,42],animate:false,maxZoom:15});
     }
@@ -88,7 +89,7 @@ function Viewport({focus,gps,zone}:Pick<Props,"focus"|"gps"|"zone">) {
     const observer=new ResizeObserver(fit);
     observer.observe(map.getContainer());
     return ()=>observer.disconnect();
-  },[map,focus,gps,zone]);
+  },[map,focus,gps,zone,nodes,links]);
   return null;
 }
 function GpsView({location}:{location:[number,number]}) {
@@ -101,8 +102,11 @@ function GpsView({location}:{location:[number,number]}) {
 
 export default function RushMap(props:Props) {
   const {run,frame,focus,schedules,heat,gps,time}=props;
-  const path=useMemo(()=>focus?.steps.flatMap(s=>links[s.edge].points),[focus]);
-  const pose=focus && gps && poseAt(schedules[focus.cab],run.initial[focus.cab],time);
+  const network=networkOf(run);
+  const {nodes}=network;
+  const bounds=useMemo(()=>latLngBounds(networkOf(run).nodes.map(n=>n.point)),[run]);
+  const path=useMemo(()=>focus?.steps.flatMap(s=>networkOf(run).links[s.edge].points),[focus,run]);
+  const pose=focus && gps && poseAt(schedules[focus.cab],run.initial[focus.cab],time,network);
   return <MapContainer bounds={bounds} zoomSnap={.25} zoomControl className="rush-map trip-leaflet-map">
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19}
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'/>

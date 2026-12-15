@@ -5,9 +5,11 @@ import {useMap} from "react-leaflet";
 import {polyline, type Point as Pixel} from "leaflet";
 import {roadPose, type Point} from "@/shared/geo-client";
 import {progress, type Snapshot} from "@/shared/journey";
-import {movingFleet,type RoutedVehicle} from "./demo-fleet";
+import {canRequest} from "@/shared/city-fleet";
+import {movingFleet,type FleetVehicle,type RoutedVehicle} from "./demo-fleet";
 
-export type Motion = {fleet:RoutedVehicle[]; epoch:number; trip:Snapshot|null; offset:number; pickup:Point};
+export type Selection=FleetVehicle & {heading:number};
+export type Motion = {choice?:Selection|null; choose?:(v:Selection)=>void; fleet:RoutedVehicle[]; epoch:number; trip:Snapshot|null; offset:number; pickup:Point};
 type Sprite = {image:HTMLImageElement;angle:number;active:boolean};
 const parked = new Set(["scheduled","unmatched","cancelled","complete"]);
 
@@ -30,10 +32,12 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
     const resize=new ResizeObserver(()=>map.invalidateSize({animate:false}));
     resize.observe(map.getContainer());
 
-    function draw() {
+    let last=0;
+    function draw(at=0) {
       frame=requestAnimationFrame(draw);
-      if(zooming || document.hidden) return;
-      const {fleet,epoch,trip,offset,pickup}=state.current;
+      if(zooming || document.hidden || at-last<30) return;
+      last=at;
+      const {fleet,epoch,trip,offset,pickup,choice,choose}=state.current;
       const now=Date.now();
       const project=(p:Point)=>map.project(p).subtract(map.getPixelOrigin());
       const taken:Pixel[]=[];
@@ -52,9 +56,21 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
           image.alt=kind+" · "+id;
           image.title=label;
           image.dataset.vehicle=id;
+          const chooseDriver=()=>{
+            const data=state.current;
+            if(!data.choose || data.trip || !canRequest(id)) return;
+            const driver=data.fleet.find(v=>v.id===id);
+            if(!driver) return;
+            hide();
+            data.choose(movingFleet([driver],Math.max(0,Date.now()-data.epoch)/500)[0]);
+          };
+          image.onclick=e=>{e.stopPropagation();chooseDriver();};
+          image.onkeydown=e=>{
+            if(e.key==="Enter" || e.key===" "){e.preventDefault();chooseDriver();}
+          };
           image.onpointerenter=()=>{
             const v=state.current.fleet.find(item=>item.id===id);
-            if (!v || state.current.trip?.candidate.id===id) return;
+            if (!v || state.current.choose || state.current.trip?.candidate.id===id) return;
             focus=id;
             preview.setLatLngs(v.road.points).addTo(map);
           };
@@ -64,6 +80,15 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
           sprites.set(id,sprite);
         }
         const el=sprite.image;
+        const bookable=Boolean(choose && !trip && canRequest(id));
+        const mode=active?"active":bookable?"available":choose?"busy":"normal";
+        if(el.dataset.mode!==mode) {
+          el.dataset.mode=mode;
+          el.title=label+(bookable?" · Available · Select to book":mode==="busy"?" · On a ride":"");
+          el.setAttribute("aria-label",el.title);
+          el.setAttribute("role",bookable?"button":"img");
+          el.tabIndex=bookable?0:-1;
+        }
         const delta=((heading-sprite.angle)%360+540)%360-180;
         sprite.angle=heading;
         if(sprite.active!==active || !el.style.height) {
@@ -94,7 +119,11 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
         paint(candidate.id,kind,driver+" · "+candidate.id,pose.position,pose.heading,true);
       }
       if (!selected || selected.stage==="offered" || selected.stage==="assigned") taken.push(project(pickup));
-      for (const v of movingFleet(fleet,Math.max(0,now-epoch)/500)) {
+      if(choice && !trip) paint(choice.id,choice.type,choice.driver+" · "+choice.id,choice.position,choice.heading,true);
+      const moving=movingFleet(fleet,Math.max(0,now-epoch)/500);
+      if(choose) moving.sort((a,b)=>Number(canRequest(b.id))-Number(canRequest(a.id)));
+      for (const v of moving) {
+        if(choice?.id===v.id && !trip) continue;
         if (state.current.nearbyOnly && map.distance(pickup,v.position)>2000) continue;
         if (selected?.candidate.id!==v.id) paint(v.id,v.type,v.driver+" · "+v.id,v.position,v.heading,false);
       }

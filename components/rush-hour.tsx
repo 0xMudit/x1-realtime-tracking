@@ -3,18 +3,71 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,ArrowUpRight,Check,CloudOff,Layers,Pause,Play,Radio,RotateCcw,Share2,Users,Zap} from "lucide-react";
 import {cabLabel,currentSample,rate,stamp,totalRequests,version,type Job,type Reply,type Run} from "@/shared/rush";
-import {eta,indexFleet,nodes,poseAt} from "@/shared/rush-motion";
+import {savedPickup} from "./pickup";
+import {cityArea} from "@/shared/city-fleet";
+import type {Point} from "@/shared/geo-client";
+import {eta,indexFleet,networkOf,poseAt} from "@/shared/rush-motion";
 import RushMap,{tone} from "./rush-map";
 
 type Session={run:Run;start:number;offset:number;milliseconds:number};
 function urlFor(run:Run,start:number) {
-  return "#rush/"+[run.seed,+run.pool,+run.balance,start].join("/");
+  return "#rush/"+[run.seed,+run.pool,+run.balance,start,...(run.center??[])].join("/");
 }
 
+type Area={point?:Point;label:string};
+function rounded(point:Point):Point {return [+point[0].toFixed(2),+point[1].toFixed(2)];}
+
 export default function RushHour({room}:{room:string}) {
-  const parts=/^rush\/(\d{1,2})\/([01])\/([01])\/(\d{13})$/.exec(room);
-  const seed=Number(parts?.[1]??21),pool=parts?.[2]!=="0",balance=parts?.[3]!=="0";
-  const start=Number(parts?.[4]??0);
+  const [area,setArea]=useState<Area>();
+  const parts=/^rush\/(\d{1,2})\/([01])\/([01])\/(\d{13})(?:\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?))?$/.exec(room);
+  const lat=parts?.[5],lon=parts?.[6];
+  const [locate,requestLocation]=useState(0);
+  const [warning,setWarning]=useState("");
+  useEffect(()=>{
+    let active=true;
+    const delhi={label:"Delhi"};
+    function local(point:Point,city?:string) {
+      if(!active) return;
+      const center=rounded(point);
+      setArea({point:center,label:city||"Local area"});
+      if(!city) void cityArea(center).then(a=>{
+        if(active && a.name!=="City") setArea({point:center,label:a.name});
+      });
+    }
+    function fallback() {
+      if(!active) return;
+      setWarning("Location unavailable. Showing the Delhi sample.");
+      setArea(delhi);
+    }
+    const timer=setTimeout(()=>{
+      if(!locate && room!=="rush") {
+        if(lat && lon && Math.abs(+lat)<=84 && Math.abs(+lon)<=180) local([+lat,+lon]);
+        else setArea(delhi);
+        return;
+      }
+      const saved=savedPickup();
+      if(saved && !locate) return local(saved.point,saved.city);
+      if(!navigator.geolocation) return fallback();
+      navigator.geolocation.getCurrentPosition(({coords})=>local([coords.latitude,coords.longitude]),fallback,
+        {timeout:9000,maximumAge:60000});
+    },0);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[room,lat,lon,locate]);
+  const sample=<a href="#rush/delhi">Use Delhi sample</a>;
+  if(!area) return <div className="rush-loading"><Zap size={28}/>Finding your area…{sample}</div>;
+  return <RunLoader key={String(area.point)} area={area} seed={Number(parts?.[1]??21)}
+    pool={parts?.[2]!=="0"} balance={parts?.[3]!=="0"} start={locate?0:Number(parts?.[4]??0)}
+    warning={warning} locate={()=>{
+      setWarning("");setArea(undefined);requestLocation(n=>n+1);
+    }}/>;
+}
+
+type LocationControls={area:Area;locate:()=>void;warning:string};
+function RunLoader({area,seed,pool,balance,start,warning,locate}:LocationControls & {
+  seed:number;pool:boolean;balance:boolean;start:number;
+}) {
+  const center=area.point?.join(",");
+  const [unroutable,setUnroutable]=useState(false);
   const [data,setData]=useState<Session|null>(null);
   const [connection,setConnection]=useState("Connecting");
   const [retry,refresh]=useState(0);
@@ -26,7 +79,7 @@ export default function RushHour({room}:{room:string}) {
       setConnection("Offline");
       try {
         const saved:Session=JSON.parse(localStorage.getItem(key)??"null");
-        if(saved?.run.version===version && saved.run.seed===seed && saved.run.pool===pool && saved.run.balance===balance)
+        if(saved?.run.version===version && saved.run.center?.join(",")===center && saved.run.seed===seed && saved.run.pool===pool && saved.run.balance===balance)
           setData(prev=>prev??{...saved,start:start||saved.start});
       } catch { /* An unavailable cache can be retried online. */ }
     }
@@ -36,16 +89,20 @@ export default function RushHour({room}:{room:string}) {
       const signal=controller.signal;
       const sent=Date.now();
       const current=controller;
-      const timeout=setTimeout(()=>current.abort(),12000);
+      const timeout=setTimeout(()=>current.abort(),30000);
       try {
-        const res=await fetch("/api/rush?seed="+seed+"&pool="+Number(pool)+"&balance="+Number(balance),{signal,cache:"no-store"});
-        if(!res.ok) throw Error();
+        const locationQuery=center?"&lat="+center.replace(",","&lon="):"";
+        const res=await fetch("/api/rush?seed="+seed+"&pool="+Number(pool)+"&balance="+Number(balance)+locationQuery,{signal,cache:"no-store"});
+        if(!res.ok) {
+          if(active && !signal.aborted) setUnroutable(res.status===503);
+          throw Error();
+        }
         const {run,serverTime,computeMs}:Reply=await res.json();
         if(!active || signal.aborted || run.version!==version) return;
         const offset=serverTime+Math.max(0,Date.now()-sent-computeMs)/2-Date.now();
         const session={run,offset,start:start||serverTime,milliseconds:computeMs};
         setData(prev=>prev?{...prev,offset}:session);
-        if(!start && location.hash==="#rush") window.history.replaceState(window.history.state,"",urlFor(run,session.start));
+
         setConnection("Synced");
         try {localStorage.setItem(key,JSON.stringify(session));} catch { /* Optional local playback. */ }
       } catch {if(active && controller.signal===signal) fallback();}
@@ -63,17 +120,19 @@ export default function RushHour({room}:{room:string}) {
       window.removeEventListener("online",load);
       document.removeEventListener("visibilitychange",visible);
     };
-  },[seed,pool,balance,start,retry]);
-  if(!data) return <div className="rush-loading"><Zap size={30}/><strong>{connection==="Offline"?"Couldn’t load the simulation":"Starting Rush Hour…"}</strong>
+  },[seed,pool,balance,start,retry,center]);
+  if(!data) return <div className="rush-loading"><Zap size={30}/><strong>{connection==="Offline"?unroutable?"Couldn’t connect local roads within 20 km":"Couldn’t load the simulation":center?"Routing roads around "+area.label+"…":"Starting Rush Hour…"}</strong>
     {connection==="Offline" && <button onClick={()=>{setConnection("Connecting");refresh(v=>v+1);}}>Retry</button>}
-    {room!=="rush" && <a href="#rush">Start a new run</a>}</div>;
-  return <Console session={data} connection={connection} retry={()=>refresh(v=>v+1)}/>;
+    {center && <a href="#rush/delhi">Use Delhi sample</a>}</div>;
+  return <Console area={area} locate={locate} warning={warning} session={data} connection={connection} retry={()=>refresh(v=>v+1)}/>;
 }
 
-function Console({session,connection,retry}:{session:Session;connection:string;retry:()=>void}) {
+function Console({session,connection,retry,area,locate,warning}:LocationControls & {session:Session;connection:string;retry:()=>void}) {
   const {run,offset,start}=session;
+  const network=networkOf(run);
+  const {nodes}=network;
   const schedules=useMemo(()=>indexFleet(run),[run]);
-  const zoneAt=useMemo(()=>nodes.map((_,n)=>run.zones.findIndex(z=>z.nodes.includes(n))),[run]);
+  const zoneAt=useMemo(()=>networkOf(run).nodes.map((_,n)=>run.zones.findIndex(z=>z.nodes.includes(n))),[run]);
   const panelRef=useRef<HTMLElement>(null);
   const [cursor,setCursor]=useState<{time:number;since:number;speed:number}|null>(null);
   const [time,setTime]=useState(0);
@@ -88,7 +147,7 @@ function Console({session,connection,retry}:{session:Session;connection:string;r
   const done=time>=run.duration;
   const speed=done?0:cursor?.speed??rate;
   const frame=currentSample(run,time);
-  const pose=focused && poseAt(schedules[focused.cab],run.initial[focused.cab],time);
+  const pose=focused && poseAt(schedules[focused.cab],run.initial[focused.cab],time,network);
   const visibleFocus=focused && time>=focused.start && time<=focused.end?focused:null;
   const surge=Math.max(...frame.surge);
   const ordered=run.zones.map((z,i)=>({...z,i,hub:z.nodes[0]}))
@@ -145,7 +204,7 @@ function Console({session,connection,retry}:{session:Session;connection:string;r
         <RushMap run={run} schedules={schedules} time={time} speed={speed} frame={frame} heat={heat}
           inspect={inspect} focus={visibleFocus} gps={gps && !!visibleFocus} zone={zone}/>
         <div className="rush-over">
-          {(zone!==-1 || focused) && <button onClick={()=>{setZone(-1);setFocus(null);setGps(false);}}>All Delhi</button>}
+          {(zone!==-1 || focused) && <button onClick={()=>{setZone(-1);setFocus(null);setGps(false);}}>All zones</button>}
           <button aria-pressed={heat} onClick={()=>setHeat(!heat)}><Layers size={15}/> Demand</button>
         </div>
         <div className="rush-key">{gps && visibleFocus ?
@@ -173,9 +232,15 @@ function Console({session,connection,retry}:{session:Session;connection:string;r
     </div>
     <aside className="rush-panel" ref={panelRef}>
       <div className="rush-row">
-        <div><span className="rush-eyebrow">DELHI · SIMULATION</span><h1>Rush Hour</h1></div>
+        <div><span className="rush-eyebrow">{area.label} · {run.center?"20 km":"sample"}</span><h1>Rush Hour</h1></div>
         <button title="Share the live clock. Replay controls are local." onClick={share}>{copied?<Check size={15}/>:<Share2 size={15}/>}{copied?"Link copied":"Share live"}</button>
       </div>
+      <div className="rush-area">
+        <button onClick={locate}>Use my location</button>
+        {run.center ? <a href="#rush/delhi">Delhi sample</a> : <a href="#rush">Use pickup</a>}
+      </div>
+      {warning && <p role="status">{warning}</p>}
+      {run.center && <small>Shared links include the approximate area.</small>}
       {manual && <input aria-label="Live link" readOnly value={manual} onFocus={e=>e.target.select()}/>}
       <p>{run.initial.length} cabs · {totalRequests} requests · {connection==="Synced"?"Clock synced":"Offline replay"}</p>
       {connection==="Offline" && <button onClick={retry}><CloudOff size={15}/> Reconnect</button>}
@@ -184,7 +249,7 @@ function Console({session,connection,retry}:{session:Session;connection:string;r
         <div className="rush-row"><h2>{cabLabel(focused.cab)}</h2>
           <span>{!ride?"Repositioning":focused.riders.length===2?"Shared ride":"Solo ride"}</span></div>
         <strong>{nodes[focused.from].name} → {ride?nodes[ride.from].name:nodes[focused.to].name}</strong>
-        <p>{visibleFocus?eta(focused,time,frame,zoneAt)+" min to final stop":time>=focused.end?"Trip finished":"Upcoming"} · {stamp(focused.start)} – {stamp(focused.end)}</p>
+        <p>{visibleFocus?eta(focused,time,frame,zoneAt,network)+" min to final stop":time>=focused.end?"Trip finished":"Upcoming"} · {stamp(focused.start)} – {stamp(focused.end)}</p>
         {focused.nearestPenalty>0 && <p className="rush-saved">Picked a faster cab · {focused.nearestPenalty}s saved versus nearest by distance</p>}
         {focused.riders.map(r=><div key={r.id} className="rush-rider">
           <div className="rush-row"><strong>Rider {r.id} → {nodes[r.to].name}</strong><b>₹{r.fare}</b></div>

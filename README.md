@@ -1,6 +1,6 @@
 # X1 Kashmir · Real-time ride tracking
 
-**Can 64 cabs handle 300 ride requests?** [Start Rush Hour](https://x1-kashmir.vercel.app/#rush) and change how the fleet responds. In the default Delhi simulation, pooling reduced the peak queue from 133 to 82 with repositioning enabled. [Reproduce the comparison](docs/demo/RUSH_HOUR.md).
+**Can 64 cabs handle 300 ride requests?** [Start Rush Hour](https://x1-kashmir.vercel.app/#rush) and change how the fleet responds. In the [Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi), pooling reduced the peak queue from 133 to 82 with repositioning enabled. [Reproduce the comparison](docs/demo/RUSH_HOUR.md).
 
 [Live tracking](https://x1-kashmir.vercel.app/#live) · [Go server](cmd/x1/main.go) · [Measured results](docs/UAT.md) · [Ride simulation](https://x1-kashmir.vercel.app/) · [Feature catalog](docs/FEATURES.md)
 
@@ -14,15 +14,15 @@
 
 | Experience | What you can explore | Important boundary |
 | --- | --- | --- |
-| [Rush Hour](https://x1-kashmir.vercel.app/#rush) | Compare road ETA matching, H3 demand, surge, pooling and repositioning. Inspect noisy GPS, replay a trip or share the clock. | Seeded Delhi simulation with modeled congestion and fares |
+| [Rush Hour](https://x1-kashmir.vercel.app/#rush) | Compare road ETA matching, H3 demand, surge, pooling and repositioning. Inspect noisy GPS, replay a trip or share the clock. | Local roads within 20 km or a repeatable Delhi sample. Congestion and fares are modeled. |
 | [Live fleet dashboard](https://x1-kashmir.vercel.app/#live) | Dark map, 30 synthetic vehicles and a collapsible vehicle card with route, trail, density and playback controls | Browser simulation; no real driver locations and no connection to the Go API |
-| [Passenger / driver demo](https://x1-kashmir.vercel.app/) | Plan a trip, compare four fares, dispatch a driver, verify pickup by PIN, reroute, check out and rate the ride | Shared guest links expire after 24 hours. Supply, dispatch and payments are simulated. |
+| [Passenger / driver demo](https://x1-kashmir.vercel.app/) | Explore a 100-vehicle fleet, tap a bright vehicle to book that driver, compare fares, verify pickup by PIN, reroute, check out and rate the ride | Shared guest links expire after 24 hours. Supply, dispatch and payments are simulated. |
 | Go tracking API | Submit location events, inspect validation and idempotency, and subscribe to snapshot-plus-live updates over SSE | One process; latest state and subscriber buffers are in memory |
 | Android Expo app | Passenger, driver and fleet prototype | Separate from the hosted web guest sessions |
 
 ### The passenger flow
 
-The browser asks for location permission and uses the granted position as pickup. If permission is denied or unavailable, the demo starts at Connaught Place, Delhi. Enter a destination within 20 km, choose a ride type, and confirm. The dispatcher ranks eligible vehicles of that class within 2 km by road pickup time. Watch the driver approach, start the ride and replay the final route from the receipt after checkout.
+The browser asks for location permission and uses the granted position as pickup. If permission is denied or unavailable, the demo starts at Connaught Place, Delhi. Open **City view** to see the wider fleet. Select a bright vehicle to preview its pickup route, enter a destination and confirm the driver ID and fare. For automatic matching, choose a ride type. The dispatcher ranks eligible vehicles within 2 km by road pickup time. Watch the driver approach, start the ride and replay the final route from the receipt after checkout.
 
 **Try a handoff.** Book with Manual dispatch, open the driver link in another browser and decline the first offer. Watch the passenger screen switch candidates. Accept, verify the pickup PIN and follow the route to checkout. The [ride guide](docs/demo/PASSENGER_DRIVER_DEMO.md) covers pricing, trip sharing, storage and geographic providers.
 

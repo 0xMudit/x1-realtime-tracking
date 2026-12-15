@@ -2,7 +2,7 @@ import graph from "./rush-network.json";
 import { distanceKm, roadPose, type Point } from "./geo-client";
 import type { Job, Network, Run, Sample } from "./rush";
 
-export const {nodes,links}=graph as Network;
+export const networkOf=(run:Run):Network=>run.network??graph as Network;
 export function indexFleet(run:Run) {
   const schedule=run.initial.map(()=>[] as Job[]);
   for(const job of run.jobs) schedule[job.cab].push(job);
@@ -28,7 +28,8 @@ export function snapToRoad(fix:Point,road:Point[]):Point {
   return result;
 }
 
-export function poseAt(schedule:Job[],initial:number,t:number) {
+export function poseAt(schedule:Job[],initial:number,t:number,network:Network) {
+  const {nodes,links}=network;
   const job=schedule.findLast(j=>j.start<=t);
   const moving=job && job.end>t;
   const step=moving && job.steps.find(s=>s.start<=t && t<s.end);
@@ -44,7 +45,8 @@ export function poseAt(schedule:Job[],initial:number,t:number) {
 
 // Re-estimate future links using current congestion. The current link's
 // speed was fixed when the vehicle entered it.
-export function eta(job:Job,t:number,frame:Sample,zoneAt:number[]) {
+export function eta(job:Job,t:number,frame:Sample,zoneAt:number[],network:Network) {
+  const {links}=network;
   let remaining=0,previous=job.start;
   for(const step of job.steps) {
     const link=links[step.edge];

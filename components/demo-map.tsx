@@ -8,7 +8,7 @@ import {roadPose} from "@/shared/geo-client";
 import { RoadMarkers, type Motion } from "./road-markers";
 
 type Point = [number, number];
-type DemoMapProps = Motion & { replay?:number; destination: Point | null; fleetCenter: Point; route: Point[]; stage: string; showHeat: boolean; pickupLabel: string };
+type DemoMapProps = Motion & { city:boolean; approach?:Point[]; replay?:number; destination: Point | null; fleetCenter: Point; route: Point[]; stage: string; showHeat: boolean; pickupLabel: string };
 
 const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_BASEMAP_KEY?.trim();
 const TILE_URL = CARTO_KEY
@@ -74,13 +74,17 @@ function RideView({route,...motion}:Motion & {route:Point[]}) {
 
 const pickupRadius = 2000;
 
-function Camera({route,...motion}:Motion & {route:Point[]}) {
+function Camera({route,city,...motion}:Motion & {route:Point[];city:boolean}) {
   const [exploring,setExploring]=useState(false);
   const map=useMap();
   const [lat,lon]=motion.pickup;
   const key=route.length>1 ? [route[0],route.at(-1),route.length].join(":") : "";
+  const fleet=motion.fleet;
+  const chosen=motion.choice;
   useEffect(()=>{
-    if (route.length>1) map.fitBounds(route,{padding:[54,54],maxZoom:16,animate:false});
+    if(chosen) map.fitBounds([chosen.position,[lat,lon],...route],{padding:[45,45],maxZoom:16,animate:false});
+    else if(city && fleet.length) map.fitBounds([[lat,lon],...Array.from(new Set(fleet.map(v=>v.road))).flatMap(r=>r.points)],{padding:[36,36],maxZoom:14,animate:false});
+    else if (route.length>1) map.fitBounds(route,{padding:[54,54],maxZoom:16,animate:false});
     else {
       const bounds=latLng(lat,lon).toBounds(pickupRadius*2);
       const zoom=map.getBoundsZoom(bounds,true);
@@ -92,19 +96,20 @@ function Camera({route,...motion}:Motion & {route:Point[]}) {
     }
     // Only reframe on a different itinerary, never a refresh of the same road.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[map,lat,lon,key]);
-  return <RoadMarkers {...motion} nearbyOnly={!motion.trip && !route.length && !exploring}/>;
+  },[map,lat,lon,key,city,city?fleet.length:0,chosen]);
+  return <RoadMarkers {...motion} nearbyOnly={!city && !chosen && !motion.trip && !route.length && !exploring}/>;
 }
 
-export function DemoMap({ replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
+export function DemoMap({ city,choice,choose,approach,replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
   const playback=trip && stage==="complete" && replay!==undefined ? roadPose(trip.road.points,replay) : null;
   const heatOffsets: Point[] = [[0.035, 0.028], [-0.047, 0.031], [0.021, -0.052], [-0.034, -0.047], [0.066, -0.016], [-0.071, -0.009]];
   return <MapContainer center={pickup} zoom={14} zoomSnap={0.25} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
     {stage==="ride" && trip
       ? <RideView key={trip.id} fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip} route={route}/>
-      : <Camera key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
+      : <Camera city={city} choice={choice} choose={choose} key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
     <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
-    {!trip && !destination && <Circle center={fleetCenter} radius={pickupRadius} interactive={false} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}/>}
+    {!trip && !city && !destination && <Circle center={fleetCenter} radius={pickupRadius} interactive={false} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}/>}
+    {!trip && approach && <Polyline positions={approach} smoothFactor={0} pathOptions={{color:"#66ddff",weight:4,dashArray:"5 7"}}/>}
     {playback && trip && <Marker position={playback.position} zIndexOffset={1000} title="Trip replay" icon={divIcon({
       iconSize:[36,46],className:"replay-marker",
       html:`<img alt="" src="/vehicles/${trip.kind}-3d.webp" style="transform:rotate(${playback.heading}deg)" />`

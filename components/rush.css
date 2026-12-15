@@ -118,3 +118,44 @@
 .personal-replay input {min-width:0;flex:1;accent-color:#70e9a5}
 .personal-replay button {font-size:13px;min-height:38px}
 .replay-marker img {width:36px;height:46px;object-fit:contain;filter:drop-shadow(0 0 4px #07ce69)}
+
+.rush-area,.city-toggle,.driver-pick>div,.pick-hint,.driver-pick .choose-dest {
+  display:flex;align-items:center;gap:8px;
+}
+.rush .rush-area {justify-content:space-between;margin:12px 0 7px}
+.rush .rush-area a,.rush-loading a {color:#9aebbd;font-size:12px;text-decoration:underline;text-underline-offset:4px}
+.rush-loading {text-align:center;padding:16px}
+.rush-eyebrow {text-transform:uppercase}
+.city-toggle {
+  position:absolute;left:16px;top:16px;z-index:610;min-height:38px;
+  padding:5px 8px 5px 12px;background:#111614ef;color:white;border:1px solid #465249;
+  border-radius:11px;box-shadow:0 4px 18px #0005;font-size:12px;font-weight:600;
+}
+.city-toggle span {background:#27352c;color:#8bedbc;padding:3px 7px;border-radius:6px;font-size:11px;font-variant-numeric:tabular-nums}
+.city-toggle:hover,.city-toggle[aria-pressed=true] {border-color:#78d99c}
+.demo-leaflet-map img.road-vehicle[data-mode=available] {
+  filter:brightness(1.26) saturate(1.15) drop-shadow(0 1px 2px #00160e) drop-shadow(0 0 4px #43ffa7);
+}
+.demo-leaflet-map img.road-vehicle[data-mode=available]:is(:focus-visible,:hover) {
+  filter:brightness(1.5) drop-shadow(0 0 5px #70ffc2) drop-shadow(0 0 9px #15d37d);
+}
+.demo-leaflet-map img.road-vehicle[data-mode=busy] {
+  opacity:.58;filter:grayscale(.65) brightness(.8);cursor:default;
+}
+.demo-leaflet-map img.road-vehicle[data-mode=active] {
+  filter:brightness(1.22) drop-shadow(0 2px 2px #000) drop-shadow(0 0 6px #56eeff);
+}
+.driver-pick {
+  display:grid;gap:6px;padding:14px 16px;background:linear-gradient(108deg,#112721,#111b1e);
+  border:1px solid #315d50;border-radius:14px;color:white;
+}
+.driver-pick>div,.pick-hint {color:#87eeb4;font-size:12px}
+.driver-pick>div button {margin-left:auto;color:#d2dbd7;padding:3px 6px}
+.driver-pick>small {font-size:12px;color:#bed3cf}
+.driver-pick .choose-dest {margin-top:4px;font-size:13px;color:#9ceac9}
+.pick-hint {padding:2px 4px}
+@media(max-width:780px) {
+  .city-toggle {top:9px;left:9px;font-size:11px;min-height:35px;gap:5px;padding:5px 7px}
+  .city-toggle span {font-size:10px}
+  .demo-map-panel:has(.city-toggle) .leaflet-control-zoom {margin-top:51px}
+}

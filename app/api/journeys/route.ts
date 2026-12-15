@@ -2,9 +2,9 @@ import { randomInt, randomUUID } from "node:crypto";
 import { allowed, shortlist } from "@/lib/dispatch";
 import { accountFor, claimDriver, originOf } from "@/lib/identity";
 import { localCheckout, openCheckout, reconcile, refund, stripeAvailable } from "@/lib/payments";
-import profiles from "@/components/fleet-profiles.json";
+import {cityProfiles as profiles, canRequest} from "@/shared/city-fleet";
 import { load, save, secret, type RecordData } from "@/lib/journey-store";
-import { distanceKm, pointAlong, type Place, type Point, type RoadPath } from "@/shared/geo-client";
+import { cityLimitKm, distanceKm, pointAlong, type Place, type Point, type RoadPath } from "@/shared/geo-client";
 import { offerMs, progress, quote, travelMs, type Access, type Plan, type Snapshot } from "@/shared/journey";
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -51,23 +51,27 @@ function view(t: RecordData, access: Access, warning?: string) {
 async function create(plan: Plan,request:Request) {
   const now = Date.now();
   if (!plan || !validPlace(plan.pickup) || !validPlace(plan.destination) || !Array.isArray(plan.stops) || plan.stops.length > 2 ||
-    ![...plan.stops, plan.destination].every(p => validPlace(p) && distanceKm(p.point, plan.pickup.point) <= 20) ||
-    !validRoad(plan.road, plan.pickup.point, plan.destination.point)) return fail("Choose a road route with each stop within 20 km.");
+    ![...plan.stops, plan.destination].every(p => validPlace(p) && distanceKm(p.point, plan.pickup.point) <= cityLimitKm) ||
+    !validRoad(plan.road, plan.pickup.point, plan.destination.point)) return fail("Choose a road route within the metro service area.");
   if (!Number.isFinite(plan.departure) || plan.departure < 0 || plan.departure > now + 12*3600000) return fail("Schedule within 12 hours.");
+  const requested=plan.requestedVehicle;
+  if (requested!==undefined && (typeof requested!=="string" || plan.candidates?.length!==1 ||
+    plan.candidates[0]?.id!==requested || !canRequest(requested))) return fail("Choose an available vehicle.");
+  const radius=requested ? cityLimitKm : 2;
   if (!Array.isArray(plan.candidates) || !plan.candidates.length || plan.candidates.length > 15 ||
     !plan.candidates.every(c => c && profile(c.id)?.type === plan.kind && typeof plan.kind === "string" && validPoint(c.position) &&
-      distanceKm(c.position,plan.pickup.point) <= 2 && validRoad(c.approach,c.position,plan.pickup.point)) ||
+      distanceKm(c.position,plan.pickup.point) <= radius && validRoad(c.approach,c.position,plan.pickup.point)) ||
     new Set(plan.candidates.map(c => c.id)).size !== plan.candidates.length) return fail("Invalid nearby vehicles.");
   const origin = plan.pickup.point;
   const verified=plan.verified===true;
   const riderAccount=verified ? await accountFor(request) : null;
   if (verified && !riderAccount) return fail("Verify your passenger wallet first.",403);
-  const {source,drivers:ordered}=await shortlist(origin,plan.kind,plan.candidates);
+  const {source,drivers:ordered}=await shortlist(origin,plan.kind,plan.candidates,radius);
   const [candidate,...pending]=ordered;
   const manual=verified || !!plan.manual;
   if (!candidate) return fail("No available drivers within 2 km.");
   const t: RecordData = {
-    pickup: plan.pickup, destination: plan.destination, stops: plan.stops, road: plan.road,
+    requestedVehicle:requested, pickup: plan.pickup, destination: plan.destination, stops: plan.stops, road: plan.road,
     departure: Math.max(now,plan.departure), manual, kind: plan.kind, verified, riderAccount:riderAccount??undefined, dispatch:source,
     ...quote(plan.kind, plan.road.distance, ordered.length),
     id: randomUUID(), keys: { owner: secret(), driver: secret(), viewer: secret() }, pin: pin(),
@@ -161,7 +165,7 @@ export async function POST(request: Request) {
     } else if (b.action === "checkin" && active) t.checkedIn = true;
     else if (b.action === "reroute" && t.stage === "ride") {
       const current = pointAlong(t.road.points,progress(t,now));
-      if (!validPlace(b.destination) || distanceKm(t.pickup.point,b.destination.point)>20 ||
+      if (!validPlace(b.destination) || distanceKm(t.pickup.point,b.destination.point)>cityLimitKm ||
         !validRoad(b.road,current,b.destination.point)) return fail("Route changed. Retry from your current position.");
       t.destination = b.destination;
       t.road = b.road;

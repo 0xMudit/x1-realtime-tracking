@@ -9,7 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
 import { labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
-import { distanceKm, joinRoads, type RoadPath, pointAlong, reversePlace, roadLegs, searchPlaces, type Point, type Place } from "@/shared/geo-client";
+import type {Selection} from "./road-markers";
+import {canRequest,cityProfiles} from "@/shared/city-fleet";
+import { cityLimitKm, distanceKm, joinRoads, type RoadPath, pointAlong, reversePlace, roadLegs, searchPlaces, type Point, type Place } from "@/shared/geo-client";
+import { savedPickup, savePickup } from "./pickup";
 import { movingFleet, routeDemoFleet, type RoutedVehicle, type VehicleKind } from "./demo-fleet";
 
 const DemoMap = dynamic(() => import("@/components/demo-map").then((mod) => mod.DemoMap), { ssr: false, loading: () => <div className="demo-map-loading">Loading live map…</div> });
@@ -49,22 +52,6 @@ function localPlaceMatches(query: string) {
   }).filter((match) => match.score > 0).sort((a, b) => b.score - a.score).map((match) => match.place).slice(0, 5);
 }
 
-function savePickup(place: Place) {
-  try {
-    document.cookie = `x1_pickup=${encodeURIComponent(JSON.stringify(place))}; Path=/; Max-Age=2592000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
-  } catch { /* The demo works when cookies are disabled. */ }
-}
-function savedPickup(): Place | null {
-  try {
-    const value = document.cookie.split("; ").find((part) => part.startsWith("x1_pickup="))?.slice(10);
-    if (!value) return null;
-    const place = JSON.parse(decodeURIComponent(value)) as Place;
-    return typeof place.name === "string" && Array.isArray(place.point) && place.point.length === 2 &&
-      Number.isFinite(place.point[0]) && Math.abs(place.point[0]) <= 90 && Number.isFinite(place.point[1]) && Math.abs(place.point[1]) <= 180 ? place : null;
-  } catch { return null; }
-}
-
-
 function PlaceField({label,value,center,onChange,locate}: {
   label:string; value:Place|null; center:Point; onChange:(p:Place|null)=>void; locate?:()=>void;
 }) {
@@ -77,12 +64,12 @@ function PlaceField({label,value,center,onChange,locate}: {
     if (!open || query.trim().length < 2 || value) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      const local = localPlaceMatches(query).filter(p=>distanceKm(p.point,center)<=20);
+      const local = localPlaceMatches(query).filter(p=>distanceKm(p.point,center)<=cityLimitKm);
       setResults(local);
       try {
         const found = await searchPlaces(query,center,controller.signal,discover?"discover":"nearby");
         if (controller.signal.aborted) return;
-        const items = [...local,...found.filter(p=>discover || distanceKm(center,p.point)<=20)];
+        const items = [...local,...found.filter(p=>discover || distanceKm(center,p.point)<=cityLimitKm)];
         setResults(items.slice(0,7));
         setMessage(items.length ? "" : "No places found. Try a different landmark.");
       } catch { if (!controller.signal.aborted && !local.length) setMessage("Place search unavailable. Please retry."); }
@@ -91,7 +78,7 @@ function PlaceField({label,value,center,onChange,locate}: {
   },[open,query,center,discover,value]);
   return <div className="demo-place-field" onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}>
     <span className={"route-point "+(discover?"pickup-point":"destination-point")} />
-    <span><small>{label}{discover ? value ? " · pinned" : "" : " · within 20 km"}</small>
+    <span><small>{label}{discover ? value ? " · pinned" : "" : " · citywide"}</small>
       <Input aria-label={label} autoComplete="off" placeholder={discover?"Choose pickup":"Search a place or station"}
         value={value?.name ?? query} onFocus={e=>{e.target.select(); setOpen(true);}}
         onKeyDown={e=>{if(e.key==="Escape") setOpen(false);}}
@@ -138,6 +125,10 @@ export function BookingDemo({section,roleTab,children}:{
   const [review,setReview] = useState("");
   const [share,setShare] = useState("");
   const [preview,setPreview] = useState<{key:string;road?:RoadPath;error?:string}>();
+  const [city,setCity]=useState(false);
+  const [choice,setChoice]=useState<Selection|null>(null);
+  const [approach,setApproach]=useState<{choice:Selection;road?:RoadPath;error?:string}>();
+  const selectedApproach=choice && approach?.choice===choice ? approach.road : undefined;
   const [vehicle,setVehicle] = useState<VehicleKind>("cab");
   const [now,setNow] = useState(0);
   const [wallet, setWallet] = useState("");
@@ -181,6 +172,7 @@ export function BookingDemo({section,roleTab,children}:{
   const choosePickup = useCallback((place:Place|null) => {
     gps.current++;
     setPickup(place);
+    setCity(false);setChoice(null);
     setDestination(null);
     setStops([]);
     setNotice("");
@@ -214,7 +206,7 @@ export function BookingDemo({section,roleTab,children}:{
 
   const pickupLat = pickup.point[0], pickupLon = pickup.point[1];
   useEffect(() => {
-    if (!ready || !started) return;
+    if (!ready || !started || !isDemo) return;
     let cancelled = false;
     const launch = window.setTimeout(() => {
       setRoutedFleet([]);
@@ -222,19 +214,16 @@ export function BookingDemo({section,roleTab,children}:{
       setFleetEpoch(start);setNow(start);
       void routeDemoFleet([pickupLat, pickupLon], (batch) => {
         if (!cancelled) setRoutedFleet((current) => {
-          let next = [...current];
-          for (const v of batch) {
-            next = next.filter((other) => other.id !== v.id);
-            if (!next.some((other) => distanceKm(other.road.points[0], v.road.points[0]) < 0.08)) next.push(v);
-          }
-          return next;
+          const merged=new Map(current.map(v=>[v.id,v]));
+          for(const v of batch) merged.set(v.id,v);
+          return [...merged.values()];
         });
       }, () => cancelled).finally(() => { if (!cancelled) setFleetLoading(false); });
-    }, 0);
+    }, 150);
     const start = Date.now();
     const timer = window.setInterval(() => { const time = Date.now(); setNow(time); }, 250);
     return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
-  }, [pickupLat, pickupLon, fleetRetry, ready, started]);
+  }, [pickupLat, pickupLon, fleetRetry, ready, started, isDemo]);
   const fleetClock=Math.max(0,now-fleetEpoch)/500;
   const fleet = useMemo(() => movingFleet(routedFleet, fleetClock), [routedFleet, fleetClock]);
 
@@ -251,13 +240,26 @@ export function BookingDemo({section,roleTab,children}:{
     return ()=>{active=false;};
   },[key,path]);
   const road = preview?.key===key ? preview.road : undefined;
-  const nearbyFleet = fleet.filter(v=>distanceKm(v.position,pickup.point)<=20);
-  const available = nearbyFleet.filter(v=>distanceKm(v.position,pickup.point)<=2 && v.id!==trip?.candidate.id);
+  const nearbyFleet = fleet.filter(v=>distanceKm(v.position,pickup.point)<=cityLimitKm);
+  const bookable = nearbyFleet.filter(v=>canRequest(v.id) && v.id!==trip?.candidate.id);
+  const available = bookable.filter(v=>distanceKm(v.position,pickup.point)<=2);
   const offers = vehicleCards.map(v=>{
-    const count = available.filter(f=>f.type===v.id).length;
+    const count = Math.min(10,available.filter(f=>f.type===v.id).length);
     return {...v,count,...quote(v.id,road?.distance??0,count)};
   });
   const selected = offers.find(v=>v.id===vehicle)!;
+  const directFare=road ? quote(vehicle,road.distance,1).fare : 0;
+  function chooseDriver(v:Selection) {
+    if(busy || trip || !pinPlace) return;
+    setChoice(v);setVehicle(v.type);setNotice("");
+    void roadLegs([v.position,pinPlace.point]).then(([leg])=>{
+      if(leg.points.length<2 || leg.distance<=0) throw Error();
+      setApproach(current=>current?.choice===v?{choice:v,road:leg}:current);
+    }).catch(()=>setApproach(current=>current?.choice===v?{choice:v,error:"No pickup route. Try another driver."}:current));
+    setApproach({choice:v});
+    const panel=document.querySelector(".demo-control-panel");
+    if(panel) panel.scrollTop=0;
+  }
   const clock = now+offset;
   const approaching = stage==="assigned";
   const activeRoad = approaching ? trip?.candidate.approach : trip?.road ?? road;
@@ -281,11 +283,20 @@ export function BookingDemo({section,roleTab,children}:{
       const time = departure ? new Date(departure).getTime():0;
       if(departure && (!Number.isFinite(time) || time<=Date.now() || time>Date.now()+43200000)) throw Error("Pick a time in the next 12 hours.");
       gps.current++;
+      if(choice) {
+        if(!selectedApproach) throw Error("Choose a driver with a pickup route.");
+        await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:choice.type,
+          departure:time,candidates:[{id:choice.id,position:choice.position,approach:selectedApproach}],
+          requestedVehicle:choice.id,manual,verified});
+        setChoice(null);setCity(false);
+        return;
+      }
       const pool = available.filter(v=>v.type===vehicle).slice(0,10);
       if(!pool.length) throw Error("No vehicles nearby. Choose another type.");
       const legs = await roadLegs(pool.flatMap(v=>[v.position,pinPlace.point]));
       const candidates = pool.map((v,i)=>({id:v.id,position:v.position,approach:legs[i*2]}));
       await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,verified});
+      setCity(false);
     });
   }
   function reroute() {
@@ -355,10 +366,15 @@ export function BookingDemo({section,roleTab,children}:{
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
 
-          <DemoMap replay={replay && replay.id===trip?.id ? replay.fraction : undefined} pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
+          <DemoMap city={city && !trip} choice={role==="passenger"?choice:null}
+            choose={!trip && role==="passenger" && pinPlace?chooseDriver:undefined}
+            approach={role==="passenger"?selectedApproach?.points:undefined} replay={replay && replay.id===trip?.id ? replay.fraction : undefined} pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
             route={activeRoad?.points??empty}
             stage={stage} showHeat={showHeat} pickupLabel={pickup.name}/>
-          <div className="demo-map-caption"><span className="status-dot"/> {trip?labels[trip.stage]:fleetLoading?"Routing vehicles…":"Pickup · 2 km"}</div>
+          {trip ? <div className="demo-map-caption"><span className="status-dot"/>{labels[trip.stage]}</div> :
+            <button className="city-toggle" aria-pressed={city} onClick={()=>{setCity(!city);setChoice(null);}}>
+              <LocateFixed size={15}/>{city?"Near pickup":"City view"}<span>{fleet.length}/{cityProfiles.length}</span>
+            </button>}
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
           {showHeat && !(replay && replay.id===trip?.id) && <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>}
 
@@ -369,8 +385,8 @@ export function BookingDemo({section,roleTab,children}:{
                 onChange={e=>setReplay({...replay,playing:false,fraction:+e.target.value/1000})}/>
               <button onClick={()=>setReplay(null)}>Close</button>
             </div> :
-          <div className="map-vehicle-count"><i/>{available.length} nearby
-            {!fleetLoading && nearbyFleet.length<30 && <button onClick={()=>setFleetRetry(n=>n+1)}>Retry routes</button>}
+          <div className="map-vehicle-count"><i/>{city?bookable.length+" available":available.length+" nearby"}
+            {!fleetLoading && nearbyFleet.length<cityProfiles.length && <button onClick={()=>{setChoice(null);setFleetRetry(n=>n+1);}}>Retry routes</button>}
           </div>}
         </section>
         <aside className="demo-control-panel">
@@ -379,8 +395,18 @@ export function BookingDemo({section,roleTab,children}:{
           {owner && <div className="role-tabs" aria-label="Select demo role"><button className={role === "passenger" ? "active" : ""} onClick={() => setRole("passenger")}><UserRound size={14} />Passenger</button><button className={role === "driver" ? "active" : ""} onClick={() => setRole("driver")}><Navigation size={14} />Driver</button><button className={role === "fleet" ? "active" : ""} onClick={() => setRole("fleet")}><BusFront size={14} />Fleet</button></div>}
           {notice && <div className="demo-notice" role="status">{notice}</div>}
           {!trip && role==="passenger" && <fieldset disabled={busy} className="booking-form ride-stack">
-            {!dest && <a className="rush-launch" href="#rush"><Zap size={16} fill="currentColor"/>
-              <span>Simulate Rush Hour<small>Delhi · 300 requests · 64 cabs</small></span><ArrowRight size={16}/></a>}
+            {choice && <div className="driver-pick" role="status">
+              <div><span className="status-dot"/>Selected · {choice.id}
+                <button type="button" onClick={()=>setChoice(null)}>Clear</button></div>
+              <strong>{choice.driver}</strong>
+              <small>{selectedApproach ? Math.ceil(selectedApproach.duration/60)+" min to pickup · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
+                approach?.error || "Calculating pickup route…"}</small>
+              {road && selectedApproach ? <Button className="book-ride-button" disabled={busy} onClick={book}>
+                {busy?"Requesting…":(departure?"Schedule ":"Book ")+choice.id+" · ₹"+directFare}</Button> :
+                !dest && <button className="choose-dest" type="button" onClick={()=>document.querySelector<HTMLInputElement>('input[aria-label="Destination"]')?.focus()}>Enter destination <ArrowRight size={14}/></button>}
+            </div>}
+            {!dest && !choice && <a className="rush-launch" href="#rush"><Zap size={16} fill="currentColor"/>
+              <span>Simulate Rush Hour<small>Around pickup · 300 requests · 64 cabs</small></span><ArrowRight size={16}/></a>}
             <div className="booking-route-fields">
               <PlaceField label="Pickup" center={center.point} value={pinPlace} onChange={choosePickup} locate={locate}/>
               {stops.map((p,i)=><div className="trip-row" key={i}>
@@ -393,9 +419,10 @@ export function BookingDemo({section,roleTab,children}:{
               <button disabled={stops.length>=2} onClick={()=>setStops([...stops,null])}>+ Add stop</button>
               <details><summary>Schedule</summary><label>Within 12 hours<Input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></details>
             </div>
-            <div className="booking-section-heading"><span>Nearby rides</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(road.duration/60)+" min":"Within 2 km"}</small></div>
+            {!choice && <div className="pick-hint"><span className="status-dot"/>Tap a bright vehicle to request that driver</div>}
+            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(road.duration/60)+" min":"Within 2 km"}</small></div>
             {path && !road && <p>{preview?.key===key?preview.error:"Finding road route…"}</p>}
-            <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(item.id===vehicle?"selected":"")} onClick={()=>setVehicle(item.id)}>
+            <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(!choice && item.id===vehicle?"selected":"")} onClick={()=>{setChoice(null);setVehicle(item.id);}}>
               <span className={"choice-icon choice-"+item.id}><item.icon size={19}/></span>
               <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small></span>
               <strong className="choice-fare">{road && item.count?"₹"+item.fare:"—"}</strong><span className="choice-radio"/>
@@ -408,16 +435,16 @@ export function BookingDemo({section,roleTab,children}:{
               <button onClick={()=>{sessionStorage.removeItem("x1.wallet");setWallet("");setVerified(false);}}>Sign out</button>
             </details>}
             {!verified && <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>}
-            <Button className="book-ride-button" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>
+            {!choice && <Button className="book-ride-button" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>}
             <small>Demo only. Fares reflect distance and nearby supply. Pickup is saved in a browser cookie. Booking stores trip details privately for 24 hours. Use sample locations.</small>
           </fieldset>}
 
           {role==="fleet" && <div className="ride-stack booking-form">
             <a className="rush-launch" href="#rush"><Zap size={16} fill="currentColor"/>
               <span>Simulate Rush Hour<small>Compare pooling and dispatch</small></span><ArrowRight size={16}/></a>
-            <strong>{available.length} available within 2 km</strong>
+            <strong>{bookable.length} available citywide · {available.length} nearby</strong>
             {trip && <p>{trip.candidate.id} · {labels[trip.stage]} · {trip.dispatch==="redis"?"Redis GEO":"Local shortlist"}</p>}
-            {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
+            {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":!canRequest(v.id)?"On a ride":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
           </div>}
           {!trip && role==="driver" && <div className="ride-stack booking-form">
             <strong>Waiting for a request</strong>
@@ -434,7 +461,7 @@ export function BookingDemo({section,roleTab,children}:{
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
             </div>
             <div className="trip-route">
-              {(approaching || stage==="offered") && <small>Matched by road ETA · {Math.ceil(trip.candidate.approach.duration/60)} min to pickup at dispatch</small>}
+              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"} · {Math.ceil(trip.candidate.approach.duration/60)} min to pickup at dispatch</small>}
               <small>Pickup</small><strong>{pickup.name}</strong>
               {trip.stops.map((p,i)=><span key={i}>Via {p.name}</span>)}
               <small>Destination</small><strong>{trip.destination.name}</strong>

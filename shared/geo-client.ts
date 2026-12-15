@@ -1,3 +1,5 @@
+// Fallback guard for long intercity trips. The fleet itself follows city extents.
+export const cityLimitKm = 100;
 export type Point = [number, number]; // latitude, longitude
 type LngLat = [number, number];
 type Feature = { geometry: { coordinates: LngLat }; properties: { name?: string; street?: string; city?: string; district?: string; county?: string; state?: string; country?: string } };
@@ -24,7 +26,7 @@ export async function searchPlaces(q: string, bias: Point, signal?: AbortSignal,
   const response = await fetch(`/api/geo/search?${params}`, { signal: signal ?? AbortSignal.timeout(9000) });
   if (!response.ok) throw new Error("Place search is unavailable");
   const data = await response.json() as { features?: Feature[] };
-  return (data.features ?? []).filter((f) => Array.isArray(f.geometry?.coordinates) && (scope === "discover" || distanceKm([f.geometry.coordinates[1], f.geometry.coordinates[0]], bias) <= 20)).map(({ geometry, properties: p }) => ({
+  return (data.features ?? []).filter((f) => Array.isArray(f.geometry?.coordinates) && (scope === "discover" || distanceKm([f.geometry.coordinates[1], f.geometry.coordinates[0]], bias) <= cityLimitKm)).map(({ geometry, properties: p }) => ({
     point: [geometry.coordinates[1], geometry.coordinates[0]] as Point,
     name: [...new Set([p.name, p.street, p.city, p.state].filter(Boolean))].join(", ") || q,
     city: p.city || p.district || p.county || p.state,
@@ -50,7 +52,7 @@ export async function reversePlace(point: Point): Promise<Place | null> {
   return { point, name: [...new Set([p.name || p.street, p.city || p.district, p.state].filter(Boolean))].join(", ") || "Your current location", city: p.city || p.district || p.state };
 }
 
-function legPath(leg: Leg): RoadPath {
+export function legPath(leg: Leg): RoadPath {
   const points: Point[] = [];
   for (const step of leg.steps ?? []) for (const [lon, lat] of step.geometry?.coordinates ?? []) {
     const last = points.at(-1);
