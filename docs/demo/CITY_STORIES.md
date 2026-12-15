@@ -1,6 +1,26 @@
 # X1 passenger and engineering stories
 
-[Try the guided tour](https://x1-kashmir.vercel.app/engineering/tour) or [repeat the checks](ENGINEERING.md). Each story includes two acceptance checks. The 100-person background simulation defaults to 1× and each visitor booking takes 30 seconds for pickup and 30 seconds for the ride.
+[Try the guided tour](https://x1-kashmir.vercel.app/engineering/tour) or [repeat the checks](ENGINEERING.md). The 100-person background simulation defaults to 1× and each visitor booking takes 30 seconds for pickup and 30 seconds for the ride.
+
+## Which features can I try?
+
+| Feature | Demo status | What the checks cover |
+| --- | --- | --- |
+| [Passenger dispatch](https://x1-kashmir.vercel.app/) | Partial | Two subscribers see a driver reserved and released. Only one request wins. Shared stops, reroutes, surge, forecasts, positioning and sandbox receipt recovery work. Background traffic still runs separately in each browser. |
+| [Living City](LIVING_CITY.md) | Complete for the simulation | All four vehicle types, time of day, weather, signals, event demand, hub queues, cancellations, breaks, charging and driver earnings. Open Outlook for forecast and pickup accuracy. |
+| [Engineering Control Room](https://x1-kashmir.vercel.app/engineering) | Partial | Journey and availability samples come from the responding instance. All six failure exercises run locally. GPS age and processing lag use a synthetic feed. The Redis panel requires a configured cache and traffic. |
+| Dispatch Inspector | Complete for the demo | Book a ride and expand **Why this driver?** to compare route estimates, ratings and decisions. An exact request has one driver. |
+| [Interview Mode](https://x1-kashmir.vercel.app/engineering/tour) | Complete for the demo | Eight chapters, H3 discovery, ranking, detour, approval retry and a timed event history. This replay uses a separate synthetic trip. |
+
+### What changed after the initial stories?
+
+- [Shared availability and telemetry · #38](https://github.com/0xMudit/x1-realtime-tracking/issues/38) streams occupied IDs, falls back to polling and reconnects. The browser test interrupts the first stream and checks recovery.
+- [Pooled stops and ETA measurement · #39](https://github.com/0xMudit/x1-realtime-tracking/issues/39) selects compatible riders and reports predicted versus actual pickup times. The accuracy calculation excludes fixed-duration visitor bookings.
+
+### What remains?
+
+- [Shared city · #30](https://github.com/0xMudit/x1-realtime-tracking/issues/30) needs a common source of vehicle positions and scenario changes across clients. Test late join, reconnect and different background tab states against a shared timeline.
+- [Control room · #35](https://github.com/0xMudit/x1-realtime-tracking/issues/35) needs measured event age and processing lag from a live feed, cross-instance counts and a hosted Redis hit and miss check. Keep isolated experiments distinct from observed samples.
 
 ## [Share a city and prevent competing bookings](https://github.com/0xMudit/x1-realtime-tracking/issues/30)
 

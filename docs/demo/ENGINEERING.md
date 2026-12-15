@@ -30,8 +30,12 @@ node scripts/shared-uat.mjs http://localhost:3000
 node scripts/realtime-uat.mjs http://localhost:3000
 node scripts/ride-uat.mjs http://localhost:3000
 python scripts/mobile-ride-uat.py http://localhost:3000
+python scripts/interview-uat.py http://localhost:3000
+python scripts/availability-uat.py http://localhost:3000
 ```
 
 The mobile browser suite uses Python Playwright with Chromium. It checks five touch viewport sizes, the menu, the expandable sheet, booking, PIN entry, camera controls and sandbox checkout. Allow a little over a minute for a full cab ride.
+
+The interview test opens the Control Room at a mobile viewport, runs all six isolated exercises and steps through the full tour. The availability test interrupts the first stream, checks recovery from polling, then compares the map routes with the driver table and cancels the test ride. The city stream test uses two subscribers, races two requests and checks that the winner releases the driver.
 
 The [passenger guide](PASSENGER_DRIVER_DEMO.md) covers fare inputs, detours, pooling, accelerated travel and sandbox receipts. [Living City](LIVING_CITY.md) describes the sector forecast and driver states.
