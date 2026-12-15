@@ -36,8 +36,8 @@ export async function POST(req:Request){
     if(create){
       const now=Date.now(),room=startRoom(u,now);
       const result=change(room,u,undefined,now,true);
-      await cleanup();
-      await pool.query("INSERT INTO x1_convoy.rooms VALUES ($1,to_timestamp($2::double precision/1000),$3)",[room.room,room.expires,room]);
+      await pool.query(`WITH expired AS (DELETE FROM x1_convoy.rooms WHERE expires <= now())
+        INSERT INTO x1_convoy.rooms VALUES ($1,to_timestamp($2::double precision/1000),$3)`,[room.room,room.expires,room]);
       return reply(result,201);
     }
     const client=await pool.connect();

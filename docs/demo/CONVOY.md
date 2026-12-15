@@ -4,8 +4,8 @@
 
 ## How do I start?
 
-1. Create a convoy with a trip name, destination label, display name and vehicle. The lead can invite up to 19 other people.
-2. Share the link privately. Web also displays a QR code. On a phone, paste the complete invitation into the Convoy tab or open it in a browser. **Viewer** requires no GPS.
+1. On the web, tap **Create convoy**. No typing is required. Your room starts as **Road trip** with an eight-hour expiry. Open **Trip options** before creating it to customize the trip, your name, vehicle or expiry. The lead can invite up to 19 other people.
+2. Share the link privately. Open it and tap **Join convoy** to watch under an automatic guest name. Choose a vehicle in **Join options** to participate as a traveller. Web also displays a QR code. On a phone, paste the complete invitation into the Convoy tab or open it in a browser. **Viewer** requires no GPS.
 3. As a traveller, choose **Share my location**. In the native app choose foreground or background separately. Web requires an open, active page. Keep the lead tab open so you retain its session. A refresh in that tab restores it.
 4. The lead can designate a sweeper, announce a meeting point, pin the lead's own position as a stop and request a regroup. Distances to the lead are straight-line distances. Dotted trails connect sparse GPS samples. They are not navigation routes.
 5. Stop sharing to remove your pin and recent trail from the room. Leave or end the room before closing the app. Ending deletes the active room. Closing a tab alone can leave the last fix visible until expiry.

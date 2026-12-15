@@ -19,10 +19,13 @@
 .cv :is(input,select){display:block;margin-top:6px;font-size:16px}.cv input::placeholder{color:#899992}
 .cv :focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .cv label{display:block;margin:14px 0;font-size:13px;font-weight:550;color:#ced8d3}
-.cv-tabs,.cv-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cv-pair label{margin:0;min-width:0}.cv-tabs{background:#19201d;border-radius:14px;padding:5px;gap:5px;margin:24px 0}
-.cv-tabs button{background:transparent;color:#afbab5;font-size:14px;margin:0;padding:8px 3px;min-height:40px;border:none}
-.cv-tabs button[aria-pressed=true]{background:#2a3932;color:white;box-shadow:0 2px 5px #0003}
+.cv-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cv-pair label{margin:0;min-width:0}
+.cv-options summary{justify-content:flex-start;color:#bdcac4;font-size:14px;gap:6px;width:fit-content}
+.cv-options[open] summary svg{transform:rotate(180deg)}
+.cv-intro button.cv-primary{margin-top:6px}
+.cv-intro button.cv-switch{background:transparent;margin-bottom:22px}
+.cv-intro .cv-note{max-width:355px}
 .cv-note{align-items:flex-start;line-height:1.5}.cv svg{flex-shrink:0}
 .cv-stage{position:relative;isolation:isolate;grid-column:2;grid-row:1;min-width:0;height:clamp(480px,71vh,720px);border:1px solid #2e3d34;border-radius:28px;overflow:hidden;background:#171d1b}
 .cv-preview,.cv-map{width:100%;height:100%}.cv-osm .leaflet-tile-pane{filter:invert(95%) hue-rotate(165deg) brightness(.8) saturate(.68)}

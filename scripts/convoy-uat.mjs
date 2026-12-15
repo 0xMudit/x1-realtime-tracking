@@ -17,7 +17,9 @@ const lead=created.session,invite=created.board.invite;
 let closed=false;
 try{
   const join=(name,vehicle="Bike",link=invite,status)=>call("join",null,{name,vehicle,invite:link},status);
-  const [m,v]=await Promise.all([join("Rider"),join("Observer","Viewer")]);
+  const [m,v]=await Promise.all([join(undefined,"Bike"),call("join",null,{invite})]);
+  assert.notEqual(m.board.people.find(p=>p.id===m.session.me).name,v.board.people.find(p=>p.id===v.session.me).name);
+  assert.equal(v.board.people.find(p=>p.id===v.session.me).role,"Viewer");
   const member=m.session,viewer=v.session;
   assert(!v.board.invite && !m.board.invite);
   await call("share",viewer,{},400);

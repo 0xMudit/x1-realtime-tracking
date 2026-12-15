@@ -17,7 +17,7 @@ function validateFix(f:Fix|undefined,now:number):Fix{
 export function startRoom(u:Update,now:number):Room{
   const hours=u.hours??8;
   if(![2,8,24].includes(hours))reject("Choose a valid expiry.");
-  return {room:hex(16),title:label(u.title),destination:label(u.destination,72),expires:now+hours*3600000,
+  return {room:hex(16),title:label(u.title??"Road trip"),destination:u.destination===undefined?"":label(u.destination,72),expires:now+hours*3600000,
     version:0,people:[],leases:{},keys:{},link:hex(20),regroup:false};
 }
 export function change(r:Room,u:Update,s:Session|undefined,now:number,creating=false){
@@ -28,10 +28,15 @@ export function change(r:Room,u:Update,s:Session|undefined,now:number,creating=f
   if(creating || u.action==="join"){
     if(!creating && invitation(u.invite||"")!==r.room+"."+r.link)reject("This invitation is no longer valid.",403);
     if(r.people.length>=20)reject("This convoy has reached 20 members.",409);
-    const name=label(u.name,24);
-    if(r.people.some(p=>p.name.toLowerCase()===name.toLowerCase()))reject("That name is taken. Try another.",409);
-    if(!u.vehicle || !vehicles.includes(u.vehicle) || (creating && u.vehicle==="Viewer"))reject("Choose a vehicle.");
-    me={id:hex(10),name,vehicle:u.vehicle,role:creating?"Lead":u.vehicle==="Viewer"?"Viewer":"Member"};
+    // Joins are serialized under the room lock, including simultaneous unnamed guests.
+    const names=new Set(r.people.map(p=>p.name.toLowerCase()));
+    let n=1;
+    while(names.has("guest "+n))n++;
+    const name=label(u.name??(creating?"Trip lead":"Guest "+n),24);
+    if(names.has(name.toLowerCase()))reject("That name is taken. Try another in options.",409);
+    const vehicle=u.vehicle??(creating?"Car":"Viewer");
+    if(!vehicles.includes(vehicle) || (creating && vehicle==="Viewer"))reject("Choose a vehicle.");
+    me={id:hex(10),name,vehicle,role:creating?"Lead":vehicle==="Viewer"?"Viewer":"Member"};
     session={room:r.room,me:me.id,token:hex(32),expires:r.expires};
     r.keys[me.id]=hash(session.token);
     r.people.push(me);
