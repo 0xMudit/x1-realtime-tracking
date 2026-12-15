@@ -1,0 +1,40 @@
+.room {min-height:100dvh;background:radial-gradient(ellipse at 80% 0%,#11271f,transparent 36%),#0a0e0d;color:#f4f8f6;padding:24px clamp(15px,5vw,72px) 70px;font-variant-numeric:tabular-nums}
+.room-inner {max-width:1100px;margin:auto}
+.room header,.room .tray-top,.room .tour-controls {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.room header {margin-bottom:40px}
+.room a,.room button,.room .eyeline {display:inline-flex;align-items:center;gap:9px}
+.room svg:not(.network) {width:17px;height:17px}
+.room a:hover,.room button:hover {color:#85eeb8}
+.room .eyeline,.room .tray-top b {font-weight:550;letter-spacing:.05em;font-size:12px;color:#80e5b1}
+.room h1 {font-weight:650;font-size:clamp(30px,4.2vw,55px);letter-spacing:-.045em;line-height:1.12;margin:14px 0}
+.room h2 {font-size:21px;font-weight:600;letter-spacing:-.02em}
+.room h3 {font-size:16px;font-weight:600;margin:20px 0 6px}
+.room p,.room small {color:#b1beb7;line-height:1.55}
+.room p {font-size:15px;margin:10px 0;max-width:76ch}
+.room .tray {border:1px solid #2a3831;padding:clamp(16px,2.4vw,32px);border-radius:21px;background:#121816;margin-top:24px}
+.room .stats,.room .actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.room .stats div {border-left:2px solid #375a4a;padding:5px 12px}
+.room .stats strong {display:block;font-size:clamp(17px,2vw,26px);letter-spacing:-.025em}
+.room .actions {grid-template-columns:repeat(3,minmax(0,1fr))}
+.room .spark {display:flex;align-items:end;height:65px;gap:4px;margin:20px 0}
+.room .spark i {flex:1;background:#57da98;border-radius:4px;opacity:.9}
+.room button,.room .primary,.room input {background:#1e2a24;border:1px solid #32463c;color:white;padding:12px 15px;justify-content:space-between;min-height:44px;border-radius:12px;text-align:left}
+.room .primary,.room .primary:hover {background:#87f1b9;color:#051f14;font-weight:650}
+.room input {width:85px}
+.room button:disabled {opacity:.55}
+.room .tour-grid {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:24px;align-items:center}
+.room .network {width:100%;height:auto;display:block;background:#0c1515;border-radius:15px}
+.room .tour-controls {margin-top:14px}
+.room .tour-controls input {flex:1;width:auto;min-width:80px;accent-color:#82ecb8}
+.room .steps {display:grid;gap:5px;margin-top:12px}
+.room .steps button {min-height:35px;padding:7px 10px;font-size:13px;border:1px solid transparent;background:#ffffff04}
+.room .steps button[aria-current=true] {background:#163627;border-color:#317b55;color:#93fac0}
+.room .steps button span {font-family:var(--font-geist-mono);color:#b1beb7}
+@media(max-width:760px){
+.room .stats,.room .actions {grid-template-columns:1fr 1fr}
+.room .tour-grid {grid-template-columns:1fr}
+.room header {margin-bottom:24px}
+.room .tour-controls {gap:5px}
+.room button,.room .primary {padding:10px;font-size:13px}
+.room .actions svg {display:none}
+}

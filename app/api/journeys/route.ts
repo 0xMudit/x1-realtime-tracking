@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { count, instrument, metrics } from "@/lib/telemetry";
 import { clears } from "@/shared/detour";
 import { reserve, releaseOthers } from "@/lib/inventory";
 import { allowed, shortlist } from "@/lib/dispatch";
@@ -98,7 +99,13 @@ async function create(plan: Plan,request:Request) {
   return reply({ ...view(t,"owner"), token: t.keys.owner },201);
 }
 
-export async function POST(request: Request) {
+export function GET(){
+  return Response.json(metrics(),{headers:{"Cache-Control":"no-store"}});
+}
+export async function POST(request:Request){
+  return instrument(()=>handle(request));
+}
+async function handle(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return fail("JSON required",415);
   if (Number(request.headers.get("content-length")) > 600000) return fail("Request too large",413);
   const raw = await request.text();
@@ -108,7 +115,11 @@ export async function POST(request: Request) {
   try {
     const group=b?.action==="create"?"book":b?.action==="read"?"read":"write";
     if (!await allowed(request,group)) return fail("Too many requests. Retry in a minute.",429);
-    if (b?.action === "create") return await create(b.plan,request);
+    if (b?.action === "create"){
+      const result=await create(b.plan,request);
+      if(!result.ok)count("rejected");
+      return result;
+    }
     if (typeof b?.id !== "string" || !/^[a-f0-9-]{36}$/.test(b.id)) return fail("Invalid trip");
     const auth = request.headers.get("authorization");
     if (b.action==="recover") {
@@ -146,7 +157,7 @@ export async function POST(request: Request) {
       return reply(view(t,access));
     }
     if (access === "viewer" || (access === "driver" && !["accept","decline","arrive","start"].includes(b.action))) return fail("Read or role access only",403);
-    if ((b.action === "checkout" || (b.action==="reconcile" && t.payment?.provider==="x1-sandbox")) && t.stage === "complete") return reply(view(t,access));
+    if ((b.action === "checkout" || (b.action==="reconcile" && t.payment?.provider==="x1-sandbox")) && t.stage === "complete") {count("duplicates");return reply(view(t,access));}
     if (b.action==="refund" && t.payment?.status==="refunded") return reply(view(t,access));
     if (b.revision !== t.revision || b.candidate !== t.candidate.id) return fail("Trip changed. Check the latest update.",409);
     const active = !["cancelled","complete","unmatched"].includes(t.stage);

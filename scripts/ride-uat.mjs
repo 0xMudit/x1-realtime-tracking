@@ -74,7 +74,7 @@ const payment = waitStage(t,token,t.road.duration*1000/4+500);
 const delayed=await create({candidates:[{...candidates[0],id:"CAB-05"}],departure:Date.now()+8000,stops:[stop],road:{...plan.road,points:[pickup.point,stop.point,destination.point]}});
 assert.equal(delayed.stage,"scheduled");
 const timed=local ? await create({candidates:candidates.map((c,i)=>({...c,id:"CAB-0"+(i===0?4:3)}))}) : null;
-const exhausted=await create({candidates:[candidates[0]]});
+const exhausted=await create({candidates:[candidates[1]]});
 assert.equal((await action(exhausted,exhausted.token,"decline")).stage,"unmatched");
 const auto=await create({manual:false});
 assert.equal(auto.stage,"assigned");
