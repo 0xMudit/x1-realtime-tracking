@@ -1,6 +1,6 @@
 import {
   Activity, BookOpen, BusFront, CarFront, CircleHelp, Code2, MapPinned,
-  Navigation, Network, UserRound, Zap, MonitorPlay, Gauge,
+  Navigation, UsersRound, Network, UserRound, Zap, MonitorPlay, Gauge,
 } from "lucide-react";
 
 const roles = [
@@ -47,6 +47,7 @@ export function SidebarLinks({active,role,chooseRole,showRoles=true,close}:Props
     </>}
     <div className="nav-label">Workspace</div>
     <nav className="side-nav" aria-label="Workspace">
+      <a className="side-link" href="/convoy" title="Convoy" aria-label="Convoy"><UsersRound/><span>Convoy</span></a>
       <a className="side-link" href="/engineering/tour" title="Watch X1 in action" aria-label="Watch X1 in action"><MonitorPlay/><span>Watch X1 in action</span></a>
       <a className="side-link" href="/engineering" title="Engineering" aria-label="Engineering"><Gauge/><span>Engineering</span></a>
       {workspace.map(({id,label,icon:Icon})=>(
