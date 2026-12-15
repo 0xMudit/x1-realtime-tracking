@@ -36,7 +36,13 @@ export async function releaseOthers(ride:Journey & {pending:{id:string}[]}){
     const row=await readRecord<Board>(bucket,id);
     if(!row)return;
     const removed=Object.entries(row.value.holds).filter(([key,h])=>h.trip===ride.id && !keep.includes(key));
-    if(!removed.length)return;
+    // A rider can close the tab before checkout. Once the PIN has been
+    // accepted, the ride deadline is fixed even when the route changes.
+    const hold=row.value.holds[ride.candidate.id];
+    const deadline=ride.stage==="ride"?ride.predictedEnd:undefined;
+    const shorten=hold?.trip===ride.id && deadline!==undefined && hold.expires>deadline;
+    if(!removed.length && !shorten)return;
+    if(shorten)hold.expires=deadline;
     for(const [key] of removed)delete row.value.holds[key];
     if(await writeRecord(bucket,row.value,row.etag))return;
   }

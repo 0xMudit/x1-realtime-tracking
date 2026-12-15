@@ -112,6 +112,6 @@ export function CityConsole({lab}:{lab:CityControls}) {
         <small>{time(e.at)}</small>{e.vehicle && !focus && <MapPin size={13}/>}
       </button>)}
     </>}
-    <p>{lab.connected?"Shared pickup zone · "+lab.remote.length+" reserved":"Connecting to shared inventory…"} · Scenario controls are local.</p>
+    <p>{lab.connected?"Shared pickup zone · "+lab.remote.length+" reserved · "+lab.transport:"Connecting to shared inventory…"} · Scenario controls are local.</p>
   </section>;
 }

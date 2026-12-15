@@ -12,30 +12,64 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
   const sim=useRef<LivingCity|null>(null);
   const claims=useRef<string[]>([]);
   const cell=district(pickup);
-  const [board,setBoard]=useState<{cell:string;held:string[];offset:number}>();
+  const [board,setBoard]=useState<{cell:string;held:string[];transport:"stream"|"polling"}>();
   const others=useRef<string[]>([]);
   const drift=useRef(0);
   const remote=board?.cell===cell?board.held:[];
   useEffect(()=>{
     if(!ready)return;
-    let stopped=false,timer:number;
-    async function poll(){
-      if(!document.hidden)try{
-        const response=await fetch("/api/city?cell="+cell,{cache:"no-store",signal:AbortSignal.timeout(5000)});
+    const url="/api/city?cell="+cell;
+    let stream:EventSource|undefined,timer:number,generation=0;
+    function reset(){
+      generation++;
+      stream?.close();
+      clearTimeout(timer);
+    }
+    function update(data:{time:number;held:string[]},transport:"stream"|"polling"){
+      drift.current=data.time-Date.now();
+      others.current=data.held;
+      sim.current?.reconcile([...claims.current,...data.held]);
+      setBoard({cell,held:data.held,transport});
+    }
+    async function poll(attempt:number){
+      const current=generation;
+      try{
+        const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(5000)});
         if(!response.ok)throw Error();
         const data=await response.json();
-        if(!stopped){
-          drift.current=data.time-Date.now();
-          others.current=data.held;
-          sim.current?.reconcile([...claims.current,...others.current]);
-          setBoard({cell,held:data.held,offset:drift.current});
-        }
-      }catch{if(!stopped)setBoard(undefined);}
-      if(!stopped)timer=window.setTimeout(poll,6000);
+        if(current===generation)update(data,"polling");
+      }catch{if(current===generation)setBoard(undefined);}
+      if(current===generation)timer=window.setTimeout(()=>{
+        if(attempt>=4)connect();
+        else void poll(attempt+1);
+      },6000);
+    }
+    function connect(){
+      reset();
+      if(document.hidden)return;
+      if(!window.EventSource){void poll(0);return;}
+      const current=generation;
+      const source=new EventSource(url+"&stream=1");
+      stream=source;
+      function fallback(){
+        if(current!==generation)return;
+        reset();
+        void poll(0);
+      }
+      source.onmessage=e=>{
+        if(current!==generation)return;
+        clearTimeout(timer);
+        update(JSON.parse(e.data),"stream");
+        timer=window.setTimeout(fallback,12000);
+      };
+      source.addEventListener("renew",()=>{if(current===generation)connect();});
+      source.onerror=fallback;
+      timer=window.setTimeout(fallback,10000);
     }
     others.current=[];
-    void poll();
-    return ()=>{stopped=true;clearTimeout(timer);};
+    connect();
+    document.addEventListener("visibilitychange",connect);
+    return ()=>{reset();document.removeEventListener("visibilitychange",connect);};
   },[cell,ready,trip?.stage]);
   const previous=useRef("");
   const [live,setLive]=useState<CityPlayback>();
@@ -50,7 +84,7 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
   // Keep the guest shortlist exclusive through an offer or scheduled pickup.
   useEffect(()=>{
     const pending=stage==="offered" || stage==="scheduled";
-    const closed=stage==="cancelled" || stage==="complete" || stage==="unmatched";
+    const closed=stage==="cancelled" || stage==="complete" || stage==="checkout" || stage==="unmatched";
     claims.current=driver && !closed ? pending && claims.current.includes(driver)?claims.current:[driver] :
       choice?[choice]:[];
     sim.current?.reconcile([...claims.current,...others.current]);
@@ -120,7 +154,7 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
   const current=ready && live?{...live,frame:{...live.frame,actors:live.frame.actors.map(a=>
     remote.includes(a.car.id) && a.car.id!==driver?{...a,phase:"held" as const,mps:0}:a)}}:undefined;
   return {
-    connected:board?.cell===cell,remote,
+    connected:board?.cell===cell,transport:board?.transport,remote,
     live:current,playback:ready?(past?{frame:past,stamp:0,rate:0}:current):undefined,
     open,inspect,follow,close,hold,release,history,past,setPast,speed,setSpeed,mode,policy,
     scenario:(s:Scenario)=>{sim.current?.change(s);setMode(s);},

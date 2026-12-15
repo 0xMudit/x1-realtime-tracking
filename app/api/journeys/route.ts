@@ -233,7 +233,11 @@ async function handle(request: Request) {
     if (!warning && !["checkin","rate","refund"].includes(b.action)) t.since = now;
     t.revision++;
     if (!await save(t,entry.etag)) return fail("Trip changed. Retry the action.",409);
-    if(["accept","decline","checkout","cancel"].includes(b.action)) await releaseOthers(t);
+    if(["accept","decline","checkout","cancel"].includes(b.action) || (b.action==="start" && t.stage==="ride")){
+      // The ride is already committed. A delayed inventory cleanup must
+      // not turn a successful action into an apparent booking failure.
+      await releaseOthers(t).catch(()=>console.warn("Inventory cleanup deferred"));
+    }
     return reply(view(t,access,warning));
   } catch (error) {
     console.error("journey service failure",error instanceof Error && error.constructor.name);

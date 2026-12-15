@@ -38,6 +38,8 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 await sleep(30100);
 const started=await update(pooled,"start",{pin:pooled.pin});
 await sleep(30100);
+// No intervening read or checkout should be necessary to release inventory.
+assert(!await occupied());
 const lost=await update(started,"checkout",{scenario:"lost"});
 assert(lost.receiptPending && !lost.payment);
 const recovered=await update(lost,"reconcile");

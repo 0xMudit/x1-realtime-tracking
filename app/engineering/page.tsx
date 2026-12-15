@@ -4,11 +4,13 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {Activity,ArrowLeft,ArrowUpRight,Play} from "lucide-react";
 import {cases,exercise,type Exercise} from "@/shared/experiments";
+import type {cityHealth} from "@/lib/city-feed";
 import type {metrics} from "@/lib/telemetry";
 import "./room.css";
 
 export default function Engineering(){
   const [data,setData]=useState<ReturnType<typeof metrics>>();
+  const [feed,setFeed]=useState<ReturnType<typeof cityHealth>>();
   const [online,setOnline]=useState(true);
   const [running,setRunning]=useState("");
   const [result,setResult]=useState<Awaited<ReturnType<typeof exercise>>>();
@@ -23,8 +25,17 @@ export default function Engineering(){
         if(!closed){setData(next);setOnline(true);}
       }catch{if(!closed)setOnline(false);}
     };
-    void load();
-    const timer=setInterval(load,5000);
+    async function loadFeed(){
+      try{
+        const response=await fetch("/api/city?metrics=1",{cache:"no-store",signal:AbortSignal.timeout(4500)});
+        if(!response.ok)throw Error();
+        const next=await response.json();
+        if(!closed)setFeed(next);
+      }catch{if(!closed)setFeed(undefined);}
+    }
+    const refresh=()=>{void load();void loadFeed();};
+    refresh();
+    const timer=setInterval(refresh,5000);
     return ()=>{closed=true;clearInterval(timer);};
   },[]);
   async function run(which:Exercise){
@@ -46,7 +57,18 @@ export default function Engineering(){
       <div className="tray-top"><h2>Journey API</h2><b>{online?"Measured · updates every 5s":"Offline · last sample"}</b></div>
       <div className="stats">{cards.map(([name,value])=><div key={name}><small>{name}</small><strong>{value??"—"}</strong></div>)}</div>
       <div className="spark">{data?.bars.map((v,i)=><i key={i} title={v+" requests"} style={{height:Math.max(3,100*v/max)+"%"}}/>)}</div>
-      <p>{data?.requests??0} requests · 2s bins · up to 10,000 samples. In flight counts active handlers. No persistent socket or production Redis cache telemetry is available.</p>
+      <p>{data?.requests??0} requests · 2s bins · up to 10,000 samples. In flight counts active handlers.</p>
+    </div>
+    <div className="tray">
+      <div className="tray-top"><h2>Shared availability</h2><b>{feed?"Measured · city API instance":"Waiting for city API"}</b></div>
+      <div className="stats">
+        <div><small>Open streams</small><strong>{feed?.streams??"—"}</strong></div>
+        <div><small>Snapshots / min</small><strong>{feed?.snapshots??"—"}</strong></div>
+        <div><small>Snapshot P95</small><strong>{ms(feed?.p95)}</strong></div>
+        <div><small>Redis cache hits</small><strong>{feed?.reads?(100*feed.hits/feed.reads).toFixed(1)+"%":"—"}</strong></div>
+      </div>
+      <p>Open streams count connected maps on this instance. Snapshot timing includes server reads and excludes network delivery.
+        {feed && (feed.redis?" "+feed.hits+" hits in "+feed.reads+" cache reads · "+feed.errors+" Redis errors.":" Redis is off. Reads use the reservation store directly.")}</p>
     </div>
     <div className="tray">
       <div className="tray-top"><h2>Failure experiments</h2><b>Isolated · browser</b></div>

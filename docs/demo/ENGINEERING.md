@@ -8,15 +8,15 @@ The guided tour computes an isolated sample booking on the cached Delhi road gra
 
 ## Can two guests book one cab?
 
-Open two independent sessions using the same sample pickup. Select the same vehicle in both and submit both bookings. A private record keyed by pickup cell holds synthetic driver IDs, ride IDs and expirations. Only one conditional write can win for that driver. The hosted implementation uses Vercel Blob with conditional writes. Local tests use process memory. Browser inventory polling is advisory and the booking API has the final say.
+Open two independent sessions using the same sample pickup. Select the same vehicle in both and submit both bookings. A private record keyed by pickup cell holds synthetic driver IDs, ride IDs and expirations. Only one conditional write can win for that driver. The hosted implementation uses Vercel Blob with conditional writes. Local tests use process memory. The city feed streams an advisory snapshot every four seconds. Each connection renews after 24 seconds. Hidden tabs disconnect, and a client that loses the stream falls back to six-second polling. The booking API always checks the authoritative store.
 
-Manual offers reserve the candidate list. Accepting or declining prunes the list. At checkout or cancellation X1 frees the driver. A failed release can leave a conservative hold until the 24-hour session expires. Inventory and journey data are separate writes. A production system would use a transaction or a durable reconciliation job. Different H3 cells are separate simulations, even at a boundary. Independently selected scenarios can diverge.
+Manual offers reserve the candidate list. Accepting or declining prunes the list. Once a ride starts, X1 shortens the reservation to the fixed arrival deadline, so a closed browser does not have to poll for checkout. Cancellation also frees the driver. A failed release can leave a conservative hold until the 24-hour session expires. Inventory and journey data are separate writes. A production system would use a transaction or a durable reconciliation job. Different H3 cells are separate simulations, even at a boundary. Independently selected scenarios can diverge.
 
 ## What does the control room measure?
 
 Each API instance retains up to 10,000 recent samples for 60 seconds. Latencies include handler work and exclude the trip to the browser. Successful trip saves, failed creation requests, duplicate payment submissions and active HTTP handlers have separate counters. A cold instance may have an empty window. There is no cross-instance aggregation. At the chosen unit price the cost estimate extrapolates the observed request rate over 30 days.
 
-The exercises use synthetic events and a virtual clock. GPS age, processing delay and Redis hit rates belong to the exercise. The 10,000-request experiment builds Fetch requests, calls a local handler and yields between batches. It measures the current device and sends no load to the deployed API. Production Redis, socket and broker metrics require separate instrumentation.
+The exercises use synthetic events and a virtual clock. GPS age, processing delay and Redis hit rates belong to the exercise. The 10,000-request experiment builds Fetch requests, calls a local handler and yields between batches. It measures the current device and sends no load to the deployed API. The **Shared availability** panel measures open event streams and snapshot P95 on the responding city API instance. Overlapping reads for a cell share one lookup. When Redis is configured, public driver IDs can be cached for two seconds. The hit ratio uses successful cache lookups. It stays blank without reads. Booking writes bypass this cache. Different instances can report different counts. GPS and broker delay remain exercise data.
 
 ## How can I repeat the checks?
 
@@ -25,6 +25,7 @@ Run the following from the repository root. Start the web app with `npm run dev`
 ```sh
 npx tsx scripts/engineering-uat.ts
 npx tsx scripts/living-city-uat.ts
+node scripts/city-stream-uat.mjs http://localhost:3000
 node scripts/shared-uat.mjs http://localhost:3000
 node scripts/realtime-uat.mjs http://localhost:3000
 node scripts/ride-uat.mjs http://localhost:3000
