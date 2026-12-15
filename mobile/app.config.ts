@@ -5,6 +5,15 @@ const plugins: ExpoConfig["plugins"] = [
   "expo-image",
   "expo-secure-store",
   "@maplibre/maplibre-react-native",
+  // Build 3 failed inside WorkManager's reflective Room initialization.
+  // Keep release classes intact while validating Android startup.
+  ["expo-build-properties", { android: {
+    enableMinifyInReleaseBuilds: false,
+    enableShrinkResourcesInReleaseBuilds: false,
+  } }],
+  "@react-native-firebase/app",
+  "@react-native-firebase/crashlytics",
+  "./with-android-symbols.js",
   ["expo-location", {
     locationWhenInUsePermission: "Use your location for pickup or to share your position with your convoy when you choose.",
     locationAlwaysAndWhenInUsePermission: "Keep sharing your location with your convoy during this trip when your screen locks.",
@@ -13,16 +22,12 @@ const plugins: ExpoConfig["plugins"] = [
   }],
 ];
 
-if (process.env.GOOGLE_MAPS_API_KEY) {
-  plugins.push(["react-native-maps", { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY }]);
-}
-
 const config: ExpoConfig = {
   name: "X1 Kashmir",
   slug: "x1-kashmir",
   owner: "0xmudi",
   extra: { eas: { projectId: "d164b366-712d-43c2-828f-66ade7c6955c" } },
-  version: "1.0.0",
+  version: "1.0.1",
   orientation: "portrait",
   icon: "./assets/x1-icon.png",
   scheme: "x1kashmir",
@@ -30,6 +35,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: "com.mudit.x1kashmir", supportsTablet: true },
   android: {
     package: "com.mudit.x1kashmir",
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON || "./google-services.json",
     versionCode: 1,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",

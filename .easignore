@@ -8,6 +8,10 @@
 !/mobile/tsconfig.json
 !/mobile/metro.config.js
 !/mobile/eas.json
+!/mobile/google-services.json
+!/mobile/firebase.json
+!/mobile/index.js
+!/mobile/with-android-symbols.js
 !/mobile/assets
 !/mobile/components
 !/mobile/hooks

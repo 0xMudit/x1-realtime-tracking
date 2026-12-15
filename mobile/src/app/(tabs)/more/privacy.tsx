@@ -25,6 +25,10 @@ const sections = [
     "Ride sends pickup and destination details, searches and route coordinates to X1 to find places, calculate routes and simulate trips. Shared ride links give access to trip information. Search and routing use Photon and OSRM. Android map tiles come from OpenFreeMap. These services may receive network details such as IP addresses and the area viewed. X1 uses Vercel and Supabase to process and store trip data.",
   ],
   [
+    "Android crash reports",
+    "Android releases use Google Firebase Crashlytics to diagnose crashes. Reports can include stack traces, error messages, app state, device and OS details, and installation identifiers. X1 does not add your name, trip details or location to diagnostic logs.",
+  ],
+  [
     "On your device",
     "X1 saves preferences, demo wallet information and up to 20 ride receipts on this device. Clear receipts in Activity. Convoy access is saved in secure storage to reopen your group. Stop sharing and leave or end the convoy before clearing app storage.",
   ],

@@ -4,7 +4,9 @@
     "play-internal": {
       "distribution": "store",
       "environment": "preview",
-      "android": { "buildType": "app-bundle" },
+      "android": {
+        "gradleCommand": ":app:bundleRelease :app:uploadCrashlyticsSymbolFileRelease"
+      },
       "autoIncrement": true
     }
   },
