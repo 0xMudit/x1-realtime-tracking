@@ -10,7 +10,7 @@
   },
   "submit": {
     "play-internal": {
-      "android": { "track": "internal", "releaseStatus": "draft" }
+      "android": { "track": "internal", "releaseStatus": "completed" }
     }
   }
 }
