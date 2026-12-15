@@ -1,10 +1,11 @@
-import { BookingDemo } from "@/components/booking-demo";
+"use client";
 
-export const metadata = {
-  title: "Ride demo · X1 Kashmir",
-  description: "Book and follow a synthetic ride end to end in the X1 Kashmir tracking lab.",
-};
+import { useEffect } from "react";
 
-export default function DemoPage() {
-  return <BookingDemo />;
+export default function LegacyDemo() {
+  useEffect(()=>{
+    // Keep private fragments in the browser, including pre-migration invite links.
+    location.replace("/"+location.search+location.hash);
+  },[]);
+  return <div className="demo-map-loading">Opening ride demo…</div>;
 }

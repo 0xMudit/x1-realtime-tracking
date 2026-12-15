@@ -17,7 +17,7 @@ export async function challenge(origin:string,address:string,chainId:number) {
   const message = [
     new URL(origin).host+" wants you to sign in with your Ethereum account:",account,"",
     "Sign in to the X1 ride simulator. No payment or transaction is requested.","",
-    "URI: "+origin+"/demo","Version: 1","Chain ID: "+chainId,"Nonce: "+secret(),
+    "URI: "+origin+"/","Version: 1","Chain ID: "+chainId,"Nonce: "+secret(),
     "Issued At: "+new Date().toISOString(),"Expiration Time: "+new Date(expires).toISOString(),
   ].join("\n");
   if (!await writeRecord<Challenge>("auth",{id,expires,address:account,origin,message})) throw Error("Retry");

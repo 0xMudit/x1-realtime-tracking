@@ -21,7 +21,7 @@ export async function openCheckout(t:RecordData,origin:string) {
     : await sdk.checkout.sessions.create({
       mode:"payment",client_reference_id:t.id,
       line_items:[{quantity:1,price_data:{currency:"inr",unit_amount:t.fare*100,product_data:{name:"X1 ride · sandbox only"}}}],
-      success_url:origin+"/demo?payment=return",cancel_url:origin+"/demo?payment=cancel",
+      success_url:origin+"/?payment=return",cancel_url:origin+"/?payment=cancel",
       metadata:{ride:t.id},
     },{idempotencyKey:"x1-checkout-"+t.id+"-"+t.revision});
   if (session.livemode || session.client_reference_id!==t.id || session.currency!=="inr" ||

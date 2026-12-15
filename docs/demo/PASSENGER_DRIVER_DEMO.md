@@ -1,6 +1,6 @@
 # Can two people follow the same ride?
 
-Yes. Open [X1 Kashmir](https://x1-kashmir.vercel.app/demo) as a guest. Use public landmarks and select **Manual dispatch** to see a real handoff between two browser sessions. All drivers, demand, trips and payments are simulated.
+Yes. Open [X1 Kashmir](https://x1-kashmir.vercel.app/) as a guest. Use public landmarks and select **Manual dispatch** to see a real handoff between two browser sessions. All drivers, demand, trips and payments are simulated.
 
 ## What should I try?
 
@@ -9,12 +9,12 @@ Yes. Open [X1 Kashmir](https://x1-kashmir.vercel.app/demo) as a guest. Use publi
 3. Choose a cab, auto, bike or shuttle with supply within 2 km. A booking requires road geometry for the trip and the driver approach. If routing fails, try another landmark or retry routes.
 4. Book. For a solo run the closest eligible candidate is assigned automatically. With manual dispatch, open **Driver** or copy **Driver link** to a separate browser. Decline the first offer and accept the next within 60 seconds. A single driver link controls the simulated driver console across reassignments.
 5. Copy **Share read-only trip** to an observer. They can see the route and a passenger check-in. They cannot access the pickup PIN, review or action controls. Check-ins and calls are simulations.
-6. Let the vehicle reach pickup. Enter the four-digit passenger PIN to start. Five failed attempts require cancellation and rebooking. While moving, try changing the destination. A successful update replaces pending stops and keeps the original fare.
+6. Let the vehicle reach pickup. Enter the four-digit passenger PIN to start. Five failed attempts require cancellation and rebooking. The map follows the moving vehicle automatically. Drag to explore or select **Full route** for an overview. Select **Follow ride** to return to the vehicle. While moving, try changing the destination. A successful update replaces pending stops and keeps the original fare.
 7. Finish with **Approve test payment**. Rate the trip and add optional feedback. **Ride history** stores up to 20 receipts on this browser. You can clear it locally.
 
 ## Where does the distance come from?
 
-The map uses Leaflet with OpenStreetMap data. Photon provides place search alongside Delhi landmarks and [DataMeet railway stations](https://github.com/datameet/railways). OSRM provides road legs. The fleet generator attempts 30 positions around pickup, including three cabs, two autos, two bikes and one shuttle within 2 km. Routes outside their assigned radius are discarded. Markers too close on screen are hidden. A visitor may see fewer vehicles depending on coverage and zoom.
+The map opens on a small white passenger with a 2 km pickup radius. Pan or zoom out to explore the wider fleet. Destinations can still be up to 20 km away. The map uses Leaflet with OpenStreetMap data. Photon provides place search alongside Delhi landmarks and [DataMeet railway stations](https://github.com/datameet/railways). OSRM provides road legs. The fleet generator attempts 30 positions around pickup, including three cabs, two autos, two bikes and one shuttle within 2 km. Routes outside their assigned radius are discarded. Markers too close on screen are hidden. A visitor may see fewer vehicles depending on coverage and zoom.
 
 The app interpolates by distance along the route. The road ETA uses the provider's nominal duration, scaled by remaining distance. The demo clock compresses an approach into 12–24 seconds and a ride into 24–90 seconds. Demand circles are illustrative.
 

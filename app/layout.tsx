@@ -4,9 +4,9 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "X1 Kashmir — Live trip tracking",
+  title: "X1 Kashmir — Ride demo and live tracking",
   description:
-    "Explore the architecture, workload model, and failure modes behind a real-time ride and delivery tracking system.",
+    "Book a synthetic ride, follow the vehicle on a live map and explore the engineering behind real-time tracking.",
   applicationName: "X1 Kashmir",
   icons: {
     icon: [
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   },
   manifest: "/site.webmanifest",
   openGraph: {
-    title: "X1 Kashmir — Live trip tracking",
+    title: "X1 Kashmir — Ride demo and live tracking",
     description:
       "A systems design lab for location streams, freshness, backpressure, and capacity planning.",
     type: "website",

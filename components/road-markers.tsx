@@ -13,7 +13,7 @@ const parked = new Set(["scheduled","unmatched","cancelled","complete"]);
 
 // Leaflet rounds regular marker positions to pixels. Keep the fractional
 // projection and draw at display cadence independently of React and polling.
-export function RoadMarkers(props:Motion) {
+export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:(point:Point)=>void}) {
   const map=useMap();
   const state=useRef(props);
   useLayoutEffect(()=>{state.current=props;});
@@ -35,9 +35,8 @@ export function RoadMarkers(props:Motion) {
       if(zooming || document.hidden) return;
       const {fleet,epoch,trip,offset,pickup}=state.current;
       const now=Date.now();
-      const origin=map.getPixelOrigin();
-      const project=(p:Point)=>map.project(p).subtract(origin);
-      const taken:Pixel[]=[project(pickup)];
+      const project=(p:Point)=>map.project(p).subtract(map.getPixelOrigin());
+      const taken:Pixel[]=[];
       const visible=new Set<string>();
       function paint(id:string,kind:string,label:string,point:Point,heading:number,active:boolean) {
         const xy=project(point);
@@ -91,9 +90,12 @@ export function RoadMarkers(props:Motion) {
         const fraction=stage==="offered"?0:stage==="arrived" || stage==="checkout"?1:
           progress(selected,now+since-started);
         const pose=roadPose(leg.points,fraction);
+        if (stage==="ride") state.current.onRidePosition?.(pose.position);
         paint(candidate.id,kind,driver+" · "+candidate.id,pose.position,pose.heading,true);
       }
+      if (!selected || selected.stage==="offered" || selected.stage==="assigned") taken.push(project(pickup));
       for (const v of movingFleet(fleet,Math.max(0,now-epoch)/500)) {
+        if (state.current.nearbyOnly && map.distance(pickup,v.position)>2000) continue;
         if (selected?.candidate.id!==v.id) paint(v.id,v.type,v.driver+" · "+v.id,v.position,v.heading,false);
       }
       for (const [id,sprite] of sprites) if (!visible.has(id)) {

@@ -1,6 +1,6 @@
 # Dispatch, identity and payment sandbox
 
-Use [the live demo](https://x1-kashmir.vercel.app/demo) with sample locations. Everything in this flow is synthetic. No real vehicles, money or emergency services are involved.
+Use [the live demo](https://x1-kashmir.vercel.app/) with sample locations. Everything in this flow is synthetic. No real vehicles, money or emergency services are involved.
 
 ## How can I see what a vehicle is doing?
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import Link from "next/link";
-import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
+import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
@@ -106,10 +106,25 @@ function PlaceField({label,value,center,onChange,locate}: {
   </div>;
 }
 
-export function BookingDemo() {
+export function BookingDemo({section,roleTab,children}:{
+  section:string;
+  roleTab:DemoRole;
+  children:ReactNode;
+}) {
+  const isDemo = section==="ride";
+  const [expanded,setExpanded]=useState(true);
+  const [started,setStarted]=useState(isDemo);
+  useEffect(()=>{
+    if (isDemo && !started) {
+      const timer=window.setTimeout(()=>setStarted(true),0);
+      return ()=>window.clearTimeout(timer);
+    }
+  },[isDemo,started]);
   const {trip,ready,notice,setNotice,offset,history,clearHistory,create,action,reset,recover} = useJourney();
-  const [tab,setRole] = useState<"passenger"|"driver"|"fleet">("passenger");
-  const role = trip?.access==="driver"?"driver":tab;
+  function setRole(next:DemoRole) {
+    location.hash=next==="passenger" ? "" : next;
+  }
+  const role = trip?.access==="driver"?"driver":roleTab;
   const owner = !trip || trip.access==="owner";
   const [pinPlace,setPickup] = useState<Place|null>(home);
   const [center,setCenter] = useState(home);
@@ -171,18 +186,18 @@ export function BookingDemo() {
     },denied,{timeout:9000,maximumAge:60000});
   },[choosePickup,setNotice]);
   useEffect(()=>{
-    if(!ready || trip) return;
+    if(!ready || !started || trip) return;
     const timer = window.setTimeout(()=>{
       const saved = savedPickup();
       if (saved) choosePickup(saved);
       else locate();
     },0);
     return ()=>{clearTimeout(timer);};
-  },[ready,trip,choosePickup,locate]);
+  },[ready,started,trip,choosePickup,locate]);
 
   const pickupLat = pickup.point[0], pickupLon = pickup.point[1];
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !started) return;
     let cancelled = false;
     const launch = window.setTimeout(() => {
       setRoutedFleet([]);
@@ -202,7 +217,7 @@ export function BookingDemo() {
     const start = Date.now();
     const timer = window.setInterval(() => { const time = Date.now(); setNow(time); }, 250);
     return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
-  }, [pickupLat, pickupLon, fleetRetry, ready]);
+  }, [pickupLat, pickupLon, fleetRetry, ready, started]);
   const fleetClock=Math.max(0,now-fleetEpoch)/500;
   const fleet = useMemo(() => movingFleet(routedFleet, fleetClock), [routedFleet, fleetClock]);
 
@@ -265,7 +280,7 @@ export function BookingDemo() {
     });
   }
   async function invite(t:Snapshot,mode:"driver"|"viewer") {
-    const url = location.origin+"/demo#"+t.id+"."+t.invites![mode];
+    const url = location.origin+"/#"+t.id+"."+t.invites![mode];
     setShare(url);
     try {await navigator.clipboard.writeText(url);setNotice("Copied "+mode+" link. Share only with someone you trust.");}
     catch {setNotice("Copy the private link below.");}
@@ -297,30 +312,40 @@ export function BookingDemo() {
   }
 
 
-  if(!ready) return <div className="demo-map-loading">Opening ride demo…</div>;
-  return <div className={`dashboard demo-dashboard ${mobileNav ? "mobile-menu-open" : ""}`}>
+  const title=workspace.find(item=>item.id===section)?.label;
+  useEffect(()=>{
+    if (!mobileNav) return;
+    const close=(e:KeyboardEvent)=>{ if(e.key==="Escape") setMobileNav(false); };
+    document.addEventListener("keydown",close);
+    return ()=>document.removeEventListener("keydown",close);
+  },[mobileNav]);
+  return <div className={`dashboard demo-dashboard ${expanded?"sidebar-expanded":"sidebar-collapsed"} ${mobileNav ? "mobile-menu-open" : ""}`}>
     <aside className="sidebar demo-sidebar" aria-label="Primary navigation">
-      <Link href="/#live" className="brand"><span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Mobility demo</span></span></Link>
-      <div className="nav-label">Workspace</div>
-      <nav className="side-nav"><Link className="side-link" href="/#live"><MapPin /><span>Live tracking</span></Link><Link className="side-link active" href="/demo"><CarFront /><span>Ride demo</span></Link><Link className="side-link" href="/#capacity"><Activity /><span>Capacity lab</span></Link></nav>
-      {owner && <><div className="nav-label">Demo roles</div>
-      <nav className="side-nav"><button className={`side-link ${role === "passenger" ? "active" : ""}`} onClick={() => {setRole("passenger");setMobileNav(false);}}><UserRound /><span>Passenger</span></button><button className={`side-link ${role === "driver" ? "active" : ""}`} onClick={() => {setRole("driver");setMobileNav(false);}}><Navigation /><span>Driver app</span></button><button className={`side-link ${role === "fleet" ? "active" : ""}`} onClick={() => {setRole("fleet");setMobileNav(false);}}><BusFront /><span>Fleet operations</span></button></nav></>}
+      <div className="sidebar-brand-row">
+      <a href="#" className="brand" onClick={()=>{if(owner)setRole("passenger");setMobileNav(false);}}><span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Mobility demo</span></span></a>
+      <button type="button" className="sidebar-toggle" aria-expanded={expanded}
+        aria-label={expanded?"Collapse sidebar":"Expand sidebar"} onClick={()=>setExpanded(value=>!value)}>
+        {expanded?<PanelLeftClose size={17}/>:<PanelLeftOpen size={17}/>}
+      </button>
+      </div>
+      <SidebarLinks active={section} role={isDemo?role:undefined} chooseRole={owner?setRole:undefined} showRoles={owner} close={()=>setMobileNav(false)}/>
       <div className="sidebar-bottom"><span className="demo-guest-label"><ShieldCheck size={13} /> Synthetic demo</span><p>Use sample places. Drivers and payments are simulated.</p></div>
     </aside>
     {mobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
     <main className="demo-main">
-      <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation"><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>X1 Kashmir</strong></div><div className="demo-breadcrumb"><Link href="/#live">Workspace</Link><ArrowRight size={13} /><strong>Ride demo</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
+      <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
+      {!isDemo ? children : !ready ? <div className="demo-map-loading">Opening ride…</div> :
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
 
           <DemoMap pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
             route={activeRoad?.points??empty}
             stage={stage} showHeat={showHeat} pickupLabel={pickup.name}/>
-          <div className="demo-map-caption"><span className="status-dot"/> {trip?labels[trip.stage]:fleetLoading?"Routing vehicles…":"Nearby fleet · 20 km"}</div>
+          <div className="demo-map-caption"><span className="status-dot"/> {trip?labels[trip.stage]:fleetLoading?"Routing vehicles…":"Pickup · 2 km"}</div>
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
-          <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>
+          {showHeat && <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>}
 
-          <div className="map-vehicle-count"><i/>{nearbyFleet.length} road vehicles · {available.length} nearby
+          <div className="map-vehicle-count"><i/>{available.length} nearby
             {!fleetLoading && nearbyFleet.length<30 && <button onClick={()=>setFleetRetry(n=>n+1)}>Retry routes</button>}
           </div>
         </section>
@@ -452,7 +477,7 @@ export function BookingDemo() {
             <button onClick={clearHistory}>Clear local history</button>
           </details>}
         </aside>
-      </div>
+      </div>}
     </main>
   </div>;
 }

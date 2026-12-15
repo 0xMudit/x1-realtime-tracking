@@ -1,8 +1,9 @@
 "use client";
 
-import { divIcon } from "leaflet";
+import { DomEvent, icon, latLng } from "leaflet";
+import { LocateFixed, Route } from "lucide-react";
 import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { RoadMarkers, type Motion } from "./road-markers";
 
 type Point = [number, number];
@@ -16,35 +17,103 @@ const TILE_ATTRIBUTION = CARTO_KEY
   ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions/" target="_blank" rel="noreferrer">CARTO</a>'
   : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>';
 
-const passengerIcon = divIcon({ className: "demo-passenger-marker", html: '<span class="passenger-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3.1"/><path d="M12 10v6m-5 7 1.8-6 3.2-2 3.2 2 1.8 6M7 13l5 2 5-2"/></svg><b>YOU</b></span>', iconSize: [52, 62], iconAnchor: [26, 58] });
+const passengerIcon = icon({
+  className:"demo-passenger-marker",
+  iconUrl:"/vehicles/waiting-passenger.svg",
+  iconSize:[26,38],
+  iconAnchor:[13,35],
+  tooltipAnchor:[0,-32],
+});
 
-function Camera({point,route}:{point:Point;route:Point[]}) {
+// Mount only while riding. The marker renderer supplies the exact on-road
+// position, including on a restored trip or immediately after a reroute.
+function RideView({route,...motion}:Motion & {route:Point[]}) {
   const map=useMap();
-  const [lat,lon]=point;
+  const [following,setFollowing]=useState(true);
+  const button=useRef<HTMLButtonElement>(null);
+  const nextPan=useRef(0);
+  useEffect(()=>{
+    const el=button.current!;
+    DomEvent.disableClickPropagation(el);
+    const pause=()=>setFollowing(false);
+    map.on("dragstart",pause);
+    return ()=>{
+      map.off("dragstart",pause);
+      DomEvent.off(el);
+      map.stop();
+    };
+  },[map]);
+
+  function track(point:Point) {
+    const now=performance.now();
+    if (!following || now<nextPan.current) return;
+    const first=nextPan.current===0;
+    nextPan.current=now+170;
+    if (first || !map.getBounds().contains(point)) {
+      map.setView(point,first ? 16 : map.getZoom(),{animate:false});
+    } else {
+      map.panTo(point,{animate:true,duration:.17,easeLinearity:1,noMoveStart:true});
+    }
+  }
+
+  function toggleView() {
+    map.stop();
+    if (following) map.fitBounds(route,{padding:[54,54],maxZoom:16,animate:false});
+    nextPan.current=0;
+    setFollowing(!following);
+  }
+
+  return <>
+    <RoadMarkers {...motion} onRidePosition={track}/>
+    <button ref={button} type="button" className="ride-camera-toggle" onClick={toggleView}>
+      {following ? <><Route size={16}/>Full route</> : <><LocateFixed size={16}/>Follow ride</>}
+    </button>
+  </>;
+}
+
+const pickupRadius = 2000;
+
+function Camera({route,...motion}:Motion & {route:Point[]}) {
+  const [exploring,setExploring]=useState(false);
+  const map=useMap();
+  const [lat,lon]=motion.pickup;
   const key=route.length>1 ? [route[0],route.at(-1),route.length].join(":") : "";
   useEffect(()=>{
     if (route.length>1) map.fitBounds(route,{padding:[54,54],maxZoom:16,animate:false});
-    else map.setView([lat,lon],14,{animate:false});
+    else {
+      const bounds=latLng(lat,lon).toBounds(pickupRadius*2);
+      const zoom=map.getBoundsZoom(bounds,true);
+      map.setView([lat,lon],zoom,{animate:false});
+      const explore=()=>setExploring(true);
+      const zoomChanged=()=>setExploring(map.getZoom()<zoom || map.distance(map.getCenter(),[lat,lon])>100);
+      map.on("dragstart",explore).on("zoomend",zoomChanged);
+      return ()=>{map.off("dragstart",explore).off("zoomend",zoomChanged);};
+    }
     // Only reframe on a different itinerary, never a refresh of the same road.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[map,lat,lon,key]);
-  return null;
+  return <RoadMarkers {...motion} nearbyOnly={!motion.trip && !route.length && !exploring}/>;
 }
 
 export function DemoMap({ pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
   const heatOffsets: Point[] = [[0.035, 0.028], [-0.047, 0.031], [0.021, -0.052], [-0.034, -0.047], [0.066, -0.016], [-0.071, -0.009]];
-  return <MapContainer center={pickup} zoom={11} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
-    <Camera point={pickup} route={route}/>
+  return <MapContainer center={pickup} zoom={14} zoomSnap={0.25} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
+    {stage==="ride" && trip
+      ? <RideView key={trip.id} fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip} route={route}/>
+      : <Camera key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={fleet} epoch={epoch} offset={offset} trip={trip}/>}
     <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
-    <Circle center={fleetCenter} radius={20000} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}><Tooltip direction="center" className="service-radius-tooltip">20 km X1 service area</Tooltip></Circle>
+    {!trip && !destination && <Circle center={fleetCenter} radius={pickupRadius} interactive={false} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}/>}
     {showHeat && heatOffsets.map(([dx, dy], index) => <Fragment key={index}>
-      <CircleMarker center={[pickup[0] + dy, pickup[1] + dx]} radius={36 + (index % 3) * 8} pathOptions={{ color: "#ff8a3d", weight: 0, fillColor: index % 2 ? "#f2b84b" : "#ff623e", fillOpacity: 0.12 }} />
-      <CircleMarker center={[pickup[0] + dy, pickup[1] + dx]} radius={19 + (index % 3) * 5} pathOptions={{ color: "#ffad56", weight: 0, fillColor: "#ff762f", fillOpacity: 0.18 }} />
-      <CircleMarker center={[pickup[0] + dy, pickup[1] + dx]} radius={7 + (index % 3) * 2} pathOptions={{ color: "#ffe0a6", weight: 1, fillColor: "#ff7138", fillOpacity: 0.54 }}><Tooltip>Illustrative request demand · {12 + index * 7} requests</Tooltip></CircleMarker>
+      <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={36 + (index % 3) * 8} pathOptions={{ color: "#ff8a3d", weight: 0, fillColor: index % 2 ? "#f2b84b" : "#ff623e", fillOpacity: 0.12 }} />
+      <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={19 + (index % 3) * 5} pathOptions={{ color: "#ffad56", weight: 0, fillColor: "#ff762f", fillOpacity: 0.18 }} />
+      <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={7 + (index % 3) * 2} pathOptions={{ color: "#ffe0a6", weight: 1, fillColor: "#ff7138", fillOpacity: 0.54 }}><Tooltip>Illustrative request demand · {12 + index * 7} requests</Tooltip></CircleMarker>
     </Fragment>)}
-    <RoadMarkers fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip}/>
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}
-    {!["arrived","ride","checkout","complete"].includes(stage) && <Marker position={pickup} icon={passengerIcon} zIndexOffset={900}><Tooltip>{stage === "arrived" || stage === "assigned" ? `Passenger standing at pickup · ${pickupLabel} · waiting for driver` : `Pickup point · ${pickupLabel}`}</Tooltip></Marker>}</MapContainer>;
+    {!["ride","checkout","complete"].includes(stage) &&
+      <Marker position={pickup} icon={passengerIcon} alt="Passenger waiting at pickup" zIndexOffset={900}>
+        <Tooltip direction="top">{stage==="arrived" ? "Driver at pickup" : "Passenger waiting"} · {pickupLabel}</Tooltip>
+      </Marker>}
+  </MapContainer>;
 }

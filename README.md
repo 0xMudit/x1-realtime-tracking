@@ -6,7 +6,7 @@
 
 What happens when GPS updates arrive late, twice, out of order, or not at all—and thousands of passengers are watching? **X1 Kashmir** is a portfolio project that makes those real-time tracking trade-offs tangible through a live fleet dashboard, a passenger/driver ride simulation, and a small Go API.
 
-[**Open the live dashboard**](https://x1-kashmir.vercel.app) · [**Try the ride demo**](https://x1-kashmir.vercel.app/demo) · [**Read the docs**](docs/README.md) · [**Browse the source**](https://github.com/0xMudit/x1-realtime-tracking)
+[**Open the live dashboard**](https://x1-kashmir.vercel.app/#live) · [**Try the ride demo**](https://x1-kashmir.vercel.app/) · [**Read the docs**](docs/README.md) · [**Browse the source**](https://github.com/0xMudit/x1-realtime-tracking)
 
 ![X1 Kashmir live fleet dashboard showing synthetic Delhi cabs, autos, buses, and bikes on a dark map](docs/images/live-fleet-dashboard.png)
 
@@ -18,8 +18,8 @@ What happens when GPS updates arrive late, twice, out of order, or not at all—
 
 | Experience | What you can explore | Important boundary |
 | --- | --- | --- |
-| [Live fleet dashboard](https://x1-kashmir.vercel.app) | Dark Delhi map, 30 synthetic vehicles, routes, trails, density, filters, event freshness, and failure scenarios | Browser simulation; no real driver locations and no connection to the Go API |
-| [Passenger / driver demo](https://x1-kashmir.vercel.app/demo) | Plan a trip, compare four fares, dispatch a driver, verify pickup by PIN, reroute, check out and rate the ride | Shared guest links expire after 24 hours. Supply, dispatch and payments are simulated. |
+| [Live fleet dashboard](https://x1-kashmir.vercel.app/#live) | Dark map, 30 synthetic vehicles and a collapsible vehicle card with route, trail, density and playback controls | Browser simulation; no real driver locations and no connection to the Go API |
+| [Passenger / driver demo](https://x1-kashmir.vercel.app/) | Plan a trip, compare four fares, dispatch a driver, verify pickup by PIN, reroute, check out and rate the ride | Shared guest links expire after 24 hours. Supply, dispatch and payments are simulated. |
 | Go tracking API | Submit location events, inspect validation and idempotency, and subscribe to snapshot-plus-live updates over SSE | One process; latest state and subscriber buffers are in memory |
 | Android Expo app | Passenger, driver and fleet prototype | Separate from the hosted web guest sessions |
 

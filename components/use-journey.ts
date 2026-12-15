@@ -62,7 +62,14 @@ export function useJourney() {
   useEffect(() => {
     let active = true;
     async function restore() {
-      let value = location.hash.slice(1);
+      const fragment = location.hash.slice(1);
+      const invite = /^[a-f0-9-]{36}\.[a-f0-9]{48}$/.test(fragment);
+      let value = invite ? fragment : "";
+      function clearLink() {
+        if (location.hash.slice(1) === fragment && (invite || location.search.includes("payment=return"))) {
+          window.history.replaceState(window.history.state,"",location.pathname+(invite ? "" : location.hash));
+        }
+      }
       try {
         const receipts = JSON.parse(localStorage.getItem(historyKey) || "[]");
         if (Array.isArray(receipts)) setHistory(receipts);
@@ -80,14 +87,14 @@ export function useJourney() {
           if (active) {
             remember(link);
             update(data);
-            window.history.replaceState(null,"",location.pathname);
+            clearLink();
           }
         } catch (e) {
           if (active) {
             setNotice(errorText(e));
             if (/expired|Invalid trip/.test(errorText(e))) {
               remember(null);
-              window.history.replaceState(null,"",location.pathname);
+              clearLink();
             }
           }
         }

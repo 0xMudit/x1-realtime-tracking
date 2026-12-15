@@ -1,6 +1,6 @@
 # X1 Kashmir feature catalog
 
-[Live tracking](https://x1-kashmir.vercel.app/) · [Book a demo ride](https://x1-kashmir.vercel.app/demo) · [Acceptance results](UAT.md)
+[Live tracking](https://x1-kashmir.vercel.app/#live) · [Book a demo ride](https://x1-kashmir.vercel.app/) · [Acceptance results](UAT.md)
 
 ## What can a passenger do?
 
@@ -22,7 +22,7 @@
 
 ## What can an engineer inspect?
 
-- The dashboard shows a simulated Delhi fleet of five cabs, five autos, five buses and 15 bikes. Select a vehicle, inspect route, heading, speed and progress, toggle trails, density, endpoints or follow, and use fleet filters, fullscreen and playback speed.
+- The dashboard shows a simulated Delhi fleet of five cabs, five autos, five buses and 15 bikes. Select a marker or open the vehicle card for speed, heading, route progress, map layers, follow mode and playback speed. Capacity lab contains the freshness and failure scenarios.
 - The failure scenarios and freshness charts illustrate delayed, duplicate and reordered events. Capacity inputs model event rate, fanout, data volume, gateway replicas and partitions. Architecture and industry notes cover ordering, recovery and backpressure.
 - The standalone Go tracking service demonstrates event ingestion, sequence validation, deduplication, snapshots and Server-Sent Events. The hosted ride demo uses a separate Next.js API with scoped tokens, conditional writes and time-based transitions.
 - [The HTTP acceptance suite](../scripts/ride-uat.mjs) exercises trip state and measures local snapshot reads. The million-trip workload is an illustrative capacity calculation.
