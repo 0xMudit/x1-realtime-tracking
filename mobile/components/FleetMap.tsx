@@ -1,133 +1,142 @@
-import { memo, useEffect, useMemo, useRef } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
-import MapView, { Circle, Marker, Polyline, type LatLng, type MapViewProps } from "react-native-maps";
-import type { VehicleKind } from "../src/ride-context";
-import { colors } from "../src/theme";
+import { memo, useEffect, useRef, useState } from "react";
+import { StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import MapView, { Marker, Polyline, type MapHandle, type LatLng } from "./MapSurface";
+import type { useRide } from "../src/ride-context";
+import type { usePreferences } from "../src/preferences";
+import { tripPose, type FleetPlan } from "../src/fleet-motion";
+import { pointAlong, type Point } from "../../shared/geo-client";
+import type { Snapshot } from "../../shared/journey";
 
-const ART = {
-  cab: require("../assets/cab-3d.webp"),
-  auto: require("../assets/auto-3d.webp"),
-  bus: require("../assets/bus-3d.webp"),
-  bike: require("../assets/bike-3d.webp"),
+// Native bitmap markers share a decoded image per asset on Android. This avoids
+// freezing partially loaded React subtrees when tracksViewChanges is disabled.
+const fleetIcons = {
+  cab: require("../assets/markers/cab.png"),
+  auto: require("../assets/markers/auto.png"),
+  bike: require("../assets/markers/bike.png"),
+  bus: require("../assets/markers/bus.png"),
 };
-const VEHICLE_TYPES = Array.from({ length: 30 }, (_, index): VehicleKind | "bus" => index < 5 ? "cab" : index < 10 ? "auto" : index < 15 ? "bus" : "bike");
-const HOTSPOT_OFFSETS = [[0.018, 0.011], [-0.024, 0.016], [0.032, -0.009], [-0.014, -0.029], [0.043, 0.021], [-0.048, -0.012]];
-const DELTA_LAT = 0.235;
-const DELTA_LON = 0.26;
-
-const DARK_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#242b32" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#a8b3bd" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#20262c" }] },
-  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#46515b" }] },
-  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#242b32" }] },
-  { featureType: "poi", elementType: "geometry", stylers: [{ color: "#29333a" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38434d" }] },
-  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#20272d" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#59636c" }] },
-  { featureType: "transit", elementType: "geometry", stylers: [{ color: "#34414a" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#111b23" }] },
+const driverIcons = {
+  cab: require("../assets/markers/cab-active.png"),
+  auto: require("../assets/markers/auto-active.png"),
+  bike: require("../assets/markers/bike-active.png"),
+  bus: require("../assets/markers/bus-active.png"),
+};
+const demandIcons = [
+  require("../assets/markers/demand-0.png"),
+  require("../assets/markers/demand-1.png"),
+  require("../assets/markers/demand-2.png"),
 ];
+const middle = { x: .5, y: .5 };
+const feet = { x: .5, y: 49 / 60 };
+const delta = { latitudeDelta: .032, longitudeDelta: .032 };
+const coords = ([latitude, longitude]: Point) => ({ latitude, longitude });
 
-type FleetMapProps = {
-  center: LatLng;
-  pickup: LatLng;
-  destination: LatLng | null;
-  driver: LatLng | null;
-  vehicle: VehicleKind;
-  route: LatLng[];
-  assigned: boolean;
-  heat: boolean;
-  onReady?: MapViewProps["onMapReady"];
-};
-
-const StaticVehicle = memo(function StaticVehicle({ type, point }: { type: VehicleKind | "bus"; point: LatLng }) {
-  return <Marker coordinate={point} tracksViewChanges={false} anchor={{ x: 0.5, y: 0.5 }}>
-    <Image accessibilityLabel={`${type} vehicle`} source={ART[type]} resizeMode="contain" style={[styles.fleetVehicle, type === "bus" && styles.busVehicle]} />
-  </Marker>;
+// Only the booked marker updates at animation cadence. Keep the leg's original
+// clock offset across polling responses so latency can't rewind the vehicle.
+const DriverMarker = memo(function DriverMarker({ trip, offset }: { trip: Snapshot; offset: number }) {
+  const [clock] = useState(offset);
+  const [pose, setPose] = useState(() => tripPose(trip, Date.now() + clock));
+  useEffect(() => {
+    if (trip.stage !== "assigned" && trip.stage !== "ride") return;
+    const timer = setInterval(() => {
+      const next = tripPose(trip, Date.now() + clock);
+      setPose(next);
+      if (next.fraction >= 1) clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [trip, clock]);
+  return <Marker coordinate={pose.coordinate} rotation={pose.heading} flat anchor={middle}
+    image={driverIcons[trip.kind]} zIndex={30} title={trip.driver} description={trip.candidate.id}/>;
 });
 
-function fleetPositions(center: LatLng) {
-  return VEHICLE_TYPES.map((type, index) => {
-    const angle = index * 2.399963;
-    const radius = 1.4 + ((index * 7) % 13) * 0.96;
-    const latitudeOffset = (Math.sin(angle) * radius) / 111;
-    const longitudeOffset = (Math.cos(angle) * radius) / (111 * Math.cos(center.latitude * Math.PI / 180));
-    return { type, point: { latitude: center.latitude + latitudeOffset, longitude: center.longitude + longitudeOffset } };
+function trail(car: FleetPlan) {
+  return Array.from({ length: 9 }, (_, i) => {
+    const phase = (car.phase - i * .025 + 2) % 2;
+    return coords(pointAlong(car.road, 1 - Math.abs(1 - phase)));
   });
 }
 
-export function FleetMap({ center, pickup, destination, driver, vehicle, route, assigned, heat, onReady }: FleetMapProps) {
-  const mapRef = useRef<MapView>(null);
-  const positions = useMemo(() => fleetPositions(center), [center]);
+type Props = {
+  ride: ReturnType<typeof useRide>;
+  prefs: ReturnType<typeof usePreferences>["prefs"];
+  centerKey: number;
+  sheetHeight: number;
+};
+
+export function FleetMap({ ride, prefs, centerKey, sheetHeight }: Props) {
+  const { trip, stage, driverPosition, fleet, activeRoute: route } = ride;
+  const atDestination = stage === "checkout" || stage === "complete";
+  const pickup = atDestination && ride.destination ? ride.destination.coordinate : ride.pickup.coordinate;
+  const waiting = ["search", "assigned", "arrived", "offered", "scheduled"].includes(stage);
+  const approaching = stage === "assigned" || stage === "offered";
+  const destination = approaching || atDestination || ride.ended ? null : ride.destination?.coordinate;
+  const map = useRef<MapHandle>(null);
+  const [ready, setReady] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [span, setSpan] = useState(delta.longitudeDelta);
+  const { top } = useSafeAreaInsets();
 
   useEffect(() => {
-    mapRef.current?.animateToRegion({ ...center, latitudeDelta: DELTA_LAT, longitudeDelta: DELTA_LON }, 650);
-  }, [center]);
-
-  useEffect(() => {
-    if (route.length > 1 && destination) {
-      mapRef.current?.fitToCoordinates(route, { edgePadding: { top: 140, right: 54, bottom: 300, left: 54 }, animated: true });
+    if (!ready || !size.width || !sheetHeight) return;
+    // Fit only when the route or visible area changes. Fleet movement must
+    // never fight a pinch or a pan. The map ends at the top of the ride sheet.
+    const padding = Math.min(Math.round(size.height * .33), Math.round(top + 102));
+    if (route.length > 1) {
+      const points = [...route, pickup];
+      if (destination) points.push(destination);
+      map.current?.fitToCoordinates(points, {
+        edgePadding: { top: padding, bottom: 38, left: 38, right: 38 }, animated: true,
+      });
+    } else {
+      map.current?.animateToRegion({ ...pickup, ...delta }, 450);
     }
-  }, [route, destination]);
+  }, [ready, size, sheetHeight, top, centerKey, pickup, destination, route]);
 
-  const hotspots = useMemo(() => HOTSPOT_OFFSETS.map(([longitudeOffset, latitudeOffset], index) => ({
-    latitude: center.latitude + latitudeOffset,
-    longitude: center.longitude + longitudeOffset,
-    weight: 0.16 + (index % 4) * 0.05,
-  })), [center]);
+  // Prioritize the booking, then nearby vehicles, then demand. Measure
+  // separation in screen units so zooming in reveals the hidden neighbors.
+  const scale = size.width / Math.max(.000001, span);
+  const vertical = scale / Math.max(.1, Math.cos(pickup.latitude * Math.PI / 180));
+  const taken: { point: LatLng; radius: number }[] = [];
+  function reserve(point: LatLng, radius: number) {
+    if (taken.some(other => Math.hypot((other.point.longitude - point.longitude) * scale,
+      (other.point.latitude - point.latitude) * vertical) < other.radius + radius)) return false;
+    taken.push({ point, radius });
+    return true;
+  }
+  if (driverPosition) taken.push({ point: driverPosition, radius: 31 });
+  if (prefs.endpoints && waiting) taken.push({ point: pickup, radius: 39 });
+  if (prefs.endpoints && destination) taken.push({ point: destination, radius: 14 });
+  const visible = fleet.filter(car => car.available && car.id !== ride.assignedVehicleId &&
+    reserve(coords(car.position), car.type === "bus" ? 22 : 17));
+  const groups = prefs.heat ? fleet.flatMap((car, i) => {
+    if (car.road.length < 2 || car.id === ride.assignedVehicleId) return [];
+    // Opposite ends of cached street segments make stable curbside pickup sites.
+    const point = coords(car.road[i % 2 ? 0 : car.road.length - 1]);
+    return reserve(point, 25) ? [{ point, id: car.id, level: i % 3 }] : [];
+  }) : [];
 
-  return <MapView
-    ref={mapRef}
-    style={StyleSheet.absoluteFill}
-    initialRegion={{ ...center, latitudeDelta: DELTA_LAT, longitudeDelta: DELTA_LON }}
-    mapType="standard"
-    customMapStyle={DARK_MAP_STYLE}
-    showsCompass={false}
-    showsScale={false}
-    showsTraffic={false}
-    showsUserLocation={false}
-    onMapReady={onReady}
-    toolbarEnabled={false}
-    loadingEnabled
-  >
-    <Circle center={center} radius={15_000} strokeColor="#06c16755" strokeWidth={1} fillColor="#06c16708" lineDashPattern={[5, 8]} />
-    {heat && hotspots.flatMap((spot, index) => [
-      <Circle key={`heat-wide-${index}`} center={spot} radius={1_450 + (index % 3) * 450} strokeColor="transparent" fillColor={`rgba(255,104,53,${spot.weight * 0.21})`} />,
-      <Circle key={`heat-mid-${index}`} center={spot} radius={850 + (index % 3) * 220} strokeColor="transparent" fillColor={`rgba(255,142,58,${spot.weight * 0.39})`} />,
-      <Circle key={`heat-core-${index}`} center={spot} radius={350 + (index % 3) * 100} strokeColor="#ffd18a77" strokeWidth={1} fillColor={`rgba(255,87,58,${spot.weight * 0.72})`} />,
-    ])}
-    {positions.map(({ type, point }, index) => assigned && index === 0 ? null : <StaticVehicle key={`fleet-${index}`} type={type} point={point} />)}
-    {route.length > 1 && <Polyline coordinates={route} strokeColor="#f1f8f3bb" strokeWidth={8} lineCap="round" lineJoin="round" />}
-    {route.length > 1 && <Polyline coordinates={route} strokeColor={colors.green} strokeWidth={4} lineCap="round" lineJoin="round" />}
-    {destination && <Marker coordinate={destination} tracksViewChanges={false} title="Drop-off" description="Destination">
-      <View style={styles.destinationPin}><View /></View>
-    </Marker>}
-    <Marker coordinate={pickup} tracksViewChanges={false} title="Passenger waiting" description="Pickup point">
-      <View style={styles.passengerMarker}>
-        <View style={styles.passengerHead} />
-        <View style={styles.passengerTorso} />
-        <Text style={styles.passengerYou}>YOU</Text>
-      </View>
-    </Marker>
-    {driver && <Marker coordinate={driver} tracksViewChanges={false} zIndex={10} title={assigned ? "Assigned driver" : "Your vehicle"}>
-      <View style={styles.assignedMarker}>
-        <Image accessibilityLabel={`${vehicle} assigned to this ride`} source={ART[vehicle]} resizeMode="contain" style={styles.assignedVehicle} />
-        <View style={styles.assignedGlow} />
-      </View>
-    </Marker>}
+  return <MapView ref={map} style={[StyleSheet.absoluteFill, { bottom: sheetHeight }]}
+    initialRegion={{ ...pickup, ...delta }}
+    onMapReady={() => setReady(true)}
+    onLayout={({ nativeEvent: { layout: { width, height } } }) =>
+      setSize(old => old.width === width && old.height === height ? old : { width, height })}
+    onRegionChangeComplete={region => setSpan(region.longitudeDelta)}
+    >
+    {prefs.trails && visible.map(car => car.road.length > 1 &&
+      <Polyline key={"trail-"+car.id} strokeColor="#6ee7b780" strokeWidth={2} coordinates={trail(car)}/>)}
+    {prefs.routes && route.length > 1 && <Polyline coordinates={route} strokeColor="#112d24" strokeWidth={7} lineCap="round" lineJoin="round"/>}
+    {prefs.routes && route.length > 1 && <Polyline coordinates={route} strokeColor="#18cf84" strokeWidth={4} lineCap="round" lineJoin="round"/>}
+    {groups.map(({ point, id, level }) => <Marker key={"demand-"+id} coordinate={point}
+      anchor={{ x: .5, y: .6 }} image={demandIcons[level]} zIndex={1}
+      title={["Low demand", "Busy", "High demand"][level]} description="Simulated passengers"/>)}
+    {visible.map(car => <Marker key={car.id} image={fleetIcons[car.type]} title={car.id}
+      coordinate={coords(car.position)} flat rotation={car.heading} anchor={middle} zIndex={5}/>)}
+    {prefs.endpoints && destination && <Marker coordinate={destination} anchor={middle} zIndex={10}
+      image={require("../assets/markers/dropoff.png")} title="Drop-off" description={ride.destination?.title}/>}
+    {prefs.endpoints && waiting && <Marker coordinate={pickup} anchor={feet} zIndex={15}
+      image={require("../assets/markers/pickup.png")} title="Passenger waiting" description={ride.pickup.title}/>}
+    {trip && driverPosition && <DriverMarker key={[trip.id, trip.stage, trip.since, trip.candidate.id].join(":")}
+      trip={trip} offset={ride.clockOffset}/>}
   </MapView>;
 }
-
-const styles = StyleSheet.create({
-  fleetVehicle: { width: 31, height: 28, shadowColor: "#000", shadowOpacity: 0.8, shadowRadius: 3, elevation: 3 },
-  busVehicle: { width: 40, height: 30 },
-  assignedVehicle: { width: 52, height: 45 },
-  assignedMarker: { width: 60, height: 60, alignItems: "center", justifyContent: "center" },
-  assignedGlow: { position: "absolute", width: 46, height: 46, borderWidth: 2, borderColor: colors.green, borderRadius: 23, backgroundColor: "#06c16724", zIndex: -1 },
-  passengerMarker: { width: 50, height: 61, alignItems: "center", justifyContent: "flex-start", paddingTop: 4 },
-  passengerHead: { width: 11, height: 11, borderRadius: 6, backgroundColor: "#fff", borderWidth: 1.5, borderColor: "#123521" },
-  passengerTorso: { width: 7, height: 18, marginTop: -1, borderRadius: 4, backgroundColor: colors.green, borderColor: "#fff", borderWidth: 1 },
-  passengerYou: { marginTop: 2, overflow: "hidden", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "#111e", color: colors.text, fontSize: 7, fontWeight: "800", letterSpacing: 0.7 },
-  destinationPin: { width: 18, height: 18, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff", borderRadius: 9, backgroundColor: colors.red },
-});

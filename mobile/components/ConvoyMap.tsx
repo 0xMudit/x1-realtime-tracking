@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import MapView, { Marker, Polyline, type MapHandle } from "./MapSurface";
 import { describe, type Board, type Fix } from "../../shared/convoy";
 import { ui, mint } from "./ConvoyControls";
 
 const coords = (f: Fix) => ({ latitude: f.lat, longitude: f.lng });
 export function ConvoyMap({ board, viewer }: { board: Board; viewer: boolean }) {
-  const map = useRef<MapView>(null);
+  const map = useRef<MapHandle>(null);
   const pinned = board.people.flatMap((p) => (p.fix ? [{ ...p, fix: p.fix }] : []));
   const pins = pinned.map((p) => coords(p.fix));
   if (board.stop?.fix) pins.push(coords(board.stop.fix));
@@ -47,7 +47,6 @@ export function ConvoyMap({ board, viewer }: { board: Board; viewer: boolean }) 
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
-        userInterfaceStyle="dark"
         onMapReady={fit}
         initialRegion={{ ...pins[0], latitudeDelta: 0.04, longitudeDelta: 0.04 }}
       >

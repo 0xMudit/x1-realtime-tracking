@@ -5,7 +5,7 @@ export const colors = {
   line: "#303632",
   text: "#f4f6f4",
   muted: "#9ba39e",
-  green: "#06c167",
+  green: "#40e597",
   greenSoft: "#173e29",
   red: "#f05b51",
   amber: "#f0ad45",

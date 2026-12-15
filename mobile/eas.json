@@ -1,0 +1,16 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "play-internal": {
+      "distribution": "store",
+      "environment": "preview",
+      "android": { "buildType": "app-bundle" },
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "play-internal": {
+      "android": { "track": "internal", "releaseStatus": "draft" }
+    }
+  }
+}

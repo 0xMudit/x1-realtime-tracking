@@ -18,10 +18,11 @@ export type Journey = Omit<Plan, "candidates"> & {
   closure?:Point; pendingReceipt?:Journey["payment"];
   predictedEnd?:number; actualEnd?:number;
   dispatch?: "redis" | "local";
-  payment?: {provider:"stripe-test"|"x1-sandbox"; status:"paid"|"refunded"|"refund-pending"; reference:string; amount:number; updated:number};
+  payment?: {provider:"stripe-test"|"x1-sandbox"|"x1-wallet"; status:"paid"|"refunded"|"refund-pending"; reference:string; amount:number; updated:number};
   checkedIn: boolean; rating?: number; review?: string; attempts: number;
 };
 export type Snapshot = Journey & {
+  walletBalance?: number; walletPending?: boolean; walletKey?: string;
   access: Access; pin?: string; invites?: { driver: string; viewer: string };
   serverTime: number; warning?: string; stripeAvailable?: boolean; receiptPending?:boolean; paymentPending?: boolean;
 };
