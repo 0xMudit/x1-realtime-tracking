@@ -69,6 +69,10 @@ export default function LibreSurface({
       <Map
         key={attempt}
         style={StyleSheet.absoluteFill}
+        // TextureView is more compatible across Android GPU drivers than the
+        // default GLSurfaceView, especially when the map is layered beneath
+        // React Native sheets and controls.
+        androidView="texture"
         mapStyle={styleURL}
         touchRotate={false}
         touchPitch={false}
