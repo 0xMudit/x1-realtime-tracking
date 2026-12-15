@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { divIcon, LatLngBounds, LatLngExpression } from "leaflet";
-import { ChevronDown, Circle, LocateFixed, LoaderCircle, MapPin, Waypoints } from "lucide-react";
-import { Circle as RadiusCircle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { ChevronDown, LocateFixed, LoaderCircle, MapPin } from "lucide-react";
+import { MapContainer, Marker, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import profiles from "./fleet-profiles.json";
@@ -106,10 +106,6 @@ export function TripMap() {
   const [speedFactor, setSpeedFactor] = useState(2);
   const [selectedId, setSelectedId] = useState("BIKE-05");
   const [expanded, setExpanded] = useState(false);
-  const [showRoutes, setShowRoutes] = useState(true);
-  const [showEnds, setShowEnds] = useState(true);
-  const [showTrail, setShowTrail] = useState(true);
-  const [showHeat, setShowHeat] = useState(true);
   const [follow, setFollow] = useState(false);
   const [history, setHistory] = useState<Record<string, [number, number][]>>({});
   const historyRef = useRef<Record<string, [number, number][]>>({});
@@ -236,26 +232,16 @@ export function TripMap() {
     return [{ ...profile, route, position: position.point, heading: position.heading, speed, progress, trip: trip + 1, sequence: Math.floor(elapsed) + seed(profile.id) % 97 + 1, history: history[profile.id] ?? [], eventAt: occurred, direction }];
   }), [elapsed, history, clock.now, activeRoutes, activeProfiles, dispatch]);
   const selected = fleet.find((v) => v.id === selectedId);
-  const activeRoute = selected ? (selected.direction === 1 ? selected.route.coordinates : [...selected.route.coordinates].reverse()).map(([lon, lat]) => [lat, lon] as [number, number]) : [];
   const activeOrigin = selected ? selected.direction === 1 ? selected.origin : selected.destination : "";
   const activeDestination = selected ? selected.direction === 1 ? selected.destination : selected.origin : "";
-  const activeOriginPoint = selected ? selected.direction === 1 ? selected.route.origin : selected.route.destination : undefined;
-  const activeDestinationPoint = selected ? selected.direction === 1 ? selected.route.destination : selected.route.origin : undefined;
 
   return <div className="trip-map-shell">
-    <MapContainer center={[areaCenter[1], areaCenter[0]]} zoom={12} scrollWheelZoom className="trip-leaflet-map" zoomControl>
+    <MapContainer center={[areaCenter[1], areaCenter[0]]} zoom={12} scrollWheelZoom className="trip-leaflet-map carto-tiles" zoomControl>
       <ResizeMap />
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions/" target="_blank" rel="noreferrer">CARTO</a>' url="https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png" maxZoom={19} />
       <FitFleet points={allPoints} />
       <FollowVehicle vehicle={selected} enabled={follow} />
-      <RadiusCircle center={[areaCenter[1], areaCenter[0]]} radius={15_000} pathOptions={{ color: "#06c167", weight: 1, opacity: 0.48, fillColor: "#06c167", fillOpacity: 0.025, dashArray: "5 7" }} />
-      {dispatch?.assignedIds.length ? <RadiusCircle center={[dispatch.pickup[1], dispatch.pickup[0]]} radius={2_000} pathOptions={{ color: "#f2b84b", weight: 1, opacity: 0.8, fillColor: "#f2b84b", fillOpacity: 0.035, dashArray: "4 6" }} /> : null}
       {currentPickup && <Marker position={[currentPickup[1], currentPickup[0]]} icon={locationPinIcon}><Tooltip>Your location · pickup point</Tooltip></Marker>}
-      {showHeat && fleet.map((v) => <CircleMarker key={`heat-${v.id}`} center={[v.position[1], v.position[0]]} radius={18} pathOptions={{ color: "#06c167", fillColor: "#06c167", fillOpacity: 0.11, weight: 1, opacity: 0.2 }} />)}
-      {showTrail && fleet.map((v) => v.history.length > 1 && <Polyline key={`trail-${v.id}`} positions={v.history.map(([lon, lat]) => [lat, lon] as [number, number])} pathOptions={{ color: kindMeta[v.type].color, weight: 2, opacity: 0.4, dashArray: "3 5" }} />)}
-      {showRoutes && selected && <Polyline positions={activeRoute} pathOptions={{ color: kindMeta[selected.type].color, weight: 4, opacity: 0.9 }} />}
-      {showEnds && selected && activeOriginPoint && activeDestinationPoint && <><CircleMarker center={[activeOriginPoint[1], activeOriginPoint[0]]} radius={6} pathOptions={{ color: "#fff", fillColor: "#06c167", fillOpacity: 1 }}><Tooltip>Origin · {activeOrigin}</Tooltip></CircleMarker><CircleMarker center={[activeDestinationPoint[1], activeDestinationPoint[0]]} radius={6} pathOptions={{ color: "#fff", fillColor: "#f87171", fillOpacity: 1 }}><Tooltip>Destination · {activeDestination}</Tooltip></CircleMarker></>}
-      {dispatch?.assignedIds.length ? <><CircleMarker center={[dispatch.pickup[1], dispatch.pickup[0]]} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#06c167", fillOpacity: 1 }}><Tooltip>Customer pickup · {pickupText || city}</Tooltip></CircleMarker><CircleMarker center={[dispatch.destination[1], dispatch.destination[0]]} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1 }}><Tooltip>Customer destination · {destinationText}</Tooltip></CircleMarker></> : !currentPickup ? <CircleMarker center={[areaCenter[1], areaCenter[0]]} radius={7} pathOptions={{ color: "#fff", weight: 2, fillColor: "#3b82f6", fillOpacity: 1 }}><Tooltip>Fleet service area · {city}</Tooltip></CircleMarker> : null}
       {fleet.map((v) => <Marker key={v.id} position={[v.position[1], v.position[0]]} icon={iconFor(v.type, v.heading, selectedId === v.id || Boolean(dispatch?.assignedIds.includes(v.id)))} zIndexOffset={selectedId === v.id ? 1000 : 0} eventHandlers={{ click: () => { setSelectedId(v.id); setExpanded(true); } }}>
         <Tooltip direction="top" offset={[0, -20]}><strong>{kindMeta[v.type].label} · {v.id}</strong>{dispatch?.assignedIds.includes(v.id) && <><br />Customer assigned · approaching pickup</>}<br />{v.driver} · {v.area}<br />{v.speed} km/h · seq {v.sequence}</Tooltip>
       </Marker>)}
@@ -338,7 +324,7 @@ export function TripMap() {
         <p className="service-request-note">Leave both trip points blank for a 30 vehicle service area. Add pickup and destination to assign 2 autos, 1 bike, 3 cabs, and 1 bus within 2 km. Locations are sent to Photon and OSRM demo services for search and routing.</p>
         <button className="service-request-submit" disabled={locationBusy}>{locationBusy ? <><LoaderCircle size={14} className="spin" /> Finding places and building routes…</> : "Update map and find vehicles"}</button>
       </form>}
-      <div className="fleet-map-buttons"><button className={showRoutes ? "active" : ""} onClick={() => setShowRoutes((v) => !v)}><Waypoints size={13} /> Route</button><button className={showTrail ? "active" : ""} onClick={() => setShowTrail((v) => !v)}><Circle size={13} /> Trails</button><button className={showHeat ? "active" : ""} onClick={() => setShowHeat((v) => !v)}>Density</button><button className={showEnds ? "active" : ""} onClick={() => setShowEnds((v) => !v)}>Endpoints</button><button className={follow ? "active" : ""} onClick={() => setFollow((v) => !v)}><LocateFixed size={13} /> Follow</button><select aria-label="Simulation speed" value={speedFactor} onChange={(e) => setSpeedFactor(Number(e.target.value))}><option value={1}>1× speed</option><option value={2}>2× speed</option><option value={5}>5× speed</option><option value={10}>10× speed</option></select></div>
+      <div className="fleet-map-buttons"><button className={follow ? "active" : ""} onClick={() => setFollow((v) => !v)}><LocateFixed size={13} /> Follow</button><select aria-label="Simulation speed" value={speedFactor} onChange={(e) => setSpeedFactor(Number(e.target.value))}><option value={1}>1× speed</option><option value={2}>2× speed</option><option value={5}>5× speed</option><option value={10}>10× speed</option></select></div>
         <div className="inspector-grid"><span>Type<strong>{kindMeta[selected.type].label}</strong></span><span>Availability<strong>{dispatch?.assignedIds.includes(selected.id) ? "Assigned · en route" : "Available"}</strong></span><span>Passengers<strong>{selected.passengers}</strong></span><span>Speed<strong>{selected.speed} km/h</strong></span><span>Nominal<strong>{selected.nominalSpeedKmh} km/h</strong></span><span>Heading<strong>{Math.round(selected.heading)}°</strong></span><span>Progress<strong>{Math.round(selected.progress * 100)}%</strong></span><span>Position<strong>{selected.position[1].toFixed(5)}, {selected.position[0].toFixed(5)}</strong></span><span>Sequence<strong>{selected.sequence}</strong></span><span>Trip<strong>{selected.trip}</strong></span><span>Distance travelled<strong>{(selected.progress * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>Distance left<strong>{((1 - selected.progress) * selected.route.distanceMeters / 1000).toFixed(1)} km</strong></span><span>ETA · nominal<strong>{Math.ceil((1 - selected.progress) * selected.route.distanceMeters / (selected.nominalSpeedKmh / 3.6) / 60)} min</strong></span><span>Event age<strong>≤ 250 ms · browser clock</strong></span></div><div className="inspector-history"><strong>Recent synthetic fixes</strong>{selected.history.slice(-4).reverse().map(([lon, lat], index) => <span key={`${selected.id}-${index}`}>{lat.toFixed(5)}, {lon.toFixed(5)}</span>)}</div><div className="inspector-route"><span>{activeOrigin}</span><b>→</b><span>{activeDestination}</span></div><div className="inspector-foot">Event {selected.eventAt} · sequence {selected.sequence} · route {(selected.route.distanceMeters / 1000).toFixed(1)} km · {selected.route.source}</div>
       </div>
     </aside>}
