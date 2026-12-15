@@ -23,7 +23,7 @@ export class Feed {
 }
 export async function exercise(which:Exercise){
   const feed=new Feed(),ledger=new SandboxLedger();
-  feed.write(1,0);
+  if(which!=="10,000 requests")feed.write(1,0);
   const lines:string[]=[];
   let hits=0,lookups=0,lag=0,now=0;
   const start=performance.now();

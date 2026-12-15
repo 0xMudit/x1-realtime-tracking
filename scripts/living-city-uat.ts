@@ -50,7 +50,7 @@ engine.reconcile(["CAB-01"]);
 assert(engine.claim(["CAB-02"]));
 engine.reconcile(["CAB-01"]);
 const phases=new Set<string>(),kinds=new Set<string>();
-let lost=false,shared=false;
+let lost=false,shared=false,reposition=false,breakSeen=false,hub=false,charging=false;
 for(const mode of Object.keys(scenarios) as Scenario[]){
   engine.change(mode);
   for(let t=0;t<260;t++){
@@ -67,6 +67,11 @@ for(const mode of Object.keys(scenarios) as Scenario[]){
     assert(frame.events.length<=30);
     for(const actor of frame.actors){
       phases.add(actor.phase);
+      reposition ||= !!actor.movingTo;
+      breakSeen ||= actor.reason==="Lunch";
+      charging ||= actor.reason==="Charging";
+      assert(actor.energy>=0 && actor.energy<=100 && actor.cost>=0);
+      hub ||= !!frame.queuePoint;
       if(actor.stale) lost=true;
       if(actor.riders.length>1) shared=true;
       if(actor.phase==="ride") kinds.add(actor.car.type);
@@ -76,6 +81,10 @@ for(const mode of Object.keys(scenarios) as Scenario[]){
   }
 }
 assert.equal(kinds.size,4);
+assert(hub && reposition && breakSeen && charging);
+assert(engine.snapshot().forecast.some(f=>f.expected>0 && f.factor>=1));
+assert.equal(engine.snapshot().actors.reduce((s,a)=>s+a.gross,0),engine.snapshot().earned);
+console.log("PASS forecast, repositioning, hub, lunch, charging and driver payouts");
 assert(shared && lost);
 for(const phase of ["free","pickup","boarding","ride","payment","retry","held","offline"]) assert(phases.has(phase),phase);
 const final=engine.snapshot();

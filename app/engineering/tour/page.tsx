@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {useEffect,useState} from "react";
 import {Activity,ArrowLeft,Pause,Play,RotateCcw} from "lucide-react";
 import {buildTour,chapters,nodes,links,pickup,drop} from "@/shared/tour";
@@ -60,7 +61,7 @@ export default function Tour(){
   const chapter=chapters.filter(([start])=>time>=start).length-1;
   function restart(){setRun(buildTour());setTime(0);setPlay(true);}
   return <main className="room"><div className="room-inner">
-    <header><a href="/"><ArrowLeft/> Ride demo</a><a href="/engineering">Control room <Activity/></a></header>
+    <header><Link href="/"><ArrowLeft/> Ride demo</Link><a href="/engineering">Control room <Activity/></a></header>
     <div className="eyeline">X1 IN ACTION / DELHI · GUIDED SIMULATION</div>
     <h1>One ride, eight decisions</h1>
     {run && <div className="tray tour-grid">

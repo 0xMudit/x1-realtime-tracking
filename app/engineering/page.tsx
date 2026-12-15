@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {useEffect,useState} from "react";
 import {Activity,ArrowLeft,ArrowUpRight,Play} from "lucide-react";
 import {cases,exercise,type Exercise} from "@/shared/experiments";
@@ -37,7 +38,7 @@ export default function Engineering(){
   ];
   const max=Math.max(1,...(data?.bars??[]));
   return <main className="room"><div className="room-inner">
-    <header><a href="/"><ArrowLeft/> Ride demo</a><a className="primary" href="/engineering/tour"><Play/> Watch X1 in action</a></header>
+    <header><Link href="/"><ArrowLeft/> Ride demo</Link><a className="primary" href="/engineering/tour"><Play/> Watch X1 in action</a></header>
     <label className="eyeline"><Activity/> ENGINEERING / X1 KASHMIR</label>
     <h1>Control room</h1>
     <p>Book a ride in another tab to produce traffic. Each sample covers one API instance and the preceding 60 seconds.</p>

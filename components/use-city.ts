@@ -9,6 +9,8 @@ import type {RoutedVehicle} from "./demo-fleet";
 
 export type CityPlayback={frame:Frame;stamp:number;rate:number};
 export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,pickup:Point,choice?:string) {
+  const sim=useRef<LivingCity|null>(null);
+  const claims=useRef<string[]>([]);
   const cell=district(pickup);
   const [board,setBoard]=useState<{cell:string;held:string[];offset:number}>();
   const others=useRef<string[]>([]);
@@ -35,8 +37,6 @@ export function useCity(fleet:RoutedVehicle[],ready:boolean,trip:Snapshot|null,p
     void poll();
     return ()=>{stopped=true;clearTimeout(timer);};
   },[cell,ready,trip?.stage]);
-  const sim=useRef<LivingCity|null>(null);
-  const claims=useRef<string[]>([]);
   const previous=useRef("");
   const [live,setLive]=useState<CityPlayback>();
   const [speed,setSpeed]=useState(1);
