@@ -1,6 +1,6 @@
 "use client";
 
-import { DomEvent, divIcon, icon, latLng } from "leaflet";
+import { DomEvent, divIcon, latLng } from "leaflet";
 import { LocateFixed, Route } from "lucide-react";
 import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -19,13 +19,32 @@ const TILE_ATTRIBUTION = CARTO_KEY
   ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions/" target="_blank" rel="noreferrer">CARTO</a>'
   : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>';
 
-const passengerIcon = icon({
+const passengerIcon=divIcon({
   className:"demo-passenger-marker",
-  iconUrl:"/vehicles/waiting-passenger.svg",
-  iconSize:[26,38],
-  iconAnchor:[13,35],
-  tooltipAnchor:[0,-32],
+  html:'<span class="pickup-beacon"></span><span class="rider-figure hail"></span>',
+  iconSize:[32,44],iconAnchor:[16,41],tooltipAnchor:[0,-39],
 });
+
+const poses=["phone","bag","pack"];
+const passengerIcons=new Map<string,ReturnType<typeof divIcon>>();
+function waitingIcon(id:number,count:number,size:number) {
+  const pose=id%poses.length;
+  const key=[pose,count,size].join("/");
+  const previous=passengerIcons.get(key);
+  if(previous) return previous;
+  const crowd=count>1;
+  const width=Math.round(size*(crowd?1.52:1));
+  const height=Math.round(size*88/64);
+  const second=crowd?'<span class="rider-figure companion '+poses[(pose+1)%poses.length]+'"></span>':"";
+  const badge=count>2?'<span class="rider-count">'+count+'</span>':"";
+  const marker=divIcon({
+    className:"waiting-agent"+(crowd?" rider-group":""),
+    html:second+'<span class="rider-figure '+poses[pose]+'"></span>'+badge,
+    iconSize:[width,height],iconAnchor:[width/2,height-2],tooltipAnchor:[0,2-height],
+  });
+  passengerIcons.set(key,marker);
+  return marker;
+}
 
 // Mount only while riding. The marker renderer supplies the exact on-road
 // position, including on a restored trip or immediately after a reroute.
@@ -101,9 +120,7 @@ function Camera({route,city,...motion}:Motion & {route:Point[];city:boolean}) {
   return <RoadMarkers {...motion} nearbyOnly={!city && !chosen && !motion.trip && !route.length && !exploring}/>;
 }
 
-const waitingIcon=icon({iconUrl:"/vehicles/waiting-passenger.svg",iconSize:[14,21],iconAnchor:[7,19],
-  className:"waiting-agent"});
-function StreetActivity({frame,heat,inspect}:{frame:Frame;heat:boolean;inspect?:string}){
+function StreetActivity({frame,heat,inspect,pickup}:{frame:Frame;heat:boolean;inspect?:string;pickup?:Point}){
   const map=useMap();
   const focus=frame.actors.find(a=>a.car.id===inspect);
   const [zoom,setZoom]=useState(map.getZoom());
@@ -122,26 +139,31 @@ function StreetActivity({frame,heat,inspect}:{frame:Frame;heat:boolean;inspect?:
   },[map,focus]);
   // Aggregate waiting orders by screen distance. Heat and roadside figures
   // come from the same requests that dispatch sees on these streets.
-  const groups:{point:Point;id:number;count:number}[]=[];
+  const size=zoom<11.5?16:zoom<14?20:24;
+  const groups:{point:Point;id:number;count:number;pixel:ReturnType<typeof map.project>}[]=[];
+  const origin=pickup && map.project(pickup,zoom);
   for(const w of frame.waiting){
-    const p=map.project(w.point,zoom);
-    const match=groups.find(g=>map.project(g.point,zoom).distanceTo(p)<24);
+    const pixel=map.project(w.point,zoom);
+    const match=groups.find(g=>g.pixel.distanceTo(pixel)<size*1.65);
     if(match) match.count+=w.count;
-    else groups.push({...w});
+    else groups.push({...w,pixel});
   }
   return <>
     {groups.map(g=><Fragment key={g.id}>
       {heat && <CircleMarker center={g.point} radius={Math.min(40,17+5*g.count)} interactive={false}
         pathOptions={{weight:0,fillColor:g.count>=3?"#ff553e":"#ffb547",fillOpacity:Math.min(.32,.09+g.count*.04)}}/>}
-      <Marker position={g.point} icon={waitingIcon} keyboard={false} zIndexOffset={-500}>
+      {(!origin || origin.distanceTo(g.pixel)>36) &&
+      <Marker key={g.count} position={g.point} icon={waitingIcon(g.id,g.count,size)} keyboard={false} zIndexOffset={-500}
+        title={g.count>1?g.count+" waiting passengers":riderName(g.id)+" · waiting"}>
         <Tooltip>{g.count>1?g.count+" waiting passengers":riderName(g.id)+" · waiting"}</Tooltip>
-      </Marker>
+      </Marker>}
     </Fragment>)}
     {focus?.destination && <CircleMarker center={focus.destination} radius={7} pathOptions={{color:"#fff",fillColor:"#ff7354",fillOpacity:1}}><Tooltip>Drop-off</Tooltip></CircleMarker>}
   </>;
 }
 
 export function DemoMap({ playback:cityFrame,inspect,onInspect,city,choice,choose,approach,replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
+  const showPickup=!["ride","checkout","complete"].includes(stage);
   const playback=trip && stage==="complete" && replay!==undefined ? roadPose(trip.road.points,replay) : null;
   return <MapContainer center={pickup} zoom={14} zoomSnap={0.25} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
     {stage==="ride" && trip
@@ -154,12 +176,12 @@ export function DemoMap({ playback:cityFrame,inspect,onInspect,city,choice,choos
       iconSize:[36,46],className:"replay-marker",
       html:`<img alt="" src="/vehicles/${trip.kind}-3d.webp" style="transform:rotate(${playback.heading}deg)" />`
     })}/>}
-    {cityFrame && !playback && <StreetActivity frame={cityFrame.frame} heat={showHeat} inspect={inspect}/>}
+    {cityFrame && !playback && <StreetActivity frame={cityFrame.frame} pickup={showPickup?pickup:undefined} heat={showHeat} inspect={inspect}/>}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}
-    {!["ride","checkout","complete"].includes(stage) &&
-      <Marker position={pickup} icon={passengerIcon} alt="Passenger waiting at pickup" zIndexOffset={900}>
+    {showPickup &&
+      <Marker position={pickup} icon={passengerIcon} title="Passenger waiting at pickup" zIndexOffset={900}>
         <Tooltip direction="top">{stage==="arrived" ? "Driver at pickup" : "Passenger waiting"} · {pickupLabel}</Tooltip>
       </Marker>}
   </MapContainer>;

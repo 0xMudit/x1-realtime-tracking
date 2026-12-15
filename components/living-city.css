@@ -41,7 +41,46 @@
 .city-console input {width:100%;accent-color:#62e19b}
 .city-focus {border:1px solid #334b3f;border-radius:15px;padding:14px;background:#142119;font-size:13px}
 .scenario-list {grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
-.demo-leaflet-map .waiting-agent {filter:drop-shadow(0 1px 3px #000);opacity:.88}
+/* The marker anchor stays at the feet while Leaflet positions its outer div. */
+.demo-leaflet-map .rider-figure {
+  display:block;position:absolute;inset:0;pointer-events:none;
+  background:url("/vehicles/passengers.svg") 0 0/400% 100% no-repeat;
+  filter:drop-shadow(0 1px 1.5px #000e) drop-shadow(0 2px 3px #0006);
+}
+.demo-leaflet-map .rider-figure.phone {background-position:33.333333% 0}
+.demo-leaflet-map .rider-figure.bag {background-position:66.666667% 0}
+.demo-leaflet-map .rider-figure.pack {background-position:100% 0}
+.rider-group .rider-figure {width:66%}
+.rider-group .companion {left:auto;right:0;transform:translateY(-5%) scale(.93)}
+.rider-count {
+  position:absolute;top:-6px;right:-7px;display:grid;place-items:center;
+  min-width:15px;height:15px;padding:0 3px;border-radius:8px;
+  font:600 10px/1 system-ui;color:white;background:#19211f;border:1px solid #a2b4ac;
+  box-shadow:0 1px 3px #0009;pointer-events:none;
+}
+.demo-leaflet-map .demo-passenger-marker {overflow:visible}
+.pickup-beacon,.pickup-beacon::before {
+  position:absolute;border-radius:50%;pointer-events:none;
+}
+.pickup-beacon {
+  left:1px;bottom:-2px;width:30px;height:12px;border:1.5px solid #82ffd1;
+  background:#008557bc;box-shadow:0 0 9px #00ef9a91,0 2px 5px #000a;
+}
+.pickup-beacon::before {
+  content:"";inset:-1px;border:1px solid #68ffc2;
+  animation:pickup-beacon 2.8s ease-out infinite;
+}
+@keyframes pickup-beacon {
+  0% {transform:scale(.95);opacity:0}
+  20% {opacity:.85}
+  90%,100% {transform:scale(1.85);opacity:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  .pickup-beacon::before {animation:none}
+}
+@media(max-width:600px) {
+  .demo-passenger-marker .rider-figure {transform:scale(.9);transform-origin:50% 93%}
+}
 .demo-leaflet-map img.road-vehicle:is([data-mode=pickup],[data-mode=boarding]) {filter:drop-shadow(0 0 4px #2ab4ff) drop-shadow(0 0 2px #388aff)}
 .demo-leaflet-map img.road-vehicle[data-mode=ride] {filter:drop-shadow(0 0 4px #ffb437)}
 .demo-leaflet-map img.road-vehicle:is([data-mode=payment],[data-mode=retry]) {filter:drop-shadow(0 0 5px #ce88ff)}

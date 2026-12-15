@@ -128,7 +128,11 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
         if (stage==="ride") state.current.onRidePosition?.(pose.position);
         paint(candidate.id,kind,driver+" · "+candidate.id,pose.position,pose.heading,true);
       }
-      if (!selected || selected.stage==="offered" || selected.stage==="assigned") taken.push(project(pickup));
+      if (!selected || selected.stage==="offered" || selected.stage==="assigned") {
+        // Leave room for the person above the pickup coordinate as well as the pin.
+        const pin=project(pickup);
+        taken.push(pin,pin.subtract([0,24]));
+      }
       if(choice && !trip) paint(choice.id,choice.type,choice.driver+" · "+choice.id,choice.position,choice.heading,true);
       const moving=playback && fleet.length?playback.frame.actors.map(a=>actorPose(a,elapsed)):movingFleet(fleet,Math.max(0,now-epoch)/1000);
       if(choose) moving.sort((a,b)=>Number(free(b.id,actors.get(b.id)))-Number(free(a.id,actors.get(a.id))));
