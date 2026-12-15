@@ -35,4 +35,25 @@ Compose credentials, plaintext Kafka and unencrypted database defaults are for l
 
 Use `docker compose stop` to stop the dedicated services while retaining data. The benchmark creates new trip IDs on each run. Plan a retention policy before continuous use.
 
+## How does the hosted demo run?
+
+The public repository deploys the `platform` directory to Render as one Node 24 web service. Use `npm ci --omit=dev`, `npm run host` and the health path `/healthz`. The guest website runs separately on Vercel. Render's public Git URL deployment requires manual redeployment after platform changes.
+
+1. Create the Aiven Kafka topic `x1.location.v1` with two partitions. Set `KAFKA_MANAGED=true`, `KAFKA_TLS=true`, the SASL endpoint in `KAFKA_BROKERS`, and `KAFKA_USERNAME`, `KAFKA_PASSWORD` and `KAFKA_CA`. The CA accepts PEM with escaped newlines.
+2. Set `DATABASE_URL` to the Neon TLS connection and `REDIS_URL` to an Upstash rediss URL. The worker initializes its own tables.
+3. Set the same random server-only `X1_GATEWAY_TOKEN` on Render and Vercel. Use at least 32 random bytes. Set `X1_GATEWAY_URL` to the HTTPS service origin on Vercel. Configure the web cache with `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Keep private Blob storage connected for reservations.
+4. Deploy both services and open the ride demo. The worker runs cleanup every 15 minutes while awake. It prunes event history older than six hours and latest snapshots older than one day. Kafka retention is separate.
+
+The [free Render service](https://render.com/docs/free) can sleep. Availability and usage limits apply to [Aiven Kafka](https://aiven.io/docs/products/kafka/free-tier/kafka-free-tier), Neon and Upstash. A sleeping gateway may miss the first export. Keep the map open for the next checkpoint. The public health endpoint only confirms the server started. Check actual event delivery before claiming recovery.
+
+## How do I verify a hosted installation?
+
+Run from the repo root after installing the root and platform packages. Supply only `DATABASE_URL`, `X1_GATEWAY_URL` and `X1_GATEWAY_TOKEN` through a private environment. Use your own trusted gateway and web origin.
+
+```sh
+node platform/hosted-uat.mjs https://x1-kashmir.vercel.app
+```
+
+This writes two distinct synthetic test events under a random trip ID, replays one of them and checks a real web checkpoint against PostgreSQL. Rows expire through normal cleanup. It also verifies bearer authentication, validation, cache reads, SSE and shared metrics. Run outage and throughput tests only on the local Compose stack.
+
 [Architecture and failure behavior](../docs/architecture/STREAMING.md)

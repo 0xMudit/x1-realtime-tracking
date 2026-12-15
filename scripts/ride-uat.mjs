@@ -71,7 +71,7 @@ assert.equal(t.fare,fare);
 assert.deepEqual(t.destination,stop);
 console.log("PASS reassignment, stale action, shared state, check-in, PIN, reroute and fare lock");
 const payment = waitStage(t,token,30500);
-const delayed=await create({candidates:[{...candidates[0],id:"CAB-05"}],departure:Date.now()+8000,stops:[stop],road:{...plan.road,points:[pickup.point,stop.point,destination.point]}});
+const delayed=await create({candidates:[{...candidates[0],id:"CAB-05"}],departure:t.serverTime+8000,stops:[stop],road:{...plan.road,points:[pickup.point,stop.point,destination.point]}});
 assert.equal(delayed.stage,"scheduled");
 const timed=local ? await create({candidates:candidates.map((c,i)=>({...c,id:"CAB-0"+(i===0?4:3)}))}) : null;
 const exhausted=await create({candidates:[candidates[1]]});
@@ -96,11 +96,19 @@ if(local){
   times.sort((a,b)=>a-b);
   console.log("Local read benchmark · 8 clients, 200 reads",JSON.stringify({rps:Math.round(200000/(performance.now()-start)),p50:times[99].toFixed(1),p95:times[189].toFixed(1)}));
 }
-await sleep(Math.max(0,delayed.departure-Date.now()+250));
-const due=await read(delayed,delayed.token);
-assert.equal(due.stage,"offered");
-assert.equal(due.stops.length,1);
-await action(due,delayed.token,"cancel");
+// Compare the deadline with the API clock. The runner can be ahead of it.
+let due=await read(delayed,delayed.token);
+try{
+  if(due.stage==="scheduled" && due.serverTime<due.departure){
+    await sleep(due.departure-due.serverTime+250);
+    due=await read(delayed,delayed.token);
+  }
+  assert.equal(due.stage,"offered");
+  assert.equal(due.since,delayed.departure);
+  assert.equal(due.stops.length,1);
+}finally{
+  if(["scheduled","offered"].includes(due.stage))await action(due,delayed.token,"cancel");
+}
 t=await payment;
 assert.equal(t.stage,"checkout");
 const paid=await action(t,token,"checkout");

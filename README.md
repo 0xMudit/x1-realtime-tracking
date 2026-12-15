@@ -20,6 +20,12 @@ City traffic starts at **1×**. Book a cab, auto, bike or bus. Your driver arriv
 
 > **Project status:** This is a learning and portfolio project, not a production ride service. Vehicle positions and ride activity are synthetic. The Go API is a single-process prototype with in-memory state. Capacity charts are arithmetic planning estimates, not benchmark results; X1 makes no one-million-request or production-scale claim.
 
+## Can I see a real event move through the system?
+
+Open the [ride map](https://x1-kashmir.vercel.app/) and the [Control Room](https://x1-kashmir.vercel.app/engineering) side by side. The map drives synthetic fleet checkpoints. A Render gateway sends them through Aiven Kafka. A worker records history in Neon PostgreSQL and publishes the newest position through Upstash Redis. Watch the latest fix age reset as batches arrive. A sleeping gateway takes time to wake.
+
+The [hosted verification](platform/hosted-uat.mjs) matched **100 vehicle fixes** to one web checkpoint. A separate booking test measured completed requests across **three reporting instances**. See [how to reproduce the checks](platform/README.md#how-do-i-verify-a-hosted-installation) and [what the numbers mean](docs/architecture/STREAMING.md).
+
 ## What can I try?
 
 | Experience | What you can explore | Important boundary |

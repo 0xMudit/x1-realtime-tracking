@@ -13,20 +13,23 @@ flowchart TD
   D[H3 city API] -->|Road network and simulation checkpoint| C
   D -->|Occupancy SSE and city snapshots| A
   E[OSRM and Photon] --> D
-  D -. Synthetic GPS batch .-> F[Optional Node gateway]
+  D -. Synthetic GPS batch .-> F[Render Node gateway]
   B -. Lifecycle without visitor coordinates .-> F
-  F -->|Trip key| G[Kafka x1.location.v1]
+  F -->|Trip key| G[Aiven Kafka x1.location.v1]
   G --> H[Projection worker]
-  H -->|Event history and high water mark| I[(PostgreSQL)]
-  H -->|Atomic sequence check| J[(Redis)]
+  H -->|Event history and high water mark| I[(Neon PostgreSQL)]
+  H -->|Atomic sequence check| J[(Upstash Redis)]
   J -->|Pub/Sub| K[Gateway subscribers]
   K -->|SSE| L[Tracking clients]
   I -->|Recovery snapshot| K
   I --> M[Pipeline metrics]
   M --> N[Engineering Control Room]
+  B -->|Completed handler samples| J
+  D -->|Availability samples| J
+  J -->|Rolling web metrics| N
 ```
 
-The hosted demo uses private Vercel Blob for shared records. A local Next.js process defaults to in-memory records. The independent streaming services run in the [local stack](../../platform/compose.yaml). Hosted ingestion requires a reachable gateway. A disconnected panel shows its status without generating sample numbers.
+The hosted demo uses private Vercel Blob for shared records. A local Next.js process defaults to in-memory records. Render runs the HTTP gateway and Kafka consumer in one free Node service. The web tier exports batches after responding and reads aggregate pipeline metrics through the authenticated gateway. The browser still uses the city API for reservations. A gateway cold start can delay telemetry or lose a batch while rides continue. The [local stack](../../platform/compose.yaml) supports outage and load tests without affecting the demo.
 
 ## How do visitors share one simulation?
 
@@ -51,17 +54,21 @@ The desktop and mobile ride panel can collapse independently from navigation. Hi
 | Slow SSE consumer | Keep only the newest pending position until drain | Historical replay uses PostgreSQL |
 | Gateway unavailable before Kafka acknowledgment | Booking is preserved and the export logs a warning | Best-effort export can lose telemetry. A durable outbox is future work |
 
-The Kafka topic has six partitions and a single local replica. The worker writes history and latest state in one SQL statement, then updates Redis with a Lua sequence check. On replay, an already-persisted trip recovers from its latest durable row. Redis Pub/Sub delivers updates to multiple gateways. The local test runs two gateway servers on separate ports in one process.
+The hosted Kafka topic has two partitions. The local test uses six partitions with a single replica. The worker writes history and latest state in one SQL statement, then updates Redis with a Lua sequence check. On replay, an already-persisted trip recovers from its latest durable row. Redis Pub/Sub delivers updates to multiple gateways. The local test runs two gateway servers on separate ports in one process.
 
 ## How are metrics calculated?
 
 - **Fix age** uses the difference between database time and the newest synthetic fix timestamp in the preceding 60 seconds.
 - **P95 ingestion lag** measures the 95th percentile from simulation sample time through the database insert. It includes processing and transport. It does not measure Kafka offset lag.
-- **Trip writes, percentiles and open map streams** cover the responding web instance. Pipeline metrics query a shared database across workers. Snapshot cache hits and misses use Redis lifetime counters.
+- **Web handler metrics** merge up to 10,000 raw samples from the last 60 seconds in Redis. The instance count reflects distinct reporting runtimes. Open streams and in-flight requests are local. The web cache ratio covers recent reservation lookups. The gateway hit and miss counters cover trip snapshot reads for the lifetime of those Redis keys.
 - **Delivery rate** in the benchmark counts durable rows per elapsed second. One batch may contain many events.
 
 ## What did the tests establish?
 
 A local test on 15 December 2026 persisted **10,000 distinct events in 13.16 seconds**, about **760 events/s**. It sent 100 batches for 100 synthetic trips through a single Kafka broker. Timing ended when PostgreSQL held all events. The run also checked 100 latest rows, a restarted worker, an actual Redis stop and restart, two gateway subscribers, stale and duplicate fixes and a deliberately blocked reader.
 
-This is one developer-machine run. It makes no claim about peak throughput, sustained traffic, availability or a million connected sockets. Production work includes authenticated ingress, managed TLS, event retention, retries before Kafka acknowledgment, replicated brokers and a sustained multi-host benchmark.
+This is one developer-machine run. It makes no claim about peak throughput, sustained traffic, availability or a million connected sockets. Further work includes a durable outbox, automatic gateway failover and sustained multi-host benchmarks.
+
+### Hosted verification on 15 December 2026
+
+The [hosted test](../../platform/hosted-uat.mjs) matched a Vercel checkpoint by layout ID and sequence to **100 vehicle fixes** in Neon. It also verified a 401 without a bearer token, a rejected invalid sequence, an SSE update, a duplicate replay, a late fix and increasing Redis hit and miss counters. A separate pair of clients observed the same reservation and release. The booking race returned one 201 and one 409. A 60-second Control Room sample included 11 journey requests from three reporting instances. These figures describe a functional check, not a capacity test.

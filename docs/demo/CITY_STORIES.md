@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [Passenger dispatch](https://x1-kashmir.vercel.app/) | Complete for the demo | Two subscribers see a driver reserved and released. Only one request wins. Shared stops, reroutes, surge, forecasts, positioning and sandbox receipt recovery work. A shared checkpoint restores the road layout, fleet, waiting passengers and scenario on join and resume. |
 | [Living City](LIVING_CITY.md) | Complete for the simulation | All four vehicle types, time of day, weather, signals, event demand, hub queues, cancellations, breaks, charging and driver earnings. Open Outlook for forecast and pickup accuracy. |
-| [Engineering Control Room](https://x1-kashmir.vercel.app/engineering) | Partial | Journey and availability samples come from the responding instance. All six failure exercises run locally. The local pipeline measures synthetic GPS age and PostgreSQL ingestion lag. Hosted pipeline monitoring requires a gateway. The Redis panel requires a configured cache and traffic. |
+| [Engineering Control Room](https://x1-kashmir.vercel.app/engineering) | Complete for the demo | Redis aggregates journey and availability samples across web instances. The hosted pipeline measures synthetic fix age, PostgreSQL ingestion lag and cache reads. Open streams and in-flight requests are local gauges. Six failure exercises run in the browser. |
 | Dispatch Inspector | Complete for the demo | Book a ride and expand **Why this driver?** to compare route estimates, ratings and decisions. An exact request has one driver. |
 | [Interview Mode](https://x1-kashmir.vercel.app/engineering/tour) | Complete for the demo | Eight chapters, H3 discovery, ranking, detour, approval retry and a timed event history. This replay uses a separate synthetic trip. |
 
@@ -17,11 +17,11 @@
 - [Shared availability and telemetry · #38](https://github.com/0xMudit/x1-realtime-tracking/issues/38) streams occupied IDs, falls back to polling and reconnects. The browser test interrupts the first stream and checks recovery.
 - [Pooled stops and ETA measurement · #39](https://github.com/0xMudit/x1-realtime-tracking/issues/39) selects compatible riders and reports predicted versus actual pickup times. The accuracy calculation excludes fixed-duration visitor bookings.
 
-### What remains?
+### How are the shared services connected?
 
 [Shared city · #30](https://github.com/0xMudit/x1-realtime-tracking/issues/30) now shares routes and simulation checkpoints every ten seconds. See [the tests and architecture](../architecture/STREAMING.md).
 
-[Control room · #35](https://github.com/0xMudit/x1-realtime-tracking/issues/35) still needs managed hosting and cross-instance aggregation for web handler counts. The local Kafka, Redis and PostgreSQL pipeline reports shared fleet metrics. The deployed version shows disconnected services explicitly.
+[Control room · #35](https://github.com/0xMudit/x1-realtime-tracking/issues/35) uses a Render gateway and consumer, Aiven Kafka, Neon PostgreSQL and Upstash Redis. [Run the hosted checks](../../platform/README.md#how-do-i-verify-a-hosted-installation).
 
 ## [Share a city and prevent competing bookings](https://github.com/0xMudit/x1-realtime-tracking/issues/30)
 

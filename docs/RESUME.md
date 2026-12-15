@@ -8,7 +8,8 @@
 TypeScript, Next.js, H3, Leaflet, Kafka, PostgreSQL, Redis, Docker
 
 - Built a road-based simulation with 100 vehicles and 100 synthetic passengers per pickup zone, shared checkpoints and conditional reservations that prevent conflicting driver assignments.
-- Implemented a Kafka consumer with idempotent PostgreSQL writes, sequence-checked Redis snapshots and bounded SSE fanout. Verified recovery after a worker restart and a Redis outage.
+- Implemented a Kafka consumer with idempotent PostgreSQL writes, sequence-checked Redis snapshots and bounded SSE fanout. Verified recovery locally after a worker restart and a Redis outage.
+- Deployed a managed Kafka, Redis and PostgreSQL pipeline behind an authenticated gateway. Verified shared request metrics across three reporting web instances during a hosted test.
 - Persisted 10,000 synthetic events across 100 trips in 13.16 seconds in a local batched benchmark, approximately 760 events/s.
 
 ## How should I demonstrate it?
