@@ -2,6 +2,10 @@
 
 [Live tracking](https://x1-kashmir.vercel.app/#live) · [Book a demo ride](https://x1-kashmir.vercel.app/) · [Acceptance results](UAT.md)
 
+## What can I test in Rush Hour?
+
+[Launch the Delhi simulation](https://x1-kashmir.vercel.app/#rush) or [read the experiment guide](demo/RUSH_HOUR.md). Compare the same 300 synthetic requests with and without pooling and empty cab repositioning. Inspect H3 demand, surge, road ETA assignment, traffic, GPS correction and trip replay. Share the live clock across devices or continue a loaded run offline.
+
 ## What can a passenger do?
 
 | Journey | Available features |
@@ -9,16 +13,16 @@
 | Start | Guest access, optional wallet challenge, signature verification and role recovery, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
 | Plan | Nearby autocomplete, Indian railway station lookup, map pins, 20 km service radius, up to two intermediate stops and scheduling within 12 hours |
 | Compare | Cab, auto, shuttle and bike offers within 2 km, road distance, estimated duration, supply adjustment and INR fare |
-| Book | Automatic match or manual offers, simulated driver portrait and vehicle ID, driver approach, cancellation and pickup PIN |
+| Book | Road pickup time ranking within 2 km, automatic match or manual offers, simulated driver portrait and vehicle ID, driver approach, cancellation and pickup PIN |
 | Travel | Road-following animation, remaining distance and ETA, live destination change at the locked fare, read-only sharing, simulated contact and safety check-in |
-| Finish | Sandbox checkout, decline, refund, unique receipt, rating from one to five stars, optional private review, local history of up to 20 rides and clear history |
+| Finish | Sandbox checkout, decline, refund, unique receipt, 30-second replay of the final route, rating from one to five stars, optional private review, local history of up to 20 rides and clear history |
 
 ## What can a driver or observer do?
 
 - The driver console accepts, declines or lets an offer time out. Each offer lasts 60 seconds. An exhausted shortlist ends the request. Drivers can simulate arrival and enter the rider PIN.
 - A viewer link follows the assigned driver, itinerary and check-in. It cannot change a trip. The PIN, access keys and written review stay private to the passenger.
 - The fleet panel lists synthetic drivers, distances, reserved status and nearby availability. The map attempts 30 road vehicles, hides overlapping markers and toggles an illustrative heat layer. Other fleet motion is local to each browser.
-- Guest links expire after 24 hours. The same tab can resume a trip after refresh. The [ride guide](demo/PASSENGER_DRIVER_DEMO.md) explains access, fares and storage.
+- Guest links expire after 24 hours. The same tab can resume a trip after refresh and checks for updates on reconnect. The [ride guide](demo/PASSENGER_DRIVER_DEMO.md) explains access, fares and storage.
 
 ## What can an engineer inspect?
 

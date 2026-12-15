@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
-import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
@@ -147,6 +147,23 @@ export function BookingDemo({section,roleTab,children}:{
     const timer=setTimeout(()=>setWallet(currentAccount()?.address||""),0);
     return ()=>clearTimeout(timer);
   },[]);
+  const [replay,setReplay]=useState<{id:string;fraction:number;playing:boolean}|null>(null);
+  const playing=replay?.playing && replay.id===trip?.id && isDemo;
+  useEffect(()=>{
+    if(!playing) return;
+    let last=performance.now();
+    const timer=window.setInterval(()=>{
+      const time=performance.now();
+      const delta=(time-last)/30000;
+      last=time;
+      setReplay(old=>{
+        if(!old?.playing) return old;
+        const fraction=Math.min(1,old.fraction+delta);
+        return {...old,fraction,playing:fraction<1};
+      });
+    },50);
+    return ()=>window.clearInterval(timer);
+  },[playing]);
   const [showHeat, setShowHeat] = useState(true);
   const [mobileNav, setMobileNav] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -338,16 +355,23 @@ export function BookingDemo({section,roleTab,children}:{
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
 
-          <DemoMap pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
+          <DemoMap replay={replay && replay.id===trip?.id ? replay.fraction : undefined} pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
             route={activeRoad?.points??empty}
             stage={stage} showHeat={showHeat} pickupLabel={pickup.name}/>
           <div className="demo-map-caption"><span className="status-dot"/> {trip?labels[trip.stage]:fleetLoading?"Routing vehicles…":"Pickup · 2 km"}</div>
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
-          {showHeat && <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>}
+          {showHeat && !(replay && replay.id===trip?.id) && <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>}
 
+          {stage==="complete" && trip && replay?.id===trip.id ?
+            <div className="personal-replay">
+              <button onClick={()=>setReplay({...replay,playing:!replay.playing,fraction:replay.fraction>=1?0:replay.fraction})}>{replay.playing?"Pause":"Play"}</button>
+              <input type="range" aria-label="Ride replay" min="0" max="1000" value={Math.round(replay.fraction*1000)}
+                onChange={e=>setReplay({...replay,playing:false,fraction:+e.target.value/1000})}/>
+              <button onClick={()=>setReplay(null)}>Close</button>
+            </div> :
           <div className="map-vehicle-count"><i/>{available.length} nearby
             {!fleetLoading && nearbyFleet.length<30 && <button onClick={()=>setFleetRetry(n=>n+1)}>Retry routes</button>}
-          </div>
+          </div>}
         </section>
         <aside className="demo-control-panel">
           <div className="demo-panel-head"><div><div className="demo-kicker">X1 · {trip?.access==="viewer"?"READ ONLY":"RIDE SIMULATOR"}</div>
@@ -355,6 +379,8 @@ export function BookingDemo({section,roleTab,children}:{
           {owner && <div className="role-tabs" aria-label="Select demo role"><button className={role === "passenger" ? "active" : ""} onClick={() => setRole("passenger")}><UserRound size={14} />Passenger</button><button className={role === "driver" ? "active" : ""} onClick={() => setRole("driver")}><Navigation size={14} />Driver</button><button className={role === "fleet" ? "active" : ""} onClick={() => setRole("fleet")}><BusFront size={14} />Fleet</button></div>}
           {notice && <div className="demo-notice" role="status">{notice}</div>}
           {!trip && role==="passenger" && <fieldset disabled={busy} className="booking-form ride-stack">
+            {!dest && <a className="rush-launch" href="#rush"><Zap size={16} fill="currentColor"/>
+              <span>Simulate Rush Hour<small>Delhi · 300 requests · 64 cabs</small></span><ArrowRight size={16}/></a>}
             <div className="booking-route-fields">
               <PlaceField label="Pickup" center={center.point} value={pinPlace} onChange={choosePickup} locate={locate}/>
               {stops.map((p,i)=><div className="trip-row" key={i}>
@@ -387,6 +413,8 @@ export function BookingDemo({section,roleTab,children}:{
           </fieldset>}
 
           {role==="fleet" && <div className="ride-stack booking-form">
+            <a className="rush-launch" href="#rush"><Zap size={16} fill="currentColor"/>
+              <span>Simulate Rush Hour<small>Compare pooling and dispatch</small></span><ArrowRight size={16}/></a>
             <strong>{available.length} available within 2 km</strong>
             {trip && <p>{trip.candidate.id} · {labels[trip.stage]} · {trip.dispatch==="redis"?"Redis GEO":"Local shortlist"}</p>}
             {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
@@ -406,6 +434,7 @@ export function BookingDemo({section,roleTab,children}:{
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
             </div>
             <div className="trip-route">
+              {(approaching || stage==="offered") && <small>Matched by road ETA · {Math.ceil(trip.candidate.approach.duration/60)} min to pickup at dispatch</small>}
               <small>Pickup</small><strong>{pickup.name}</strong>
               {trip.stops.map((p,i)=><span key={i}>Via {p.name}</span>)}
               <small>Destination</small><strong>{trip.destination.name}</strong>
@@ -458,6 +487,7 @@ export function BookingDemo({section,roleTab,children}:{
             {trip.checkedIn && <p>Passenger checked in · simulation</p>}
             {stage==="complete" && <>
               <strong>Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>{trip.payment?.provider==="stripe-test"?"Stripe test mode":"X1 sandbox"} · {trip.payment?.status??"paid"} · No money moved.</small>
+              <button onClick={()=>setReplay({id:trip.id,fraction:0,playing:true})}>Replay final route · 30s</button>
               {owner && trip.payment && <details><summary>Payment details</summary>
                 <p>{trip.payment.reference}</p>
                 {trip.payment.status==="paid" && <button onClick={()=>act("refund")}>Refund test payment · ₹{trip.fare}</button>}

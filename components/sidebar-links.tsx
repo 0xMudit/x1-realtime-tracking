@@ -1,6 +1,6 @@
 import {
   Activity, BookOpen, BusFront, CarFront, CircleHelp, Code2, MapPinned,
-  Navigation, Network, UserRound,
+  Navigation, Network, UserRound, Zap,
 } from "lucide-react";
 
 const roles = [
@@ -12,6 +12,7 @@ export type DemoRole = (typeof roles)[number]["id"];
 
 export const workspace = [
   { id:"live", label:"Live tracking", icon:MapPinned },
+  { id:"rush", label:"Rush Hour", icon:Zap },
   { id:"capacity", label:"Capacity lab", icon:Activity },
   { id:"architecture", label:"Architecture", icon:Network },
   { id:"research", label:"Industry notes", icon:BookOpen },

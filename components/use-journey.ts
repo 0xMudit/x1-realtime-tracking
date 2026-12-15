@@ -113,7 +113,11 @@ export function useJourney() {
     if (!trip || closed(trip)) return;
     let active = true;
     let timer: number;
+    let syncing=false;
     async function sync() {
+      if(syncing || !active || document.hidden) return;
+      window.clearTimeout(timer);
+      syncing=true;
       const auth = session.current;
       if (!auth || !active) return;
       if (!document.hidden) {
@@ -125,10 +129,18 @@ export function useJourney() {
           }
         } catch (e) { if (active) setNotice("Reconnecting · "+errorText(e)); }
       }
+      syncing=false;
       if (active) timer = window.setTimeout(sync, trip?.stage === "scheduled" ? 8000 : 2200);
     }
     timer = window.setTimeout(sync,1800);
-    return () => { active = false; window.clearTimeout(timer); };
+    window.addEventListener("online",sync);
+    document.addEventListener("visibilitychange",sync);
+    return () => {
+      active=false;
+      window.clearTimeout(timer);
+      window.removeEventListener("online",sync);
+      document.removeEventListener("visibilitychange",sync);
+    };
   },[trip,update]);
 
   async function create(plan: Plan) {

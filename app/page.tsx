@@ -10,6 +10,11 @@ const TripMap = dynamic(() => import("@/components/trip-map").then((module) => m
   loading: () => <div className="trip-map-loading">Loading OpenStreetMap…</div>,
 });
 
+const RushHour = dynamic(() => import("@/components/rush-hour"), {
+  ssr: false,
+  loading: () => <div className="demo-map-loading">Loading Delhi road network…</div>,
+});
+
 const TrackingWorkspace = dynamic(() => import("@/components/tracking-workspace"), {
   loading: () => <div className="demo-map-loading">Opening workspace…</div>,
 });
@@ -27,6 +32,7 @@ function subscribe(onChange:()=>void) {
 // shared trip fragments and payment return URLs must keep their own behavior.
 function section() {
   const id=location.hash.slice(1);
+  if (id.startsWith("rush/")) return id;
   if (id==="overview") return "live";
   if (id==="driver" || id==="fleet") return id;
   return workspace.find(item=>item.id===id)?.id??"ride";
@@ -41,9 +47,10 @@ export default function Home() {
   },[active]);
   if (!active) return <div className="demo-map-loading">Opening X1 Kashmir…</div>;
   const demo = active==="ride" || active==="driver" || active==="fleet";
+  const rush=active==="rush" || active.startsWith("rush/");
   return (
-    <BookingDemo section={demo?"ride":active} roleTab={active==="driver" || active==="fleet"?active:"passenger"}>
-      {active==="live" ? (
+    <BookingDemo section={demo?"ride":rush?"rush":active} roleTab={active==="driver" || active==="fleet"?active:"passenger"}>
+      {rush ? <RushHour key={active} room={active}/> : active==="live" ? (
         <section className="dashboard-content live-view" aria-label="Live tracking">
           <div className="panel-grid live-map-view">
             <div className="live-map-card"><TripMap/></div>

@@ -20,7 +20,10 @@ export async function transaction(commands: Command[]) {
 
 export async function shortlist(origin: Point, kind: Kind, candidates: Candidate[]) {
   const eligible = candidates.filter(c=>c.id.startsWith(kind.toUpperCase()+"-") && distanceKm(origin,c.position)<=2);
-  const local = () => ({source:"local" as const, drivers:eligible.sort((a,b)=>distanceKm(origin,a.position)-distanceKm(origin,b.position))});
+  // Radius limits eligibility. Rank eligible drivers by the routed pickup time.
+  const byPickupTime=(a:Candidate,b:Candidate)=>
+    a.approach.duration-b.approach.duration || a.approach.distance-b.approach.distance || a.id.localeCompare(b.id);
+  const local = () => ({source:"local" as const, drivers:eligible.sort(byPickupTime)});
   if (!hasRedis || !eligible.length || Math.abs(origin[0])>85) return local();
   const key = "x1:dispatch:"+kind+":"+randomUUID();
   try {
@@ -34,7 +37,7 @@ export async function shortlist(origin: Point, kind: Kind, candidates: Candidate
     const drivers = ids.flatMap(id=>eligible.filter(c=>c.id===id));
     // Redis and the app use slightly different Earth radii at the boundary.
     if (drivers.length !== eligible.length || new Set(ids).size!==eligible.length) return local();
-    return {source:"redis" as const,drivers};
+    return {source:"redis" as const,drivers:drivers.sort(byPickupTime)};
   } catch {
     console.warn("GEO lookup failed, using the validated local shortlist");
     return local();

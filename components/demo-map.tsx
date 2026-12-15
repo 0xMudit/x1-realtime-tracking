@@ -1,13 +1,14 @@
 "use client";
 
-import { DomEvent, icon, latLng } from "leaflet";
+import { DomEvent, divIcon, icon, latLng } from "leaflet";
 import { LocateFixed, Route } from "lucide-react";
 import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { Fragment, useEffect, useRef, useState } from "react";
+import {roadPose} from "@/shared/geo-client";
 import { RoadMarkers, type Motion } from "./road-markers";
 
 type Point = [number, number];
-type DemoMapProps = Motion & { destination: Point | null; fleetCenter: Point; route: Point[]; stage: string; showHeat: boolean; pickupLabel: string };
+type DemoMapProps = Motion & { replay?:number; destination: Point | null; fleetCenter: Point; route: Point[]; stage: string; showHeat: boolean; pickupLabel: string };
 
 const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_BASEMAP_KEY?.trim();
 const TILE_URL = CARTO_KEY
@@ -95,15 +96,20 @@ function Camera({route,...motion}:Motion & {route:Point[]}) {
   return <RoadMarkers {...motion} nearbyOnly={!motion.trip && !route.length && !exploring}/>;
 }
 
-export function DemoMap({ pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
+export function DemoMap({ replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
+  const playback=trip && stage==="complete" && replay!==undefined ? roadPose(trip.road.points,replay) : null;
   const heatOffsets: Point[] = [[0.035, 0.028], [-0.047, 0.031], [0.021, -0.052], [-0.034, -0.047], [0.066, -0.016], [-0.071, -0.009]];
   return <MapContainer center={pickup} zoom={14} zoomSnap={0.25} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
     {stage==="ride" && trip
       ? <RideView key={trip.id} fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip} route={route}/>
-      : <Camera key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={fleet} epoch={epoch} offset={offset} trip={trip}/>}
+      : <Camera key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
     <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
     {!trip && !destination && <Circle center={fleetCenter} radius={pickupRadius} interactive={false} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}/>}
-    {showHeat && heatOffsets.map(([dx, dy], index) => <Fragment key={index}>
+    {playback && trip && <Marker position={playback.position} zIndexOffset={1000} title="Trip replay" icon={divIcon({
+      iconSize:[36,46],className:"replay-marker",
+      html:`<img alt="" src="/vehicles/${trip.kind}-3d.webp" style="transform:rotate(${playback.heading}deg)" />`
+    })}/>}
+    {showHeat && !playback && heatOffsets.map(([dx, dy], index) => <Fragment key={index}>
       <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={36 + (index % 3) * 8} pathOptions={{ color: "#ff8a3d", weight: 0, fillColor: index % 2 ? "#f2b84b" : "#ff623e", fillOpacity: 0.12 }} />
       <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={19 + (index % 3) * 5} pathOptions={{ color: "#ffad56", weight: 0, fillColor: "#ff762f", fillOpacity: 0.18 }} />
       <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={7 + (index % 3) * 2} pathOptions={{ color: "#ffe0a6", weight: 1, fillColor: "#ff7138", fillOpacity: 0.54 }}><Tooltip>Illustrative request demand · {12 + index * 7} requests</Tooltip></CircleMarker>
