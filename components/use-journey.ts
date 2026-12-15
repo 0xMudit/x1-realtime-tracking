@@ -114,7 +114,7 @@ export function useJourney() {
     let active = true;
     let timer: number;
     let syncing=false;
-    const deadline=trip.kind==="cab" && (trip.stage==="assigned" || trip.stage==="ride") ? legEnd(trip) : null;
+    const deadline=trip.stage==="assigned" || trip.stage==="ride" ? legEnd(trip) : null;
     function schedule(delay:number,serverTime:number){
       const left=deadline===null ? 0 : deadline-serverTime;
       timer=window.setTimeout(sync,left>0?Math.min(delay,left+15):delay);

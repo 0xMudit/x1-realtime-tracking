@@ -8,7 +8,7 @@ import { localCheckout, openCheckout, reconcile, refund, stripeAvailable } from 
 import {cityProfiles as profiles, canRequest} from "@/shared/city-fleet";
 import { load, save, secret, type RecordData } from "@/lib/journey-store";
 import { cityLimitKm, distanceKm, pointAlong, type Place, type Point, type RoadPath } from "@/shared/geo-client";
-import { offerMs, progress, quote, bookedTravelMs, legEnd, type Access, type Plan, type Snapshot } from "@/shared/journey";
+import { offerMs, progress, quote, bookingLegMs, legEnd, type Access, type Plan, type Snapshot } from "@/shared/journey";
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => reply({ error }, status);
@@ -200,7 +200,7 @@ async function handle(request: Request) {
         warning = t.attempts === 5 ? "PIN locked. Cancel and rebook." : "Incorrect PIN. Check with the passenger.";
       } else {
         t.stage="ride";
-        t.predictedEnd=now+bookedTravelMs(t.kind,t.road);
+        t.predictedEnd=now+bookingLegMs;
       }
     } else if (b.action === "checkin" && active) t.checkedIn = true;
     else if (b.action === "reroute" && t.stage === "ride") {

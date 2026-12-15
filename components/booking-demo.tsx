@@ -10,7 +10,7 @@ import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Me
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
-import { bookedTravelMs, bookingSpeed, legEnd, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
+import { bookingLegMs, legEnd, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import type {Selection} from "./road-markers";
 import {useCity} from "./use-city";
 import {CityConsole,Pulse} from "./city-console";
@@ -323,8 +323,7 @@ export function BookingDemo({section,roleTab,children}:{
   const approaching = stage==="assigned";
   const activeRoad = approaching ? trip?.candidate.approach : trip?.road ?? road;
   const pct = trip ? progress(trip,clock) : 0;
-  const timing = (kind:Snapshot["kind"], path:RoadPath) =>
-    Math.ceil(bookedTravelMs(kind,path)/1000)+"s"+(kind==="cab"?"": " at "+bookingSpeed+"×");
+  const legLabel = bookingLegMs / 1000 + "s";
   const secondsLeft = trip && activeRoad
     ? Math.ceil(Math.max(0, legEnd(trip) - Math.max(clock,trip.since)) / 1000)
     : 0;
@@ -495,7 +494,7 @@ export function BookingDemo({section,roleTab,children}:{
               <div><span className="status-dot"/>Selected · {choice.id}
                 <button type="button" onClick={()=>setChoice(null)}>Clear</button></div>
               <strong>{choice.driver}</strong>
-              <small>{selectedApproach ? timing(choice.type,selectedApproach)+" to pickup · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
+              <small>{selectedApproach ? legLabel+" to pickup · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
                 approach?.error || "Calculating pickup route…"}</small>
               {road && selectedApproach ? <Button className="book-ride-button" disabled={busy} onClick={book}>
                 {busy?"Requesting…":(departure?"Schedule ":"Book ")+choice.id+" · ₹"+directFare}</Button> :
@@ -516,12 +515,12 @@ export function BookingDemo({section,roleTab,children}:{
               <details><summary>Schedule</summary><label>Within 12 hours<Input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></details>
             </div>
             {!choice && <div className="pick-hint"><span className="status-dot"/>Tap a bright vehicle to request that driver</div>}
-            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+timing(vehicle,road):expand?"Within 12 km":"Within 2 km"}</small></div>
+            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km":expand?"Within 12 km":"Within 2 km"}</small></div>
+            <small>All rides · {legLabel} pickup · {legLabel} ride</small>
             {path && !road && <p>{preview?.key===key?preview.error:"Finding road route…"}</p>}
             <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(!choice && item.id===vehicle?"selected":"")} onClick={()=>{setChoice(null);setVehicle(item.id);}}>
               <span className={"choice-icon choice-"+item.id}><item.icon size={19}/></span>
-              <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small>
-              {item.id==="cab" && <small>30s pickup · 30s ride</small>}</span>
+              <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small></span>
               <strong className="choice-fare">{road && item.count?"₹"+item.fare:"—"}</strong><span className="choice-radio"/>
             </button>)}</div>
             <details className="x1-options"><summary>Ride options · {market.rain?"Rain · ":""}{market.pressure} nearby waiting groups{pooled?" · Pool":""}</summary>
@@ -564,7 +563,7 @@ export function BookingDemo({section,roleTab,children}:{
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
             </div>
             <div className="trip-route">
-              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"}{stage==="offered" && " · "+timing(trip.kind,trip.candidate.approach)+" to pickup"}</small>}
+              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"}{stage==="offered" && " · "+legLabel+" to pickup"}</small>}
               <small>Pickup</small><strong>{pickup.name}</strong>
               {trip.stops.map((p,i)=><span key={i}>Via {p.name}</span>)}
               <small>Destination</small><strong>{trip.destination.name}</strong>
@@ -582,7 +581,7 @@ export function BookingDemo({section,roleTab,children}:{
             </>}
             {(approaching || stage==="ride") && activeRoad && <>
               <div className="driver-progress ride-priority"><div style={{width:pct*100+"%"}}/></div>
-              <div className="trip-row ride-priority"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{approaching ? "Pickup" : "Ride"} · {trip.kind==="cab"?timing(trip.kind,activeRoad):bookingSpeed+"×"}</span></div>
+              <div className="trip-row ride-priority"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{approaching ? "Pickup" : "Ride"} · {legLabel}</span></div>
               <small className="ride-priority">{secondsLeft} {secondsLeft===1?"second":"seconds"} to {approaching ? "pickup" : "destination"}</small>
             </>}
             {approaching && role==="driver" && (!trip.verified || !owner) && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}

@@ -2,7 +2,7 @@
 
 python -m pip install playwright
 python -m playwright install chromium
-python scripts/mobile-ride-uat.py http://localhost:3000
+python scripts/mobile-ride-uat.py http://localhost:3000 auto  # cab, auto, bus or bike
 """
 import json
 import sys
@@ -12,7 +12,8 @@ from urllib.parse import quote
 from playwright.sync_api import expect, sync_playwright
 
 
-def run(base):
+def run(base, kind):
+    title = {"cab": "X1 Cab", "auto": "X1 Auto", "bus": "X1 Shuttle", "bike": "X1 Bike"}[kind]
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context(
@@ -46,10 +47,11 @@ def run(base):
         suggestion = page.locator(".place-suggestions button").first
         expect(suggestion).to_be_in_viewport(timeout=15000)
         suggestion.tap()
-        page.locator(".vehicle-choice").first.tap()
+        expect(page.get_by_text("All rides · 30s pickup · 30s ride")).to_be_visible()
+        page.locator(".vehicle-choice").filter(has_text=title).tap()
         book = page.locator(".mobile-book-bar button")
         expect(book).to_be_in_viewport(ratio=.95, timeout=20000)
-        expect(book).to_contain_text("Cab")
+        expect(book).to_contain_text(title)
         assert book.bounding_box()["y"] > page.viewport_size["height"] - 90
         book.tap()
         pin = page.locator(".ride-code").inner_text()
@@ -69,10 +71,11 @@ def run(base):
         approve.tap()
         page.get_by_text("Book another ride", exact=True).wait_for()
         browser.close()
-        print(f"PASS cab checkout. Observed pickup {pickup_seconds:.1f}s, trip {ride_seconds:.1f}s")
+        print(f"PASS {kind} checkout. Observed pickup {pickup_seconds:.1f}s, trip {ride_seconds:.1f}s")
         # UI observation includes network time. realtime-uat checks exact server timestamps.
         assert 24 < pickup_seconds < 40 and 24 < ride_seconds < 40
 
 
 if __name__ == "__main__":
-    run(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000")
+    run(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000",
+        sys.argv[2] if len(sys.argv) > 2 else "cab")

@@ -8,7 +8,7 @@
 
 ## What happens in Living City?
 
-[Open the passenger map](https://x1-kashmir.vercel.app/) to ride alongside 100 simulated passengers. Open the [Living City panel](demo/LIVING_CITY.md) for dispatch comparisons, scenarios, trip inspection and five minutes of replay. City traffic starts at 1×. A visitor's cab reaches pickup in 30 seconds and travels for 30 seconds after PIN verification. Other visitor bookings run at 4×.
+[Open the passenger map](https://x1-kashmir.vercel.app/) to ride alongside 100 simulated passengers. Open the [Living City panel](demo/LIVING_CITY.md) for dispatch comparisons, scenarios, trip inspection and five minutes of replay. City traffic starts at 1×. Every visitor booking takes 30 seconds to reach pickup and 30 seconds to reach the destination after PIN verification.
 
 ## What can I test in Rush Hour?
 

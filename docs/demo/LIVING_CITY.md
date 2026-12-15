@@ -1,6 +1,6 @@
 # What happens while you book a ride?
 
-[Open Living City](https://x1-kashmir.vercel.app/). Choose a pickup or use the Delhi fallback. Once the street circuits load, 100 synthetic passengers request rides from the same 100 vehicles you see in Ride Demo. The city starts with rides underway. A 145-second warmup and a shared half-hour clock offset give nearby visitors a common starting point. It advances at 1× while the tab is visible. The server gives a user-booked cab 30 seconds to reach pickup and 30 seconds to reach the destination after the ride starts. Other visitor bookings run at 4×.
+[Open Living City](https://x1-kashmir.vercel.app/). Choose a pickup or use the Delhi fallback. Once the street circuits load, 100 synthetic passengers request rides from the same 100 vehicles you see in Ride Demo. The city starts with rides underway. A 145-second warmup and a shared half-hour clock offset give nearby visitors a common starting point. It advances at 1× while the tab is visible. The server gives each user-booked vehicle 30 seconds to reach pickup and 30 seconds to reach the destination after the ride starts.
 
 ## How do I take a ride?
 
@@ -47,4 +47,4 @@ Driver earnings cover the current simulation run. Net subtracts modeled energy c
 
 ## How do I verify it?
 
-Run `npx tsx scripts/living-city-uat.ts` after installing dependencies. The [test](../../scripts/living-city-uat.ts) checks deterministic replay, request accounting, guest holds, vehicle types, shared seats, outages and payment recovery on synthetic road fixtures. Run `node scripts/realtime-uat.mjs http://localhost:3000` against a running app to verify a short pickup and long trip that each take 30 seconds, sandbox payment and rating.
+Run `npx tsx scripts/living-city-uat.ts` after installing dependencies. The [test](../../scripts/living-city-uat.ts) checks deterministic replay, request accounting, guest holds, vehicle types, shared seats, outages and payment recovery on synthetic road fixtures. Run `node scripts/realtime-uat.mjs http://localhost:3000` against a running app to verify a 30-second pickup, a 30-second ride, sandbox payment and rating for cabs, autos, bikes and buses.

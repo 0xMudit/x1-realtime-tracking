@@ -1,6 +1,6 @@
 # X1 passenger and engineering stories
 
-[Try the guided tour](https://x1-kashmir.vercel.app/engineering/tour) or [repeat the checks](ENGINEERING.md). Each story includes two acceptance checks. The 100-person background simulation defaults to 1× and each user-booked cab leg takes 30 seconds. Other visitor bookings run at 4×.
+[Try the guided tour](https://x1-kashmir.vercel.app/engineering/tour) or [repeat the checks](ENGINEERING.md). Each story includes two acceptance checks. The 100-person background simulation defaults to 1× and each visitor booking takes 30 seconds for pickup and 30 seconds for the ride.
 
 ## [Share a city and prevent competing bookings](https://github.com/0xMudit/x1-realtime-tracking/issues/30)
 
@@ -35,7 +35,7 @@ As a passenger I want to finish my trip when the unexpected happens.
 As a fleet operator I want visible traffic, rider and driver behavior.
 
 - Add day and night, rain, signals, station and airport queues, stadium and concert demand, ambulance and construction slowdowns and impatient riders.
-- Show break, fuel and EV charging cycles with charge levels, costs, earnings and profit. Background 1×, user cab legs 30 seconds each, other user bookings 4×.
+- Show break, fuel and EV charging cycles with charge levels, costs, earnings and profit. Background traffic runs at 1×. All visitor bookings get 30 seconds per leg.
 
 ## [Measure the system in an Engineering Control Room](https://github.com/0xMudit/x1-realtime-tracking/issues/35)
 

@@ -37,26 +37,20 @@ export function quote(kind: Kind, distance: number, supply: number,market?:Marke
   return { factor, fare: Math.round((base + perKm * distance / 1000) * factor / 5) * 5 };
 }
 export const offerMs = 60000;
-// Only the two moving legs of a user booking are accelerated. Keep the
-// provider's duration intact for dispatch, road estimates and receipt replay.
-export const bookingSpeed = 4;
+// Only visitor bookings use a fixed clock. Keep the provider's duration
+// intact for dispatch, road estimates and receipt replay.
+export const bookingLegMs = 30_000;
 export function travelMs(road: RoadPath) {
   return Math.max(1,Math.round(road.duration*1000));
 }
-export const cabLegMs = 30_000;
-export function bookedTravelMs(kind: Kind, road: RoadPath) {
-  if (kind === "cab") return cabLegMs;
-  return Math.max(1, Math.round(road.duration * 1000 / bookingSpeed));
-}
-type MovingTrip = Pick<Journey, "kind" | "stage" | "since" | "candidate" | "road" | "predictedEnd">;
+type MovingTrip = Pick<Journey, "stage" | "since" | "predictedEnd">;
 
 export function legEnd(trip: MovingTrip) {
-  // Rerouting replaces the geometry and resets since. Keep the cab's original deadline.
-  if (trip.kind === "cab" && trip.stage === "ride" && trip.predictedEnd !== undefined) {
+  // Rerouting replaces the geometry and resets since. Keep the original ride deadline.
+  if (trip.stage === "ride" && trip.predictedEnd !== undefined) {
     return trip.predictedEnd;
   }
-  const road = trip.stage === "assigned" ? trip.candidate.approach : trip.road;
-  return trip.since + bookedTravelMs(trip.kind, road);
+  return trip.since + bookingLegMs;
 }
 
 export function progress(trip: MovingTrip, now: number) {
