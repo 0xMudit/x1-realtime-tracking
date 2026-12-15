@@ -863,3 +863,19 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
   .ride-stack .demo-place-field input, .ride-stack input { font-size: 16px; }
   .ride-stack button:not([class]), .ride-stack summary { min-height: 44px; }
 }
+
+.demo-leaflet-map .road-vehicle {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: auto;
+  max-width: none;
+  transform-origin: center;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  filter: drop-shadow(0 2px 2px #000c);
+  will-change: transform;
+}
+.demo-leaflet-map .road-vehicle.booked {
+  filter: drop-shadow(0 2px 3px #000) drop-shadow(0 0 3px #09e07c);
+}

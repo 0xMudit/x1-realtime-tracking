@@ -5,17 +5,19 @@ export type Access = "owner" | "driver" | "viewer";
 export type Candidate = { id: string; position: Point; approach: RoadPath };
 export type Plan = {
   pickup: Place; destination: Place; stops: Place[]; road: RoadPath;
-  kind: Kind; candidates: Candidate[]; manual: boolean; departure: number;
+  kind: Kind; candidates: Candidate[]; manual: boolean; departure: number; verified?: boolean;
 };
 export type Phase = "scheduled" | "offered" | "assigned" | "arrived" | "ride" | "checkout" | "complete" | "cancelled" | "unmatched";
 export type Journey = Omit<Plan, "candidates"> & {
   id: string; revision: number; stage: Phase; since: number; expires: number;
   driver: string; candidate: Candidate; fare: number; factor: number;
+  dispatch?: "redis" | "local";
+  payment?: {provider:"stripe-test"|"x1-sandbox"; status:"paid"|"refunded"|"refund-pending"; reference:string; amount:number; updated:number};
   checkedIn: boolean; rating?: number; review?: string; attempts: number;
 };
 export type Snapshot = Journey & {
   access: Access; pin?: string; invites?: { driver: string; viewer: string };
-  serverTime: number; warning?: string;
+  serverTime: number; warning?: string; stripeAvailable?: boolean; paymentPending?: boolean;
 };
 export const labels: Record<Phase,string> = {
   scheduled: "Scheduled pickup", offered: "Waiting for a driver", assigned: "Driver on the way",

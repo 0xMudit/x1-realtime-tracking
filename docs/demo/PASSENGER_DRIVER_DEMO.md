@@ -10,7 +10,7 @@ Yes. Open [X1 Kashmir](https://x1-kashmir.vercel.app/demo) as a guest. Use publi
 4. Book. For a solo run the closest eligible candidate is assigned automatically. With manual dispatch, open **Driver** or copy **Driver link** to a separate browser. Decline the first offer and accept the next within 60 seconds. A single driver link controls the simulated driver console across reassignments.
 5. Copy **Share read-only trip** to an observer. They can see the route and a passenger check-in. They cannot access the pickup PIN, review or action controls. Check-ins and calls are simulations.
 6. Let the vehicle reach pickup. Enter the four-digit passenger PIN to start. Five failed attempts require cancellation and rebooking. While moving, try changing the destination. A successful update replaces pending stops and keeps the original fare.
-7. Finish with **Demo checkout**. Rate the trip and add optional feedback. **Ride history** stores up to 20 receipts on this browser. You can clear it locally.
+7. Finish with **Approve test payment**. Rate the trip and add optional feedback. **Ride history** stores up to 20 receipts on this browser. You can clear it locally.
 
 ## Where does the distance come from?
 
@@ -53,6 +53,6 @@ The API checks the candidate, revision, role and permitted state transition. A c
 - Pickup is cached in a 30-day cookie. Geographic searches and road lookups send coordinates to the configured map services. Portraits come from Random User.
 - The hosted demo uses private Blob storage with a one-day deletion timer from the last write. Local runs without a Blob token use process memory. The web API is separate from the Go tracking prototype and Expo app.
 - Optional Upstash REST credentials enable an expiring per-request Redis GEO index. Without them, the service sorts the validated candidate list in memory. This demo does not allocate a global driver pool.
-- Wallet signing demonstrates a local session only. Guest tokens do not verify real-world identity. No funds move and no driver is contacted.
+- Optional signed wallet challenges bind driver and passenger actions to separate accounts. Guest mode remains available. See the [sandbox guide](SANDBOX.md) for dispatch, account recovery and test refunds. No funds move and no driver is contacted.
 
 See the [acceptance checks](../UAT.md) and [feature inventory](../FEATURES.md).

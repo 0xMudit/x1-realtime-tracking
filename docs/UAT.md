@@ -2,6 +2,14 @@
 
 **15 December 2026 · [Production demo](https://x1-kashmir.vercel.app/demo) · [Feature inventory](FEATURES.md)**
 
+## What passed on the latest sandbox release?
+
+The deployed [ride demo](https://x1-kashmir.vercel.app/demo) passed the 50 original HTTP checks and 43 additional dispatch and checkout checks on 15 December 2026. The latter used generated test wallets and the built-in X1 payment sandbox. They verified signature replay rejection, separate roles, conflicting driver commitments, account recovery, declines, locked amounts, approval, refund and idempotency. The hosted dispatch source was the local shortlist.
+
+A separate run used Redis 7 through a local REST adapter. All 43 checks passed with Redis required. A radius query excluded a distant vehicle. The test waited for actual dispatch key expiry. Signed Stripe fixtures passed locally, including invalid signature rejection. The hosted Stripe checkout, managed Upstash and physical wallet extensions were not exercised.
+
+A visual check in Brave showed the cab rotating through bends and other nearby vehicles travelling along their respective roads. The [motion test](../scripts/motion-uat.mjs) evaluated 2,000 intervals per round trip using the deployed routing API. Delhi returned 134 vertices over approximately 2.60 km and Jabalpur returned 193 over 5.10 km. These checks verify sample routes and headings, not lane accuracy in every city. See the [sandbox guide](demo/SANDBOX.md) to repeat the tests.
+
 ## Did a passenger complete a trip?
 
 Yes. A browser run used Connaught Lane and India Gate in Delhi. The app displayed 30 road vehicles and eight nearby offers across four categories. The quotes were ₹130 for the cab, ₹85 for the auto, ₹50 for the shuttle and ₹60 for the bike.
@@ -55,4 +63,4 @@ The first production test exposed a conditional write failure on compressed JSON
 
 ## Where does coverage end?
 
-The API suite uses synthetic coordinates and fixture geometries. The browser run tested a real road lookup. The three permissions were exercised with separate credentials over HTTP. Two physical devices, every city, all phone models, wallet signing, 24-hour deletion, Redis and real payments were not tested. The Go release packages compiled under `go test ./...` and reported no test files.
+The API suite uses synthetic coordinates and fixture geometries. The browser run tested a real road lookup. The three permissions were exercised with separate credentials over HTTP. Two physical devices, every city, all phone models, physical wallet signing, 24-hour deletion, managed Redis and real payments were not tested. The Go release packages compiled under `go test ./...` and reported no test files.

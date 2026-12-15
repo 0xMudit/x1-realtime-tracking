@@ -6,12 +6,12 @@
 
 | Journey | Available features |
 | --- | --- |
-| Start | Guest access, optional local wallet signature, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
+| Start | Guest access, optional wallet challenge, signature verification and role recovery, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
 | Plan | Nearby autocomplete, Indian railway station lookup, map pins, 20 km service radius, up to two intermediate stops and scheduling within 12 hours |
 | Compare | Cab, auto, shuttle and bike offers within 2 km, road distance, estimated duration, supply adjustment and INR fare |
 | Book | Automatic match or manual offers, simulated driver portrait and vehicle ID, driver approach, cancellation and pickup PIN |
 | Travel | Road-following animation, remaining distance and ETA, live destination change at the locked fare, read-only sharing, simulated contact and safety check-in |
-| Finish | Simulated checkout, unique receipt, rating from one to five stars, optional private review, local history of up to 20 rides and clear history |
+| Finish | Sandbox checkout, decline, refund, unique receipt, rating from one to five stars, optional private review, local history of up to 20 rides and clear history |
 
 ## What can a driver or observer do?
 
@@ -27,12 +27,14 @@
 - The standalone Go tracking service demonstrates event ingestion, sequence validation, deduplication, snapshots and Server-Sent Events. The hosted ride demo uses a separate Next.js API with scoped tokens, conditional writes and time-based transitions.
 - [The HTTP acceptance suite](../scripts/ride-uat.mjs) exercises trip state and measures local snapshot reads. The million-trip workload is an illustrative capacity calculation.
 
-## What remains outside this release?
+## What was added in the sandbox release?
+
+See the [setup and walkthrough](demo/SANDBOX.md) for detailed steps.
 
 | Story | Boundary |
 | --- | --- |
-| [#27 Spatial indexing](https://github.com/0xMudit/x1-realtime-tracking/issues/27) | Optional Redis GEO adapter is present. The hosted demo sorts a short, radius-checked candidate list in memory. Managed Redis setup and verification remain open. |
-| [#28 Payments](https://github.com/0xMudit/x1-realtime-tracking/issues/28) | No real payment gateway, settlement, refunds or payout processing. |
-| [#29 Real dispatch](https://github.com/0xMudit/x1-realtime-tracking/issues/29) | No verified passenger or driver identities, globally exclusive vehicle reservation, real emergency response or production load guarantee. |
+| [#27 Spatial indexing](https://github.com/0xMudit/x1-realtime-tracking/issues/27) | Redis 7 GEO and expiry passed local tests. The hosted demo uses its validated local fallback until the managed database is connected. |
+| [#28 Payments](https://github.com/0xMudit/x1-realtime-tracking/issues/28) | The X1 sandbox supports approvals, declines and refunds. Stripe test-mode integration needs provider credentials. Live payments are disabled. |
+| [#29 Real dispatch](https://github.com/0xMudit/x1-realtime-tracking/issues/29) | Optional signed wallet identities, driver commitments, session recovery and request limits. Legal identity checks and real dispatch remain outside this demo. |
 
 The demo uses test vehicles, accelerated time and sample fares. Public geographic services can limit coverage. Use sample landmarks for a portfolio walkthrough.

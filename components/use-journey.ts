@@ -4,20 +4,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Plan, Snapshot } from "@/shared/journey";
 
 type Session = {id: string; token: string};
-type Receipt = { id: string; destination: string; fare: number; time: number; rating?: number };
+type Receipt = { id: string; destination: string; fare: number; time: number; status?:string; rating?: number };
 const currentKey = "x1.current";
 const historyKey = "x1.receipts";
 export const closed = (trip: Snapshot) => ["cancelled","unmatched","complete"].includes(trip.stage);
 const errorText = (e: unknown) => e instanceof Error ? e.message : "Trip unavailable";
 
+export function currentAccount() {
+  try {
+    const value=JSON.parse(sessionStorage.getItem("x1.wallet")||"null");
+    if (value && value.expires>Date.now()) return value as {address:string;session:string};
+  } catch { /* Guest mode */ }
+  return null;
+}
+
 async function send(body: object, session?: Session) {
+  const account=currentAccount();
   const response = await fetch("/api/journeys", {
-    method: "POST", headers: { "Content-Type": "application/json", ...(session && {Authorization: "Bearer " + session.token}) },
-    body: JSON.stringify({ ...body, id: session?.id }), signal: AbortSignal.timeout(18000),
+    method: "POST", headers: { "Content-Type": "application/json", ...(account && {"x-x1-session":account.session}), ...(session && {Authorization: "Bearer " + session.token}) },
+    body: JSON.stringify({ ...body, ...(session && {id:session.id}) }), signal: AbortSignal.timeout(18000),
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Ride request failed");
-  return data as Snapshot & {token?: string};
+  return data as Snapshot & {token?: string;redirect?:string};
 }
 
 export function useJourney() {
@@ -44,7 +53,7 @@ export function useJourney() {
     setOffset(data.serverTime-Date.now());
     setTrip(old => old && (old.revision > data.revision || (old.revision === data.revision && old.stage === data.stage && old.candidate.id === data.candidate.id)) ? old : data);
     if (data.access === "owner" && data.stage === "complete") {
-      const receipt = { id:data.id, destination:data.destination.name, fare:data.fare, time:data.since, rating:data.rating };
+      const receipt = { id:data.id, destination:data.destination.name, fare:data.fare, time:data.since, status:data.payment?.status, rating:data.rating };
       setHistory(old => [receipt,...old.filter(r => r.id !== data.id)].slice(0,20));
     }
     if (data.warning) setNotice(data.warning);
@@ -63,7 +72,11 @@ export function useJourney() {
         const [id,token] = value.split(".");
         const link = {id,token};
         try {
-          const data = await send({action:"read"},link);
+          let data = await send({action:"read"},link);
+          if (data.paymentPending && new URLSearchParams(location.search).get("payment")==="return") {
+            try { data=await send({action:"reconcile",revision:data.revision,candidate:data.candidate.id},link); }
+            catch { if (active) setNotice("Check payment status to refresh the receipt."); }
+          }
           if (active) {
             remember(link);
             update(data);
@@ -120,6 +133,12 @@ export function useJourney() {
     if (!trip || !session.current) return;
     const data = await send({action,revision:trip.revision,candidate:trip.candidate.id,...payload},session.current);
     update(data);
+    if (data.redirect && new URL(data.redirect).origin==="https://checkout.stripe.com") location.assign(data.redirect);
+  }
+  async function recover(id:string) {
+    const data=await send({action:"recover",id:id.trim()});
+    remember({id:data.id,token:data.token!});
+    update(data);
   }
   function reset() {
     remember(null);
@@ -127,5 +146,5 @@ export function useJourney() {
     setNotice("");
     setOffset(0);
   }
-  return { trip,ready,notice,setNotice,offset,history,clearHistory:()=>setHistory([]),create,action,reset };
+  return { trip,ready,notice,setNotice,offset,history,clearHistory:()=>setHistory([]),create,action,reset,recover };
 }

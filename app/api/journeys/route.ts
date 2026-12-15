@@ -1,6 +1,9 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { allowed, shortlist } from "@/lib/dispatch";
+import { accountFor, claimDriver, originOf } from "@/lib/identity";
+import { localCheckout, openCheckout, reconcile, refund, stripeAvailable } from "@/lib/payments";
 import profiles from "@/components/fleet-profiles.json";
-import { load, save, secret, shortlist, type RecordData } from "@/lib/journey-store";
+import { load, save, secret, type RecordData } from "@/lib/journey-store";
 import { distanceKm, pointAlong, type Place, type Point, type RoadPath } from "@/shared/geo-client";
 import { offerMs, progress, quote, travelMs, type Access, type Plan, type Snapshot } from "@/shared/journey";
 
@@ -38,14 +41,14 @@ function reassign(t: RecordData, now: number) {
   t.driver = profile(next.id)!.driver;
 }
 function view(t: RecordData, access: Access, warning?: string) {
-  const { keys, pin, pending, review, ...rest } = t;
-  void pending;
+  const { keys, pin, pending, review, riderAccount, driverAccount, stripeSession, payment, ...rest } = t;
+  void [pending,riderAccount,driverAccount];
   const snapshot: Snapshot = { ...rest, access, serverTime: Date.now(), warning };
-  if (access === "owner") Object.assign(snapshot, { pin, review, invites: { driver: keys.driver, viewer: keys.viewer } });
+  if (access === "owner") Object.assign(snapshot, { pin, review, payment, stripeAvailable, paymentPending:!!stripeSession && !payment, invites: { driver: keys.driver, viewer: keys.viewer } });
   return snapshot;
 }
 
-async function create(plan: Plan) {
+async function create(plan: Plan,request:Request) {
   const now = Date.now();
   if (!plan || !validPlace(plan.pickup) || !validPlace(plan.destination) || !Array.isArray(plan.stops) || plan.stops.length > 2 ||
     ![...plan.stops, plan.destination].every(p => validPlace(p) && distanceKm(p.point, plan.pickup.point) <= 20) ||
@@ -56,15 +59,19 @@ async function create(plan: Plan) {
       distanceKm(c.position,plan.pickup.point) <= 2 && validRoad(c.approach,c.position,plan.pickup.point)) ||
     new Set(plan.candidates.map(c => c.id)).size !== plan.candidates.length) return fail("Invalid nearby vehicles.");
   const origin = plan.pickup.point;
-  const ordered = plan.candidates.sort((a,b) => distanceKm(origin,a.position) - distanceKm(origin,b.position));
-  const [candidate,...pending] = await shortlist(origin,ordered);
+  const verified=plan.verified===true;
+  const riderAccount=verified ? await accountFor(request) : null;
+  if (verified && !riderAccount) return fail("Verify your passenger wallet first.",403);
+  const {source,drivers:ordered}=await shortlist(origin,plan.kind,plan.candidates);
+  const [candidate,...pending]=ordered;
+  const manual=verified || !!plan.manual;
   if (!candidate) return fail("No available drivers within 2 km.");
   const t: RecordData = {
     pickup: plan.pickup, destination: plan.destination, stops: plan.stops, road: plan.road,
-    departure: Math.max(now,plan.departure), manual: !!plan.manual, kind: plan.kind,
+    departure: Math.max(now,plan.departure), manual, kind: plan.kind, verified, riderAccount:riderAccount??undefined, dispatch:source,
     ...quote(plan.kind, plan.road.distance, ordered.length),
     id: randomUUID(), keys: { owner: secret(), driver: secret(), viewer: secret() }, pin: pin(),
-    revision: 1, stage: plan.departure > now ? "scheduled" : plan.manual ? "offered" : "assigned",
+    revision: 1, stage: plan.departure > now ? "scheduled" : manual ? "offered" : "assigned",
     since: now, expires: now + 86400000, checkedIn: false, attempts: 0,
     candidate, pending, driver: profile(candidate.id)!.driver,
   };
@@ -80,9 +87,20 @@ export async function POST(request: Request) {
   let b;
   try { b = JSON.parse(raw); } catch { return fail("Invalid JSON"); }
   try {
-    if (b?.action === "create") return await create(b.plan);
+    const group=b?.action==="create"?"book":b?.action==="read"?"read":"write";
+    if (!await allowed(request,group)) return fail("Too many requests. Retry in a minute.",429);
+    if (b?.action === "create") return await create(b.plan,request);
     if (typeof b?.id !== "string" || !/^[a-f0-9-]{36}$/.test(b.id)) return fail("Invalid trip");
     const auth = request.headers.get("authorization");
+    if (b.action==="recover") {
+      const account=await accountFor(request);
+      if (!account) return fail("Verify your wallet first.",403);
+      const saved=(await load(b.id))?.value;
+      const access=saved?.riderAccount===account?"owner":saved?.driverAccount===account?"driver":null;
+      if (!saved || !access || saved.expires<=Date.now()) return fail("No active ride for this account.",403);
+      advance(saved,Date.now());
+      return reply({...view(saved,access),token:saved.keys[access]});
+    }
     if (!auth || !/^Bearer [a-f0-9]{48}$/.test(auth)) return fail("Trip access required",403);
     const entry = await load(b.id);
     const t = entry?.value;
@@ -91,15 +109,48 @@ export async function POST(request: Request) {
     const now = Date.now();
     if (now >= t.expires) return fail("Trip link expired",410);
     advance(t, now);
+    let driverAccount:string|null=null;
+    if (t.verified && access!=="viewer") {
+      const account=await accountFor(request);
+      const driverAction=["accept","decline","arrive","start"].includes(b.action);
+      if (access==="owner" && (account!==t.riderAccount || driverAction))
+        return fail("Use the signed-in passenger account. Driver actions require a distinct wallet.",403);
+      if (access==="driver") {
+        if (t.driverAccount && account!==t.driverAccount) return fail("Sign in with the assigned driver wallet.",403);
+        if (driverAction && (!account || account===t.riderAccount))
+          return fail("Verify a different wallet for the driver.",403);
+        driverAccount=account;
+      }
+    }
     if (b.action === "read") return reply(view(t,access));
     if (access === "viewer" || (access === "driver" && !["accept","decline","arrive","start"].includes(b.action))) return fail("Read or role access only",403);
     if (b.action === "checkout" && t.stage === "complete") return reply(view(t,access));
+    if (b.action==="refund" && t.payment?.status==="refunded") return reply(view(t,access));
     if (b.revision !== t.revision || b.candidate !== t.candidate.id) return fail("Trip changed. Check the latest update.",409);
     const active = !["cancelled","complete","unmatched"].includes(t.stage);
     let warning: string | undefined;
+    if (b.action==="stripe" && t.stage==="checkout" && stripeAvailable) {
+      const redirect=await openCheckout(t,originOf(request));
+      if (!redirect) return fail("Check payment status before retrying.",409);
+      t.revision++;
+      if (!await save(t,entry.etag)) return fail("Ride changed. Check payment status.",409);
+      return reply({...view(t,access),redirect});
+    }
+    if (b.action==="reconcile" && t.stripeSession) {
+      if (!await reconcile(t)) return reply(view(t,access,"No new payment update from Stripe."));
+      t.revision++;
+      if (!await save(t,entry.etag)) return fail("Payment changed. Refresh the ride.",409);
+      return reply(view(t,access));
+    }
     if (b.action === "cancel" && active && t.stage !== "checkout") t.stage = "cancelled";
     else if (b.action === "decline" && t.stage === "offered") reassign(t,now);
-    else if (b.action === "accept" && t.stage === "offered") t.stage = "assigned";
+    else if (b.action === "accept" && t.stage === "offered") {
+      if (t.verified) {
+        if (!driverAccount || !await claimDriver(driverAccount,t)) return fail("Driver already committed to another ride.",409);
+        t.driverAccount=driverAccount;
+      }
+      t.stage="assigned";
+    }
     else if (b.action === "arrive" && t.stage === "assigned") t.stage = "arrived";
     else if (b.action === "start" && t.stage === "arrived") {
       if (t.attempts >= 5) return fail("PIN locked. Cancel and rebook.",429);
@@ -115,12 +166,17 @@ export async function POST(request: Request) {
       t.destination = b.destination;
       t.road = b.road;
       t.stops = [];
-    } else if (b.action === "checkout" && t.stage === "checkout") t.stage = "complete";
+    } else if (b.action === "checkout" && t.stage === "checkout" && !t.stripeSession) {
+      warning=localCheckout(t,b.scenario==="decline");
+      if (warning) return reply(view(t,access,warning));
+    } else if (b.action==="refund" && t.stage==="complete" && t.payment) {
+      await refund(t);
+    }
     else if (b.action === "rate" && t.stage === "complete" && Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 && typeof b.review === "string" && b.review.length <= 500) {
       t.rating = b.rating;
       t.review = b.review;
     } else return fail("Action unavailable at this stage",409);
-    if (!warning && !["checkin","rate"].includes(b.action)) t.since = now;
+    if (!warning && !["checkin","rate","refund"].includes(b.action)) t.since = now;
     t.revision++;
     if (!await save(t,entry.etag)) return fail("Trip changed. Retry the action.",409);
     return reply(view(t,access,warning));

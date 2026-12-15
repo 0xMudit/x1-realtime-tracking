@@ -78,13 +78,46 @@ export function joinRoads(legs: RoadPath[]): RoadPath {
   return { points, distance: legs.reduce((n, leg) => n + leg.distance, 0), duration: legs.reduce((n, leg) => n + leg.duration, 0) };
 }
 
-export function pointAlong(points: Point[], progress: number): Point {
-  if (points.length < 2) return points[0] ?? [0, 0];
-  const lengths = [0];
-  for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + distanceKm(points[i - 1], points[i]));
-  const target = Math.max(0, Math.min(1, progress)) * lengths.at(-1)!;
-  let i = 1;
-  while (i < lengths.length - 1 && lengths[i] < target) i++;
-  const t = (target - lengths[i - 1]) / Math.max(1e-9, lengths[i] - lengths[i - 1]);
-  return [points[i - 1][0] + (points[i][0] - points[i - 1][0]) * t, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * t];
+// Geometry arrays are immutable. Index once and binary-search the active road segment.
+const lengthsByPath = new WeakMap<Point[],Float64Array>();
+function distances(points:Point[]) {
+  let lengths=lengthsByPath.get(points);
+  if (!lengths) {
+    lengths=new Float64Array(points.length);
+    for(let i=1;i<points.length;i++) lengths[i]=lengths[i-1]+distanceKm(points[i-1],points[i]);
+    lengthsByPath.set(points,lengths);
+  }
+  return lengths;
+}
+
+function sample(points:Point[], lengths:Float64Array, target:number):Point {
+  let lo=1,hi=points.length-1;
+  while (lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if (lengths[mid]<target) lo=mid+1;
+    else hi=mid;
+  }
+  const a=points[lo-1], b=points[lo];
+  const t=(target-lengths[lo-1])/Math.max(1e-12,lengths[lo]-lengths[lo-1]);
+  return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+}
+
+export function pointAlong(points:Point[],progress:number):Point {
+  if (points.length<2) return points[0]??[0,0];
+  const lengths=distances(points);
+  return sample(points,lengths,Math.min(1,Math.max(0,progress))*lengths[lengths.length-1]);
+}
+
+export function roadPose(points:Point[],fraction:number) {
+  if (points.length<2) return {position:pointAlong(points,0),heading:0};
+  const lengths=distances(points);
+  const total=lengths[lengths.length-1];
+  const m=Math.max(0,Math.min(1,fraction))*total;
+  const position=sample(points,lengths,m);
+  // A four-metre tangent softens noisy GPS vertices without cutting a corner.
+  const a=sample(points,lengths,Math.max(0,m-.004));
+  const b=sample(points,lengths,Math.min(total,m+.004));
+  const dx=(b[1]-a[1])*Math.cos(position[0]*Math.PI/180);
+  const heading=(Math.atan2(dx,b[0]-a[0])*180/Math.PI+360)%360;
+  return {position,heading};
 }

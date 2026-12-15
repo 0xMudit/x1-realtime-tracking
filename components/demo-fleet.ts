@@ -1,6 +1,5 @@
-import cachedRoutes from "@/components/delhi-fleet-routes.json";
 import profiles from "@/components/fleet-profiles.json";
-import { distanceKm, joinRoads, offset, pointAlong, roadLegs, type Point, type RoadPath } from "@/shared/geo-client";
+import { distanceKm, joinRoads, offset, roadPose, roadLegs, type Point, type RoadPath } from "@/shared/geo-client";
 
 export type VehicleKind = "cab" | "auto" | "bus" | "bike";
 export type FleetVehicle = { id: string; type: VehicleKind; driver: string; position: Point; speedKmh: number };
@@ -21,19 +20,8 @@ function planFleet(center: Point): PlannedVehicle[] {
   });
 }
 
-export function cachedFleet(center: Point): RoutedVehicle[] {
-  const routes = cachedRoutes as unknown as Record<string, { coordinates: Point[]; distanceMeters: number; durationSeconds: number }>;
-  return profiles.flatMap((profile) => {
-    const route = routes[profile.id];
-    if (!route || route.coordinates.length < 2) return [];
-    const points: Point[] = route.coordinates.map(([lon, lat]) => [lat, lon]);
-    if (!points.every((point) => distanceKm(center, point) <= 20)) return [];
-    return [{ id: profile.id, type: profile.type as VehicleKind, driver: profile.driver,
-      speedKmh: profile.nominalSpeedKmh, position: points[0], end: points[points.length - 1],
-      road: { points, distance: route.distanceMeters, duration: route.durationSeconds } }];
-  });
-}
-// Each pair is routed on roads. Connector legs between pairs are discarded.
+// Request A → B → A per vehicle. The return route respects one-way streets.
+// Drop the connector leg to the next vehicle in each batch.
 export async function routeDemoFleet(center: Point, onBatch: (vehicles: RoutedVehicle[]) => void, cancelled: () => boolean) {
   const planned = planFleet(center);
   const batches: PlannedVehicle[][] = [];
@@ -41,7 +29,7 @@ export async function routeDemoFleet(center: Point, onBatch: (vehicles: RoutedVe
   let next = 0, routed = 0;
   function accept(v: PlannedVehicle, road: RoadPath): RoutedVehicle[] {
     const limit = ["CAB-01", "CAB-02", "CAB-03", "AUTO-01", "AUTO-02", "BIKE-01", "BIKE-02", "BUS-01"].includes(v.id) ? 2 : 20;
-    if (road.points.length < 2 || !road.points.every((p) => distanceKm(center, p) <= limit)) return [];
+    if (road.distance<100 || road.points.length < 3 || distanceKm(road.points[0],road.points.at(-1)!)>0.003 || !road.points.every((p) => distanceKm(center, p) <= limit)) return [];
     return [{ ...v, position: road.points[0], road }];
   }
   async function worker() {
@@ -50,15 +38,15 @@ export async function routeDemoFleet(center: Point, onBatch: (vehicles: RoutedVe
       if (!batch) return;
       let failed = batch;
       try {
-        const legs = await roadLegs(batch.flatMap((v) => [v.position, v.end]));
-        const valid = batch.flatMap((v, i) => accept(v, joinRoads([legs[i * 2]])));
+        const legs = await roadLegs(batch.flatMap((v) => [v.position, v.end, v.position]));
+        const valid = batch.flatMap((v, i) => accept(v, joinRoads(legs.slice(i*3,i*3+2))));
         failed = batch.filter((v) => !valid.some((r) => r.id === v.id));
         if (!cancelled()) { routed += valid.length; onBatch(valid); }
       } catch { /* Recover each pair independently. */ }
       for (const v of failed) {
         if (cancelled()) return;
         try {
-          const [road] = await roadLegs([v.position, v.end]);
+          const road = joinRoads(await roadLegs([v.position, v.end, v.position]));
           let valid = road ? accept(v, road) : [];
           // Try nearby bearings when snapping puts a route outside its service area.
           for (let attempt = 1; !valid.length && attempt <= 2 && !cancelled(); attempt++) {
@@ -66,7 +54,7 @@ export async function routeDemoFleet(center: Point, onBatch: (vehicles: RoutedVe
             const radius = distanceKm(center, v.position) * 0.85;
             const start = offset(center, radius, angle);
             const end = offset(start, 0.35, angle + 2.15);
-            const [alternate] = await roadLegs([start, end]);
+            const alternate = joinRoads(await roadLegs([start, end, start]));
             if (alternate) valid = accept({ ...v, position: start, end }, alternate);
           }
           if (!cancelled()) { routed += valid.length; if (valid.length) onBatch(valid); }
@@ -78,11 +66,11 @@ export async function routeDemoFleet(center: Point, onBatch: (vehicles: RoutedVe
   return routed;
 }
 
-export function movingFleet(vehicles: RoutedVehicle[], seconds: number): FleetVehicle[] {
+export function movingFleet(vehicles: RoutedVehicle[], seconds: number): (FleetVehicle & {heading:number})[] {
   return vehicles.map(({ road, id, type, driver, speedKmh }) => {
     const duration = Math.max(30, road.distance / (speedKmh / 3.6));
     const seed = [...id].reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 7);
-    const phase = (seconds / duration + (seed % 97) / 97) % 2;
-    return { id, type, driver, speedKmh, position: pointAlong(road.points, phase <= 1 ? phase : 2 - phase) };
+    const phase = (seconds / duration + (seed % 97) / 97) % 1;
+    return { id, type, driver, speedKmh, ...roadPose(road.points,phase) };
   });
 }

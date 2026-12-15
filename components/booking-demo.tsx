@@ -7,10 +7,10 @@ import Link from "next/link";
 import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useJourney, closed } from "./use-journey";
+import { useJourney, closed, currentAccount } from "./use-journey";
 import { labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import { distanceKm, joinRoads, type RoadPath, pointAlong, reversePlace, roadLegs, searchPlaces, type Point, type Place } from "@/shared/geo-client";
-import { cachedFleet, movingFleet, routeDemoFleet, type RoutedVehicle, type VehicleKind } from "./demo-fleet";
+import { movingFleet, routeDemoFleet, type RoutedVehicle, type VehicleKind } from "./demo-fleet";
 
 const DemoMap = dynamic(() => import("@/components/demo-map").then((mod) => mod.DemoMap), { ssr: false, loading: () => <div className="demo-map-loading">Loading live map…</div> });
 declare global { interface Window { ethereum?: { request: (args: { method: string; params?: string[] }) => Promise<string | string[]> } } }
@@ -107,7 +107,7 @@ function PlaceField({label,value,center,onChange,locate}: {
 }
 
 export function BookingDemo() {
-  const {trip,ready,notice,setNotice,offset,history,clearHistory,create,action,reset} = useJourney();
+  const {trip,ready,notice,setNotice,offset,history,clearHistory,create,action,reset,recover} = useJourney();
   const [tab,setRole] = useState<"passenger"|"driver"|"fleet">("passenger");
   const role = trip?.access==="driver"?"driver":tab;
   const owner = !trip || trip.access==="owner";
@@ -126,13 +126,19 @@ export function BookingDemo() {
   const [vehicle,setVehicle] = useState<VehicleKind>("cab");
   const [now,setNow] = useState(0);
   const [wallet, setWallet] = useState("");
+  const [verified,setVerified]=useState(false);
+  const [recoveryId,setRecoveryId]=useState("");
+  useEffect(()=>{
+    const timer=setTimeout(()=>setWallet(currentAccount()?.address||""),0);
+    return ()=>clearTimeout(timer);
+  },[]);
   const [showHeat, setShowHeat] = useState(true);
   const [mobileNav, setMobileNav] = useState(false);
   const [busy, setBusy] = useState(false);
   const [routedFleet, setRoutedFleet] = useState<RoutedVehicle[]>([]);
   const [fleetLoading, setFleetLoading] = useState(true);
   const [fleetRetry, setFleetRetry] = useState(0);
-  const [fleetClock, setFleetClock] = useState(0);
+  const [fleetEpoch,setFleetEpoch]=useState(0);
 
   const gps = useRef(0);
   const pickup = trip?.pickup ?? center;
@@ -179,9 +185,9 @@ export function BookingDemo() {
     if (!ready) return;
     let cancelled = false;
     const launch = window.setTimeout(() => {
-      setRoutedFleet(cachedFleet([pickupLat, pickupLon]));
+      setRoutedFleet([]);
       setFleetLoading(true);
-      setFleetClock(0);
+      setFleetEpoch(start);setNow(start);
       void routeDemoFleet([pickupLat, pickupLon], (batch) => {
         if (!cancelled) setRoutedFleet((current) => {
           let next = [...current];
@@ -194,9 +200,10 @@ export function BookingDemo() {
       }, () => cancelled).finally(() => { if (!cancelled) setFleetLoading(false); });
     }, 0);
     const start = Date.now();
-    const timer = window.setInterval(() => { const time = Date.now(); setNow(time); setFleetClock((time - start) / 1000 * 2); }, 250);
+    const timer = window.setInterval(() => { const time = Date.now(); setNow(time); }, 250);
     return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
   }, [pickupLat, pickupLon, fleetRetry, ready]);
+  const fleetClock=Math.max(0,now-fleetEpoch)/500;
   const fleet = useMemo(() => movingFleet(routedFleet, fleetClock), [routedFleet, fleetClock]);
 
   const path = useMemo(()=> !trip && pinPlace && dest && stops.every(Boolean)
@@ -246,7 +253,7 @@ export function BookingDemo() {
       if(!pool.length) throw Error("No vehicles nearby. Choose another type.");
       const legs = await roadLegs(pool.flatMap(v=>[v.position,pinPlace.point]));
       const candidates = pool.map((v,i)=>({id:v.id,position:v.position,approach:legs[i*2]}));
-      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual});
+      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,verified});
     });
   }
   function reroute() {
@@ -265,7 +272,7 @@ export function BookingDemo() {
   }
   function again() {
     reset();setDestination(null);setStops([]);setDeparture("");setShare("");setRole("passenger");
-    setPin("");setReview("");setRating(5);setTarget(null);setManual(false);setPreview(undefined);
+    setPin("");setReview("");setRating(5);setTarget(null);setManual(false);setVerified(false);setPreview(undefined);
   }
   async function connectWallet() {
     if (!window.ethereum) { setNotice("No browser wallet found · continue as guest or install a Web3 wallet"); return; }
@@ -273,10 +280,20 @@ export function BookingDemo() {
       const result = await window.ethereum.request({ method: "eth_requestAccounts" });
       const address = Array.isArray(result) ? result[0] : "";
       if (!address) throw new Error("No wallet account was selected");
-      const message = `Sign in to X1 Kashmir demo\n\nWallet: ${address}\nPurpose: create a local demo session only\nNo ride payment or blockchain transaction will be made.`;
-      await window.ethereum.request({ method: "personal_sign", params: [message, address] });
-      setWallet(address); setNotice("Wallet signature received · demo session only; no ride payment or chain transaction");
-    } catch { setNotice("Wallet connection was cancelled · guest demo is still available"); }
+      async function identity(payload:object) {
+        const response=await fetch("/api/identity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+        if (!response.ok) throw Error("Wallet verification failed");
+        return response.json();
+      }
+      const chainId=Number(await window.ethereum.request({method:"eth_chainId"}));
+      const {message,id}=await identity({action:"challenge",address,chainId});
+      const encoded=Array.from(new TextEncoder().encode(message),b=>b.toString(16).padStart(2,"0")).join("");
+      const signature=await window.ethereum.request({method:"personal_sign",params:["0x"+encoded,address]});
+      const account=await identity({action:"verify",id,signature});
+      sessionStorage.setItem("x1.wallet",JSON.stringify(account));
+      setWallet(account.address);
+      setNotice("Wallet ownership verified for this tab. No transaction was sent.");
+    } catch { setNotice("Could not verify this wallet. Retry sign-in or use guest mode."); }
   }
 
 
@@ -296,9 +313,9 @@ export function BookingDemo() {
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
 
-          <DemoMap pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={nearbyFleet}
-            assignedVehicleId={position ? trip?.candidate.id??null : null} driver={position} route={activeRoad?.points??empty}
-            stage={stage} showHeat={showHeat} vehicle={trip?.kind??vehicle} pickupLabel={pickup.name}/>
+          <DemoMap pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
+            route={activeRoad?.points??empty}
+            stage={stage} showHeat={showHeat} pickupLabel={pickup.name}/>
           <div className="demo-map-caption"><span className="status-dot"/> {trip?labels[trip.stage]:fleetLoading?"Routing vehicles…":"Nearby fleet · 20 km"}</div>
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
           <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>
@@ -332,14 +349,21 @@ export function BookingDemo() {
               <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small></span>
               <strong className="choice-fare">{road && item.count?"₹"+item.fare:"—"}</strong><span className="choice-radio"/>
             </button>)}</div>
-            <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>
+            {wallet && <details><summary>Wallet dispatch and recovery</summary>
+              <label><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> Require a different signed-in driver</label>
+              <p>Open the driver link in a second browser. Each wallet can drive one verified trip at a time.</p>
+              <Input aria-label="Ride ID" value={recoveryId} onChange={e=>setRecoveryId(e.target.value)} placeholder="Recover using ride ID"/>
+              <button disabled={!recoveryId} onClick={()=>run(()=>recover(recoveryId))}>Recover ride</button>
+              <button onClick={()=>{sessionStorage.removeItem("x1.wallet");setWallet("");setVerified(false);}}>Sign out</button>
+            </details>}
+            {!verified && <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>}
             <Button className="book-ride-button" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>
             <small>Demo only. Fares reflect distance and nearby supply. Pickup is saved in a browser cookie. Booking stores trip details privately for 24 hours. Use sample locations.</small>
           </fieldset>}
 
           {role==="fleet" && <div className="ride-stack booking-form">
             <strong>{available.length} available within 2 km</strong>
-            {trip && <p>{trip.candidate.id} · {labels[trip.stage]}</p>}
+            {trip && <p>{trip.candidate.id} · {labels[trip.stage]} · {trip.dispatch==="redis"?"Redis GEO":"Local shortlist"}</p>}
             {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
           </div>}
           {!trip && role==="driver" && <div className="ride-stack booking-form">
@@ -348,6 +372,10 @@ export function BookingDemo() {
             <Button onClick={()=>setRole("passenger")}>Plan a ride</Button>
           </div>}
           {trip && role!=="fleet" && <fieldset disabled={busy} className="ride-stack booking-form">
+            {trip.verified && <div className="trip-route"><strong>Wallet dispatch</strong><small>Ride ID · {trip.id}</small>
+              {owner && <p>Send the driver link to another wallet. Only that driver can start this ride.</p>}
+              {trip.access==="driver" && !wallet && <button onClick={connectWallet}>Verify driver wallet</button>}
+            </div>}
             <div className="assigned-driver-card">
               <Image src={"https://randomuser.me/api/portraits/men/"+(Number(trip.candidate.id.slice(-2))+40)+".jpg"} alt="" width={45} height={45} unoptimized referrerPolicy="no-referrer"/>
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
@@ -361,16 +389,16 @@ export function BookingDemo() {
             {stage==="scheduled" && <strong>Scheduled for {new Date(trip.departure).toLocaleString()}</strong>}
             {stage==="offered" && <>
               <p>Offer for {trip.candidate.id} expires in {Math.max(0,Math.ceil((trip.since+offerMs-clock)/1000))}s</p>
-              {role==="driver"?<div className="trip-row"><Button onClick={()=>act("accept")}>Accept</Button><button onClick={()=>act("decline")}>Decline</button></div>:owner && <button onClick={()=>setRole("driver")}>Open driver console</button>}
+              {role==="driver" && (!trip.verified || !owner)?<div className="trip-row"><Button onClick={()=>act("accept")}>Accept</Button><button onClick={()=>act("decline")}>Decline</button></div>:owner && !trip.verified && <button onClick={()=>setRole("driver")}>Open driver console</button>}
             </>}
             {(approaching || stage==="ride") && activeRoad && <>
               <div className="driver-progress"><div style={{width:pct*100+"%"}}/></div>
               <div className="trip-row"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{Math.ceil((1-pct)*activeRoad.duration/60)} min ETA</span></div>
               <small>Accelerated simulation · {Math.ceil((1-pct)*travelMs(activeRoad,approaching)/1000)} seconds left</small>
             </>}
-            {approaching && role==="driver" && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
+            {approaching && role==="driver" && (!trip.verified || !owner) && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
             {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}
-            {stage==="arrived" && trip.access!=="viewer" && <>
+            {stage==="arrived" && trip.access!=="viewer" && (!trip.verified || !owner) && <>
               <label>Enter passenger PIN<Input aria-label="Pickup PIN" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>
               <Button className="book-ride-button" disabled={pin.length!==4 || trip.attempts>=5} onClick={()=>act("start",{pin})}>Start ride</Button>
               {trip.attempts>=5 && <p>PIN locked. Passenger must cancel and rebook.</p>}
@@ -390,12 +418,26 @@ export function BookingDemo() {
                 <button disabled={trip.checkedIn} onClick={()=>act("checkin")}>{trip.checkedIn?"Checked in":"I’m safe"}</button>
                 <button onClick={()=>setNotice("Demo call to "+trip.driver+" · no call placed.")}>Contact driver</button>
               </details>
-              {stage==="checkout"?<Button className="book-ride-button" onClick={()=>act("checkout")}>Demo checkout · ₹{trip.fare}</Button>:
+              {stage==="checkout"?<div className="trip-route">
+                <strong>Sandbox checkout</strong>
+                <small>No real charges. Use test data only.</small>
+                {!trip.paymentPending && <>
+                  <Button className="book-ride-button" onClick={()=>act("checkout")}>Approve test payment · ₹{trip.fare}</Button>
+                  <button onClick={()=>act("checkout",{scenario:"decline"})}>Test a decline</button>
+                </>}
+                {trip.stripeAvailable && <button onClick={()=>act("stripe")}>{trip.paymentPending?"Resume":"Open"} Stripe sandbox</button>}
+                {trip.paymentPending && <button onClick={()=>act("reconcile")}>Check payment status</button>}
+              </div>:
                 <button onClick={()=>act("cancel")}>Cancel ride</button>}
             </>}
             {trip.checkedIn && <p>Passenger checked in · simulation</p>}
             {stage==="complete" && <>
-              <strong>Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>Simulated payment complete. No money moved.</small>
+              <strong>Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>{trip.payment?.provider==="stripe-test"?"Stripe test mode":"X1 sandbox"} · {trip.payment?.status??"paid"} · No money moved.</small>
+              {owner && trip.payment && <details><summary>Payment details</summary>
+                <p>{trip.payment.reference}</p>
+                {trip.payment.status==="paid" && <button onClick={()=>act("refund")}>Refund test payment · ₹{trip.fare}</button>}
+                {trip.payment.provider==="stripe-test" && <button onClick={()=>act("reconcile")}>Check payment status</button>}
+              </details>}
               {trip.rating ? <p>{trip.rating}/5 stars · {trip.review}</p>:owner && role==="passenger" && <>
                 <div className="trip-row">{[1,2,3,4,5].map(n=><button key={n} aria-label={n+" stars"} aria-pressed={rating===n} onClick={()=>setRating(n)}>{n<=rating?"★":"☆"}</button>)}</div>
                 <Input aria-label="Review" placeholder="Optional feedback" maxLength={500} value={review} onChange={e=>setReview(e.target.value)}/>
@@ -406,7 +448,7 @@ export function BookingDemo() {
             {owner && role==="driver" && <button onClick={()=>setRole("passenger")}>Back to passenger</button>}
           </fieldset>}
           {owner && role==="passenger" && history.length>0 && <details className="ride-history"><summary>Ride history · {history.length}</summary>
-            {history.map(r=><p key={r.id}><strong>{r.destination} · ₹{r.fare}</strong><br/>{new Date(r.time).toLocaleString()} · X1-{r.id.slice(0,8)} {r.rating && " · "+r.rating+"/5"}</p>)}
+            {history.map(r=><p key={r.id}><strong>{r.destination} · ₹{r.fare}</strong><br/>{new Date(r.time).toLocaleString()} · X1-{r.id.slice(0,8)} · {r.status || "paid"} {r.rating && " · "+r.rating+"/5"}</p>)}
             <button onClick={clearHistory}>Clear local history</button>
           </details>}
         </aside>
