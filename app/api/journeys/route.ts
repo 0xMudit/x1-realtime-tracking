@@ -24,8 +24,8 @@ function advance(t: RecordData, now: number) {
     t.since = t.departure;
   }
   while (t.stage === "offered" && now >= t.since + offerMs) reassign(t, t.since + offerMs);
-  if (t.stage === "assigned" && now >= t.since + travelMs(t.candidate.approach,true)) {
-    t.since += travelMs(t.candidate.approach,true);
+  if (t.stage === "assigned" && now >= t.since + travelMs(t.candidate.approach)) {
+    t.since += travelMs(t.candidate.approach);
     t.stage = "arrived";
   }
   if (t.stage === "ride" && now >= t.since + travelMs(t.road)) {

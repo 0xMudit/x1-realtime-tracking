@@ -169,7 +169,7 @@ function Console({session,connection,retry,area,locate,warning}:LocationControls
   function inspect(job:Job) {
     setFocus(job);setGps(false);setZone(-1);
     if(panelRef.current) panelRef.current.scrollTop=0;
-    if(job.end<=time || job.start>time) seek(job.start,15);
+    if(job.end<=time || job.start>time) seek(job.start,rate);
   }
   function change(pool:boolean,balance:boolean) {
     location.hash=urlFor({...run,pool,balance},Math.round(Date.now()+offset));
@@ -258,9 +258,9 @@ function Console({session,connection,retry,area,locate,warning}:LocationControls
           {focused.riders.length===2 && <p>25% pool discount · {Math.round(r.detour*100)}% extra time</p>}
         </div>)}
         <div className="rush-row">
-          <button onClick={()=>seek(focused.start,15)}><RotateCcw size={14}/> Replay trip</button>
+          <button onClick={()=>seek(focused.start,rate)}><RotateCcw size={14}/> Replay trip</button>
           <button aria-pressed={gps} onClick={()=>{
-            if(!gps) seek(visibleFocus?time:focused.start,5);
+            if(!gps) seek(visibleFocus?time:focused.start,rate);
             setGps(!gps);
           }}>GPS correction</button>
         </div>

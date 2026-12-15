@@ -20,7 +20,7 @@ Photon supplies an approximate city bounding box where available. The generator 
 
 Availability is synthetic and local to the demonstration. Selecting a driver freezes the preview at the chosen position. The API checks the ID and approach before creating a trip. It does not reserve a real driver or coordinate supply between guest sessions. An exact request uses one candidate for the fare calculation. Automatic matching can yield a lower fare when multiple drivers are nearby.
 
-The app interpolates by distance along the route. The road ETA uses the provider's nominal duration, scaled by remaining distance. The demo clock compresses an approach into 12–24 seconds and a ride into 24–90 seconds. Demand circles are illustrative.
+The app interpolates by distance along the route. The road ETA uses the provider's nominal duration, scaled by remaining distance. Pickup, travel and receipt playback run at 1×. A road duration of 300 seconds takes five minutes. The driver can still explicitly simulate arrival. Demand shading reflects waiting passengers in [Living City](LIVING_CITY.md).
 
 ## How does the quote work?
 

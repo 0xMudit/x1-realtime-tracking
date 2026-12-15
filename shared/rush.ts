@@ -1,6 +1,6 @@
 import type { Point } from "./geo-client";
 
-export const rate = 30;
+export const rate = 1;
 export const interval = 15;
 export const totalRequests = 300;
 export const fleetSize = 64;

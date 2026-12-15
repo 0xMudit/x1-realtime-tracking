@@ -1,5 +1,9 @@
 # X1 Kashmir · Real-time ride tracking
 
+**[Book a ride in Living City](https://x1-kashmir.vercel.app/)** while 100 simulated passengers request trips, board, pay and rate drivers. Open **Living City** on the map to follow an event, compare dispatch rules or rewind the last five minutes. [Read the walkthrough](docs/demo/LIVING_CITY.md).
+
+All maps start at **1×**. A five-minute pickup takes five minutes on the guest clock. Living City and Rush Hour offer optional faster playback for experiments.
+
 **Can 64 cabs handle 300 ride requests?** [Start Rush Hour](https://x1-kashmir.vercel.app/#rush) and change how the fleet responds. In the [Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi), pooling reduced the peak queue from 133 to 82 with repositioning enabled. [Reproduce the comparison](docs/demo/RUSH_HOUR.md).
 
 [Live tracking](https://x1-kashmir.vercel.app/#live) · [Go server](cmd/x1/main.go) · [Measured results](docs/UAT.md) · [Ride simulation](https://x1-kashmir.vercel.app/) · [Feature catalog](docs/FEATURES.md)

@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
 import { labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import type {Selection} from "./road-markers";
+import {useCity} from "./use-city";
+import {CityConsole,Pulse} from "./city-console";
+import {actorPose,status} from "@/shared/living-city";
 import {canRequest,cityProfiles} from "@/shared/city-fleet";
 import { cityLimitKm, distanceKm, joinRoads, type RoadPath, pointAlong, reversePlace, roadLegs, searchPlaces, type Point, type Place } from "@/shared/geo-client";
 import { savedPickup, savePickup } from "./pickup";
@@ -139,13 +142,14 @@ export function BookingDemo({section,roleTab,children}:{
     return ()=>clearTimeout(timer);
   },[]);
   const [replay,setReplay]=useState<{id:string;fraction:number;playing:boolean}|null>(null);
+  const replayDuration=trip?travelMs(trip.road):0;
   const playing=replay?.playing && replay.id===trip?.id && isDemo;
   useEffect(()=>{
     if(!playing) return;
     let last=performance.now();
     const timer=window.setInterval(()=>{
       const time=performance.now();
-      const delta=(time-last)/30000;
+      const delta=(time-last)/replayDuration;
       last=time;
       setReplay(old=>{
         if(!old?.playing) return old;
@@ -154,10 +158,11 @@ export function BookingDemo({section,roleTab,children}:{
       });
     },50);
     return ()=>window.clearInterval(timer);
-  },[playing]);
+  },[playing,replayDuration]);
   const [showHeat, setShowHeat] = useState(true);
   const [mobileNav, setMobileNav] = useState(false);
   const [busy, setBusy] = useState(false);
+  const acting=useRef(false);
   const [routedFleet, setRoutedFleet] = useState<RoutedVehicle[]>([]);
   const [fleetLoading, setFleetLoading] = useState(true);
   const [fleetRetry, setFleetRetry] = useState(0);
@@ -224,8 +229,20 @@ export function BookingDemo({section,roleTab,children}:{
     const timer = window.setInterval(() => { const time = Date.now(); setNow(time); }, 250);
     return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
   }, [pickupLat, pickupLon, fleetRetry, ready, started, isDemo]);
-  const fleetClock=Math.max(0,now-fleetEpoch)/500;
-  const fleet = useMemo(() => movingFleet(routedFleet, fleetClock), [routedFleet, fleetClock]);
+  const fleetClock=Math.max(0,now-fleetEpoch)/1000;
+  const lab=useCity(routedFleet,isDemo && !fleetLoading,trip,choice?.id);
+  const actors=lab.live?.frame.actors;
+  const fleet=useMemo(()=>actors?actors.map(a=>actorPose(a)):movingFleet(routedFleet,fleetClock),[actors,routedFleet,fleetClock]);
+  const phases=new Map(actors?.map(a=>[a.car.id,a.stale?"offline":a.phase]));
+  const reservable=(id:string)=>canRequest(id) && (!actors || phases.get(id)==="free");
+  const viewing=lab.open && !!lab.playback && (!trip || role==="fleet");
+  const playback=viewing?lab.playback:lab.live;
+  function openActivity(id:string) {
+    if(busy || (trip && role!=="fleet")) return;
+    lab.follow(id);
+    const panel=document.querySelector(".demo-control-panel");
+    if(panel) panel.scrollTop=0;
+  }
 
   const path = useMemo(()=> !trip && pinPlace && dest && stops.every(Boolean)
     ? [pinPlace.point,...stops.map(p=>p!.point),dest.point] : null,[trip,pinPlace,dest,stops]);
@@ -241,7 +258,7 @@ export function BookingDemo({section,roleTab,children}:{
   },[key,path]);
   const road = preview?.key===key ? preview.road : undefined;
   const nearbyFleet = fleet.filter(v=>distanceKm(v.position,pickup.point)<=cityLimitKm);
-  const bookable = nearbyFleet.filter(v=>canRequest(v.id) && v.id!==trip?.candidate.id);
+  const bookable = nearbyFleet.filter(v=>reservable(v.id) && v.id!==trip?.candidate.id);
   const available = bookable.filter(v=>distanceKm(v.position,pickup.point)<=2);
   const offers = vehicleCards.map(v=>{
     const count = Math.min(10,available.filter(f=>f.type===v.id).length);
@@ -250,8 +267,9 @@ export function BookingDemo({section,roleTab,children}:{
   const selected = offers.find(v=>v.id===vehicle)!;
   const directFare=road ? quote(vehicle,road.distance,1).fare : 0;
   function chooseDriver(v:Selection) {
-    if(busy || trip || !pinPlace) return;
-    setChoice(v);setVehicle(v.type);setNotice("");
+    if(acting.current || trip || !pinPlace) return;
+    if(!lab.hold([v.id])) {setNotice("This driver just accepted a trip. Select another bright vehicle.");return;}
+    lab.close();setChoice(v);setVehicle(v.type);setNotice("");
     void roadLegs([v.position,pinPlace.point]).then(([leg])=>{
       if(leg.points.length<2 || leg.distance<=0) throw Error();
       setApproach(current=>current?.choice===v?{choice:v,road:leg}:current);
@@ -269,12 +287,13 @@ export function BookingDemo({section,roleTab,children}:{
     stage==="arrived" ? pickup.point : pointAlong(activeRoad!.points,stage==="checkout"?1:pct);
 
   async function run(fn:()=>Promise<void>) {
-    if (busy) return;
+    if (acting.current) return;
+    acting.current=true;
     setBusy(true);
     setNotice("");
     try {await fn();}
     catch(e) {setNotice(e instanceof Error ? e.message : "Please try again.");}
-    finally {setBusy(false);}
+    finally {acting.current=false;setBusy(false);}
   }
   const act = (name:string,payload?:object)=>run(()=>action(name,payload));
   function book() {
@@ -293,10 +312,16 @@ export function BookingDemo({section,roleTab,children}:{
       }
       const pool = available.filter(v=>v.type===vehicle).slice(0,10);
       if(!pool.length) throw Error("No vehicles nearby. Choose another type.");
+      if(!lab.hold(pool.map(v=>v.id))) throw Error("Availability changed. Please choose a ride again.");
+      try {
       const legs = await roadLegs(pool.flatMap(v=>[v.position,pinPlace.point]));
       const candidates = pool.map((v,i)=>({id:v.id,position:v.position,approach:legs[i*2]}));
       await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,verified});
       setCity(false);
+      } catch(error) {
+        lab.release();
+        throw error;
+      }
     });
   }
   function reroute() {
@@ -366,16 +391,18 @@ export function BookingDemo({section,roleTab,children}:{
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
 
-          <DemoMap city={city && !trip} choice={role==="passenger"?choice:null}
-            choose={!trip && role==="passenger" && pinPlace?chooseDriver:undefined}
-            approach={role==="passenger"?selectedApproach?.points:undefined} replay={replay && replay.id===trip?.id ? replay.fraction : undefined} pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={trip} offset={offset}
-            route={activeRoad?.points??empty}
-            stage={stage} showHeat={showHeat} pickupLabel={pickup.name}/>
-          {trip ? <div className="demo-map-caption"><span className="status-dot"/>{labels[trip.stage]}</div> :
-            <button className="city-toggle" aria-pressed={city} onClick={()=>{setCity(!city);setChoice(null);}}>
-              <LocateFixed size={15}/>{city?"Near pickup":"City view"}<span>{fleet.length}/{cityProfiles.length}</span>
+          <DemoMap playback={playback} inspect={viewing?lab.inspect:""}
+            onInspect={!busy && (!trip || viewing)?openActivity:undefined} city={viewing || (city && !trip)} choice={!viewing && role==="passenger"?choice:null}
+            choose={!busy && !trip && !viewing && role==="passenger" && pinPlace?chooseDriver:undefined}
+            approach={!viewing && role==="passenger"?selectedApproach?.points:undefined} replay={replay && replay.id===trip?.id ? replay.fraction : undefined} pickup={pickup.point} destination={viewing?null:destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={viewing?null:trip} offset={offset}
+            route={viewing?empty:activeRoad?.points??empty}
+            stage={viewing?"search":stage} showHeat={showHeat} pickupLabel={pickup.name}/>
+          {trip && !viewing ? <div className="demo-map-caption"><span className="status-dot"/>{labels[trip.stage]}</div> :
+            <button className="city-toggle" disabled={busy} aria-pressed={city || viewing} onClick={()=>{if(viewing){lab.close();setCity(false);}else setCity(!city);setChoice(null);}}>
+              <LocateFixed size={15}/>{city || viewing?"Near pickup":"City view"}<span>{fleet.length}/{cityProfiles.length}</span>
             </button>}
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
+          {!trip && <Pulse lab={lab}/>}
           {showHeat && !(replay && replay.id===trip?.id) && <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>}
 
           {stage==="complete" && trip && replay?.id===trip.id ?
@@ -390,6 +417,8 @@ export function BookingDemo({section,roleTab,children}:{
           </div>}
         </section>
         <aside className="demo-control-panel">
+          {viewing && <CityConsole lab={lab}/>}
+          {!viewing && <>
           <div className="demo-panel-head"><div><div className="demo-kicker">X1 · {trip?.access==="viewer"?"READ ONLY":"RIDE SIMULATOR"}</div>
           <h1>{role==="fleet"?"Fleet operations":trip?labels[trip.stage]:role==="driver"?"Driver console":"Where to?"}</h1></div></div>
           {owner && <div className="role-tabs" aria-label="Select demo role"><button className={role === "passenger" ? "active" : ""} onClick={() => setRole("passenger")}><UserRound size={14} />Passenger</button><button className={role === "driver" ? "active" : ""} onClick={() => setRole("driver")}><Navigation size={14} />Driver</button><button className={role === "fleet" ? "active" : ""} onClick={() => setRole("fleet")}><BusFront size={14} />Fleet</button></div>}
@@ -442,9 +471,10 @@ export function BookingDemo({section,roleTab,children}:{
           {role==="fleet" && <div className="ride-stack booking-form">
             <a className="rush-launch" href="#rush"><Zap size={16} fill="currentColor"/>
               <span>Simulate Rush Hour<small>Compare pooling and dispatch</small></span><ArrowRight size={16}/></a>
+            {lab.live && <Button onClick={()=>openActivity("")}>Living City · activity and scenarios</Button>}
             <strong>{bookable.length} available citywide · {available.length} nearby</strong>
             {trip && <p>{trip.candidate.id} · {labels[trip.stage]} · {trip.dispatch==="redis"?"Redis GEO":"Local shortlist"}</p>}
-            {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":!canRequest(v.id)?"On a ride":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
+            {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":phases.get(v.id) && phases.get(v.id)!=="free"?status[phases.get(v.id)!]:!canRequest(v.id)?"On a ride":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
           </div>}
           {!trip && role==="driver" && <div className="ride-stack booking-form">
             <strong>Waiting for a request</strong>
@@ -475,7 +505,7 @@ export function BookingDemo({section,roleTab,children}:{
             {(approaching || stage==="ride") && activeRoad && <>
               <div className="driver-progress"><div style={{width:pct*100+"%"}}/></div>
               <div className="trip-row"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{Math.ceil((1-pct)*activeRoad.duration/60)} min ETA</span></div>
-              <small>Accelerated simulation · {Math.ceil((1-pct)*travelMs(activeRoad,approaching)/1000)} seconds left</small>
+              <small>Real time · 1× · {Math.ceil((1-pct)*travelMs(activeRoad)/1000)} seconds left</small>
             </>}
             {approaching && role==="driver" && (!trip.verified || !owner) && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
             {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}
@@ -514,7 +544,7 @@ export function BookingDemo({section,roleTab,children}:{
             {trip.checkedIn && <p>Passenger checked in · simulation</p>}
             {stage==="complete" && <>
               <strong>Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>{trip.payment?.provider==="stripe-test"?"Stripe test mode":"X1 sandbox"} · {trip.payment?.status??"paid"} · No money moved.</small>
-              <button onClick={()=>setReplay({id:trip.id,fraction:0,playing:true})}>Replay final route · 30s</button>
+              <button onClick={()=>setReplay({id:trip.id,fraction:0,playing:true})}>Replay final route · 1×</button>
               {owner && trip.payment && <details><summary>Payment details</summary>
                 <p>{trip.payment.reference}</p>
                 {trip.payment.status==="paid" && <button onClick={()=>act("refund")}>Refund test payment · ₹{trip.fare}</button>}
@@ -533,6 +563,7 @@ export function BookingDemo({section,roleTab,children}:{
             {history.map(r=><p key={r.id}><strong>{r.destination} · ₹{r.fare}</strong><br/>{new Date(r.time).toLocaleString()} · X1-{r.id.slice(0,8)} · {r.status || "paid"} {r.rating && " · "+r.rating+"/5"}</p>)}
             <button onClick={clearHistory}>Clear local history</button>
           </details>}
+          </>}
         </aside>
       </div>}
     </main>

@@ -103,7 +103,7 @@ export function TripMap() {
   const [clock, setClock] = useState({ now: 0, elapsed: 0 });
   const simulationElapsed = useRef(0);
   const lastWallTime = useRef(0);
-  const [speedFactor, setSpeedFactor] = useState(2);
+  const [speedFactor, setSpeedFactor] = useState(1);
   const [selectedId, setSelectedId] = useState("BIKE-05");
   const [expanded, setExpanded] = useState(false);
   const [follow, setFollow] = useState(false);

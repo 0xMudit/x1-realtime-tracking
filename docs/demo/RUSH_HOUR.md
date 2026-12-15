@@ -1,6 +1,6 @@
 # Can 64 cabs handle 300 requests during rush hour?
 
-[Start the Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi) to run the experiment at 30× speed. It needs no login, geolocation or payment. The same scenario is available from the sidebar, the passenger booking screen and Fleet operations.
+[Start the Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi) to run the experiment at 1× speed. It needs no login, geolocation or payment. The same scenario is available from the sidebar, the passenger booking screen and Fleet operations.
 
 ## How can I use my own city?
 
@@ -58,4 +58,4 @@ The checks cover identical demand across policies, valid cells, route continuity
 
 ## What also works in the regular ride demo?
 
-[Book a guest ride](https://x1-kashmir.vercel.app/) to try pickup-time ranking within 2 km, cross-device ride links and state refresh on reconnect. The receipt offers a 30-second replay of the final route. Changing destination replaces the route used for replay. No GPS history is recorded for that animation. Pooling, congestion waves, zone pricing and repositioning belong to Rush Hour.
+[Book a guest ride](https://x1-kashmir.vercel.app/) to try pickup-time ranking within 2 km, cross-device ride links and state refresh on reconnect. The receipt offers a real-time replay of the final route. Changing destination replaces the route used for replay. No GPS history is recorded for that animation. [Living City](LIVING_CITY.md) also models pooling and congestion in the background of guest bookings.

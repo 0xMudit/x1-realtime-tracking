@@ -5,11 +5,13 @@ import {useMap} from "react-leaflet";
 import {polyline, type Point as Pixel} from "leaflet";
 import {roadPose, type Point} from "@/shared/geo-client";
 import {progress, type Snapshot} from "@/shared/journey";
+import {actorPose,status,type Actor} from "@/shared/living-city";
+import type {CityPlayback} from "./use-city";
 import {canRequest} from "@/shared/city-fleet";
 import {movingFleet,type FleetVehicle,type RoutedVehicle} from "./demo-fleet";
 
 export type Selection=FleetVehicle & {heading:number};
-export type Motion = {choice?:Selection|null; choose?:(v:Selection)=>void; fleet:RoutedVehicle[]; epoch:number; trip:Snapshot|null; offset:number; pickup:Point};
+export type Motion = {playback?:CityPlayback;inspect?:string;onInspect?:(id:string)=>void;choice?:Selection|null; choose?:(v:Selection)=>void; fleet:RoutedVehicle[]; epoch:number; trip:Snapshot|null; offset:number; pickup:Point};
 type Sprite = {image:HTMLImageElement;angle:number;active:boolean};
 const parked = new Set(["scheduled","unmatched","cancelled","complete"]);
 
@@ -37,7 +39,10 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
       frame=requestAnimationFrame(draw);
       if(zooming || document.hidden || at-last<30) return;
       last=at;
-      const {fleet,epoch,trip,offset,pickup,choice,choose}=state.current;
+      const {fleet,epoch,trip,offset,pickup,choice,choose,playback,inspect}=state.current;
+      const actors=new Map(playback?.frame.actors.map(a=>[a.car.id,a]));
+      const elapsed=playback?Math.max(0,Math.min(1+playback.rate*.21,(performance.now()-playback.stamp)*playback.rate/1000)):0;
+      const free=(id:string,actor?:Actor)=>canRequest(id) && (!actor || (actor.phase==="free"&&!actor.stale));
       const now=Date.now();
       const project=(p:Point)=>map.project(p).subtract(map.getPixelOrigin());
       const taken:Pixel[]=[];
@@ -58,11 +63,13 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
           image.dataset.vehicle=id;
           const chooseDriver=()=>{
             const data=state.current;
-            if(!data.choose || data.trip || !canRequest(id)) return;
+            if(data.trip) return;
+            const a=data.playback?.frame.actors.find(item=>item.car.id===id);
+            if(!data.choose || !free(id,a)) {data.onInspect?.(id);return;}
             const driver=data.fleet.find(v=>v.id===id);
             if(!driver) return;
             hide();
-            data.choose(movingFleet([driver],Math.max(0,Date.now()-data.epoch)/500)[0]);
+            data.choose(a?actorPose(a):movingFleet([driver],Math.max(0,Date.now()-data.epoch)/1000)[0]);
           };
           image.onclick=e=>{e.stopPropagation();chooseDriver();};
           image.onkeydown=e=>{
@@ -70,7 +77,7 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
           };
           image.onpointerenter=()=>{
             const v=state.current.fleet.find(item=>item.id===id);
-            if (!v || state.current.choose || state.current.trip?.candidate.id===id) return;
+            if (!v || state.current.playback || state.current.choose || state.current.trip?.candidate.id===id) return;
             focus=id;
             preview.setLatLngs(v.road.points).addTo(map);
           };
@@ -80,14 +87,17 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
           sprites.set(id,sprite);
         }
         const el=sprite.image;
-        const bookable=Boolean(choose && !trip && canRequest(id));
-        const mode=active?"active":bookable?"available":choose?"busy":"normal";
+        const actor=actors.get(id);
+        const bookable=Boolean(choose && !trip && free(id,actor));
+        const mode=active?"active":bookable?"available":actor?.stale?"offline":
+          actor && actor.phase!=="free"?actor.phase:actor && canRequest(id)?"idle":choose?"busy":"normal";
+        const interactive=bookable || Boolean(state.current.onInspect && !active);
         if(el.dataset.mode!==mode) {
           el.dataset.mode=mode;
-          el.title=label+(bookable?" · Available · Select to book":mode==="busy"?" · On a ride":"");
+          el.title=label+(bookable?" · Available · Select to book":actor?" · "+(actor.stale?"GPS lost":status[actor.phase]):"");
           el.setAttribute("aria-label",el.title);
-          el.setAttribute("role",bookable?"button":"img");
-          el.tabIndex=bookable?0:-1;
+          el.setAttribute("role",interactive?"button":"img");
+          el.tabIndex=interactive?0:-1;
         }
         const delta=((heading-sprite.angle)%360+540)%360-180;
         sprite.angle=heading;
@@ -120,12 +130,13 @@ export function RoadMarkers(props:Motion & {nearbyOnly?:boolean;onRidePosition?:
       }
       if (!selected || selected.stage==="offered" || selected.stage==="assigned") taken.push(project(pickup));
       if(choice && !trip) paint(choice.id,choice.type,choice.driver+" · "+choice.id,choice.position,choice.heading,true);
-      const moving=movingFleet(fleet,Math.max(0,now-epoch)/500);
-      if(choose) moving.sort((a,b)=>Number(canRequest(b.id))-Number(canRequest(a.id)));
+      const moving=playback && fleet.length?playback.frame.actors.map(a=>actorPose(a,elapsed)):movingFleet(fleet,Math.max(0,now-epoch)/1000);
+      if(choose) moving.sort((a,b)=>Number(free(b.id,actors.get(b.id)))-Number(free(a.id,actors.get(a.id))));
+      if(inspect) moving.sort((a,b)=>Number(b.id===inspect)-Number(a.id===inspect));
       for (const v of moving) {
         if(choice?.id===v.id && !trip) continue;
         if (state.current.nearbyOnly && map.distance(pickup,v.position)>2000) continue;
-        if (selected?.candidate.id!==v.id) paint(v.id,v.type,v.driver+" · "+v.id,v.position,v.heading,false);
+        if (selected?.candidate.id!==v.id) paint(v.id,v.type,v.driver+" · "+v.id,v.position,v.heading,inspect===v.id);
       }
       for (const [id,sprite] of sprites) if (!visible.has(id)) {
         sprite.image.remove();

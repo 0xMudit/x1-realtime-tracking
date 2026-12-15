@@ -31,10 +31,11 @@ export function quote(kind: Kind, distance: number, supply: number) {
   return { factor, fare: Math.round((base + perKm * distance / 1000) * factor / 5) * 5 };
 }
 export const offerMs = 60000;
-export function travelMs(road: RoadPath, approach = false) {
-  return Math.min(approach ? 24000 : 90000, Math.max(approach ? 12000 : 24000, road.duration * 60));
+// The routing service reports seconds. Guest, driver, and API use the same wall clock.
+export function travelMs(road: RoadPath) {
+  return Math.max(1,Math.round(road.duration*1000));
 }
 export function progress(trip: Journey, now: number) {
   const approach = trip.stage === "assigned";
-  return Math.min(1, Math.max(0, (now - trip.since) / travelMs(approach ? trip.candidate.approach : trip.road, approach)));
+  return Math.min(1, Math.max(0, (now - trip.since) / travelMs(approach ? trip.candidate.approach : trip.road)));
 }

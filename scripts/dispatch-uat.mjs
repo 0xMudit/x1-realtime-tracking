@@ -27,13 +27,13 @@ const riderWallet=Wallet.createRandom();
 const owner=await login(riderWallet), driver=await login(Wallet.createRandom());
 console.log("PASS domain-bound wallet proof, wrong signer and replay rejection");
 const pickup={name:"Connaught Place",point:[28.6328,77.2197]};
-const destination={name:"Jantar Mantar",point:[28.6271,77.2166]};
+const destination={name:"Test stop",point:[28.6302,77.2179]};
 const candidates=[2,1].map(i=>{
   const position=[28.6328+i*.004,77.2197];
   return {id:"CAB-0"+i,position,approach:{points:[position,pickup.point],distance:550*i,duration:80}};
 });
 const plan={pickup,destination,candidates,verified:true,manual:false,stops:[],kind:"cab",departure:0,
-  road:{points:[pickup.point,destination.point],distance:1150,duration:160}};
+  road:{points:[pickup.point,destination.point],distance:350,duration:38}};
 const create=(data,session,status=201)=>call("journeys",{action:"create",plan:data},status,undefined,session);
 await create(plan,null,403);
 await create({...plan,kind:"bus"},owner,400);
@@ -66,7 +66,7 @@ assert.equal(restored.token,token);
 assert.equal((await call("journeys",{action:"recover",id:t.id},200,null,driver)).token,invites.driver);
 await call("journeys",{action:"recover",id:t.id},403,null,await login(Wallet.createRandom()));
 console.log("PASS fresh login and ride recovery for both roles");
-await wait(Math.max(0,24500-(restored.serverTime-restored.since)));
+await wait(Math.max(0,restored.road.duration*1000+500-(Date.now()-restored.since)));
 const checkout=await act(restored,"read",token,owner);
 assert.equal(checkout.stage,"checkout");
 const refused=await act(checkout,"checkout",token,owner,200,{scenario:"decline"});

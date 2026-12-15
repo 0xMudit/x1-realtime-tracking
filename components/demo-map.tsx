@@ -4,6 +4,7 @@ import { DomEvent, divIcon, icon, latLng } from "leaflet";
 import { LocateFixed, Route } from "lucide-react";
 import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { Fragment, useEffect, useRef, useState } from "react";
+import {actorPose,riderName,type Frame} from "@/shared/living-city";
 import {roadPose} from "@/shared/geo-client";
 import { RoadMarkers, type Motion } from "./road-markers";
 
@@ -96,17 +97,56 @@ function Camera({route,city,...motion}:Motion & {route:Point[];city:boolean}) {
     }
     // Only reframe on a different itinerary, never a refresh of the same road.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[map,lat,lon,key,city,city?fleet.length:0,chosen]);
+  },[map,lat,lon,key,city,city?fleet.length:0,chosen,motion.inspect]);
   return <RoadMarkers {...motion} nearbyOnly={!city && !chosen && !motion.trip && !route.length && !exploring}/>;
 }
 
-export function DemoMap({ city,choice,choose,approach,replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
+const waitingIcon=icon({iconUrl:"/vehicles/waiting-passenger.svg",iconSize:[14,21],iconAnchor:[7,19],
+  className:"waiting-agent"});
+function StreetActivity({frame,heat,inspect}:{frame:Frame;heat:boolean;inspect?:string}){
+  const map=useMap();
+  const focus=frame.actors.find(a=>a.car.id===inspect);
+  const [zoom,setZoom]=useState(map.getZoom());
+  useEffect(()=>{
+    function update(){setZoom(map.getZoom());}
+    map.on("zoomend",update);
+    return ()=>{map.off("zoomend",update);};
+  },[map]);
+  const last=useRef("");
+  useEffect(()=>{
+    if(!focus){last.current="";return;}
+    const point=actorPose(focus).position;
+    if(last.current!==focus.car.id || !map.getBounds().pad(-.22).contains(point))
+      map.setView(point,15,{animate:false});
+    last.current=focus.car.id;
+  },[map,focus]);
+  // Aggregate waiting orders by screen distance. Heat and roadside figures
+  // come from the same requests that dispatch sees on these streets.
+  const groups:{point:Point;id:number;count:number}[]=[];
+  for(const w of frame.waiting){
+    const p=map.project(w.point,zoom);
+    const match=groups.find(g=>map.project(g.point,zoom).distanceTo(p)<24);
+    if(match) match.count+=w.count;
+    else groups.push({...w});
+  }
+  return <>
+    {groups.map(g=><Fragment key={g.id}>
+      {heat && <CircleMarker center={g.point} radius={Math.min(40,17+5*g.count)} interactive={false}
+        pathOptions={{weight:0,fillColor:g.count>=3?"#ff553e":"#ffb547",fillOpacity:Math.min(.32,.09+g.count*.04)}}/>}
+      <Marker position={g.point} icon={waitingIcon} keyboard={false} zIndexOffset={-500}>
+        <Tooltip>{g.count>1?g.count+" waiting passengers":riderName(g.id)+" · waiting"}</Tooltip>
+      </Marker>
+    </Fragment>)}
+    {focus?.destination && <CircleMarker center={focus.destination} radius={7} pathOptions={{color:"#fff",fillColor:"#ff7354",fillOpacity:1}}><Tooltip>Drop-off</Tooltip></CircleMarker>}
+  </>;
+}
+
+export function DemoMap({ playback:cityFrame,inspect,onInspect,city,choice,choose,approach,replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
   const playback=trip && stage==="complete" && replay!==undefined ? roadPose(trip.road.points,replay) : null;
-  const heatOffsets: Point[] = [[0.035, 0.028], [-0.047, 0.031], [0.021, -0.052], [-0.034, -0.047], [0.066, -0.016], [-0.071, -0.009]];
   return <MapContainer center={pickup} zoom={14} zoomSnap={0.25} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
     {stage==="ride" && trip
-      ? <RideView key={trip.id} fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip} route={route}/>
-      : <Camera city={city} choice={choice} choose={choose} key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
+      ? <RideView playback={cityFrame} key={trip.id} fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip} route={route}/>
+      : <Camera city={city} playback={cityFrame} inspect={inspect} onInspect={onInspect} choice={choice} choose={choose} key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
     <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
     {!trip && !city && !destination && <Circle center={fleetCenter} radius={pickupRadius} interactive={false} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}/>}
     {!trip && approach && <Polyline positions={approach} smoothFactor={0} pathOptions={{color:"#66ddff",weight:4,dashArray:"5 7"}}/>}
@@ -114,11 +154,7 @@ export function DemoMap({ city,choice,choose,approach,replay, pickup, destinatio
       iconSize:[36,46],className:"replay-marker",
       html:`<img alt="" src="/vehicles/${trip.kind}-3d.webp" style="transform:rotate(${playback.heading}deg)" />`
     })}/>}
-    {showHeat && !playback && heatOffsets.map(([dx, dy], index) => <Fragment key={index}>
-      <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={36 + (index % 3) * 8} pathOptions={{ color: "#ff8a3d", weight: 0, fillColor: index % 2 ? "#f2b84b" : "#ff623e", fillOpacity: 0.12 }} />
-      <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={19 + (index % 3) * 5} pathOptions={{ color: "#ffad56", weight: 0, fillColor: "#ff762f", fillOpacity: 0.18 }} />
-      <CircleMarker center={[pickup[0] + dy / 5, pickup[1] + dx / 5]} radius={7 + (index % 3) * 2} pathOptions={{ color: "#ffe0a6", weight: 1, fillColor: "#ff7138", fillOpacity: 0.54 }}><Tooltip>Illustrative request demand · {12 + index * 7} requests</Tooltip></CircleMarker>
-    </Fragment>)}
+    {cityFrame && !playback && <StreetActivity frame={cityFrame.frame} heat={showHeat} inspect={inspect}/>}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}
