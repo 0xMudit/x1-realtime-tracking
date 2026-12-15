@@ -18,7 +18,7 @@ The map opens within 2 km of pickup. **City view** fits the road circuits for 35
 
 Photon supplies an approximate city bounding box where available. The generator expands the half-axes by 16% and limits each to 8–48 km. Without a usable box it targets 28 km around pickup. These are placement estimates. Roads can cross municipal boundaries. Search also uses Delhi landmarks and [DataMeet railway stations](https://github.com/datameet/railways). OSRM supplies road geometry from OpenStreetMap. If one circuit fails the app reuses another valid loop at different starting positions. Sparse coverage or an outage can reduce the fleet.
 
-Availability is synthetic and local to the demonstration. Selecting a driver freezes the preview at the chosen position. The API checks the ID and approach before creating a trip. It does not reserve a real driver or coordinate supply between guest sessions. An exact request uses one candidate for the fare calculation. Automatic matching can yield a lower fare when multiple drivers are nearby.
+Selecting a synthetic driver freezes the preview. Booking claims inventory shared within the same H3 pickup cell. A manual offer holds its shortlist until dispatch resolves. Selecting a driver in another browser can fail if a competing reservation wins first. See [the engineering notes](ENGINEERING.md). An exact request uses one candidate for the fare calculation. Automatic matching can yield a lower fare when multiple drivers are nearby.
 
 The app interpolates by distance along the route. Dispatch ranks drivers by the routing provider's original ETA. Your booked driver approaches and travels at 4×. The countdown shows how long you actually wait. A 300-second road trip takes 75 seconds in the demo. Background traffic and receipt replay default to 1×. The driver can still explicitly simulate arrival. Demand shading reflects waiting passengers in [Living City](LIVING_CITY.md).
 
@@ -31,7 +31,13 @@ The app interpolates by distance along the route. Dispatch ranks drivers by the 
 | Shuttle | 23 | 7 |
 | Bike | 26 | 9 |
 
-For each available vehicle below four of the chosen type, add 5% to the base plus distance price. Three available cabs give a factor of 1.05. Round to the nearest ₹5. This is an X1 supply model. The server checks the inputs and calculates the fare from client-supplied distance and synthetic candidates. A production fare service would independently obtain routes, inventory and pricing.
+For each available vehicle below four of the chosen type, add 5% to the base plus distance price. Three available cabs start at 1.05×. Add 0.05 per waiting group within 2 km, capped at ten groups, and 0.10 in rain. Pooled cabs receive a 20% discount before rounding to the nearest ₹5. This is an X1 supply model. The server checks the inputs and calculates the fare from client-supplied distance and synthetic candidates. A production fare service would independently obtain routes, inventory and pricing.
+
+Open **Ride options** for expanded discovery within 12 km or a shared cab. The simulated co-rider joins at 20% of the route and exits at 70%. **Why this driver?** draws alternatives in blue and the winner in green. Stars are illustrative. Arrival error compares the initial prediction with the final simulated arrival timestamp. On an unchanged route the simulation uses the same duration for both.
+
+During a single-destination ride use **Road closure or destination change**. Two waypoints on opposite sides of the blocked stretch generate candidate detours. X1 checks each segment against a 45 m exclusion zone and chooses the fastest valid alternative. If neither clears it, the trip continues on the original route. The locked fare stays unchanged.
+
+**Simulate lost confirmation** holds the sandbox receipt privately until reconciliation. **Recover payment receipt** returns that original approval. A repeated recovery returns the same reference.
 
 ## How does state survive a page refresh?
 

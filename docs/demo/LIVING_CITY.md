@@ -1,6 +1,6 @@
 # What happens while you book a ride?
 
-[Open Living City](https://x1-kashmir.vercel.app/). Choose a pickup or use the Delhi fallback. Once the street circuits load, 100 synthetic passengers request rides from the same 100 vehicles you see in Ride Demo. The city opens 145 simulated seconds into the run, with rides already underway. It advances at 1× while the tab is visible. A visitor's booked vehicle runs at 4× during pickup and travel, using the server clock even in the background.
+[Open Living City](https://x1-kashmir.vercel.app/). Choose a pickup or use the Delhi fallback. Once the street circuits load, 100 synthetic passengers request rides from the same 100 vehicles you see in Ride Demo. The city starts with rides underway. A 145-second warmup and a shared half-hour clock offset give nearby visitors a common starting point. It advances at 1× while the tab is visible. A visitor's booked vehicle runs at 4× during pickup and travel, using the server clock even in the background.
 
 ## How do I take a ride?
 
@@ -39,8 +39,12 @@ The [engine](../../shared/living-city.ts) uses a seeded sequence of choices for 
 
 The [controller](../../components/use-city.ts) checks the full guest shortlist before reserving drivers. A failed claim leaves the other drivers free. Selection, pending offers and active guest rides hold their drivers out of the simulation. A few nearby vehicles stay available for guests. Once dispatch resolves, unused drivers return to the pool.
 
-Each visitor has a separate simulation. Reloading or changing pickup rebuilds the background city. Sharing a guest trip synchronizes that trip across devices. Other simulated passengers and their payments remain local. There is no global reservation across independent visitors.
+Visitors in the same resolution-8 H3 pickup cell share driver reservations. Every six seconds the browser requests occupied driver IDs. It never receives another visitor's pickup address or itinerary in this feed. A conditional write to a private inventory record settles conflicting requests. Each browser animates its own copy of the seeded traffic. Different scenarios, route availability, clock boundaries and reloads can produce different background positions.
+
+**Outlook** ranks road sectors by projected requests in the next 15 minutes. The estimate blends the last minute and last five minutes at equal weight, with zero history before startup. One eligible idle driver per under-supplied sector can move to the most recent request along its own loop. The sector indicator is an estimate. Your quote uses waiting groups within 2 km.
+
+Driver earnings cover the current simulation run. Net subtracts modeled energy costs from sandbox fares. The engine tracks EV charge, fuel, driver breaks, weather, traffic signals and day or night. Airport, stadium and railway queues represent synthetic pickup points along the nearby loop. Actual terminal locations may differ.
 
 ## How do I verify it?
 
-Run `npx tsx scripts/living-city-uat.ts` after installing dependencies. The [test](../../scripts/living-city-uat.ts) checks deterministic replay, request accounting, guest holds, vehicle types, shared seats, outages and payment recovery on synthetic road fixtures. Run `node scripts/realtime-uat.mjs http://localhost:3000` against a running app to verify a 36-second pickup followed by a 36-second trip, sandbox payment and rating.
+Run `npx tsx scripts/living-city-uat.ts` after installing dependencies. The [test](../../scripts/living-city-uat.ts) checks deterministic replay, request accounting, guest holds, vehicle types, shared seats, outages and payment recovery on synthetic road fixtures. Run `node scripts/realtime-uat.mjs http://localhost:3000` against a running app to verify two 36-second road legs that each take nine seconds at 4×, sandbox payment and rating.

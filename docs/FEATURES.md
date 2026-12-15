@@ -2,6 +2,10 @@
 
 [Live tracking](https://x1-kashmir.vercel.app/#live) · [Book a demo ride](https://x1-kashmir.vercel.app/) · [Acceptance results](UAT.md)
 
+## Can I try the engineering features in 90 seconds?
+
+[Watch X1 in action](https://x1-kashmir.vercel.app/engineering/tour) or open the [Engineering Control Room](https://x1-kashmir.vercel.app/engineering). See the [walkthrough, test commands and limitations](demo/ENGINEERING.md).
+
 ## What happens in Living City?
 
 [Open the passenger map](https://x1-kashmir.vercel.app/) to ride alongside 100 simulated passengers. Open the [Living City panel](demo/LIVING_CITY.md) for dispatch comparisons, scenarios, trip inspection and five minutes of replay. City traffic starts at 1×. Your booked vehicle runs at 4× to pickup and destination.
@@ -25,7 +29,7 @@
 
 - The driver console accepts, declines or lets an offer time out. Each offer lasts 60 seconds. An exhausted shortlist ends the request. Drivers can simulate arrival and enter the rider PIN.
 - A viewer link follows the assigned driver, itinerary and check-in. It cannot change a trip. The PIN, access keys and written review stay private to the passenger.
-- The fleet panel lists synthetic drivers, distances, reserved status and nearby availability. City view routes up to 100 synthetic vehicles, hides overlapping markers and toggles a heat layer based on waiting passengers. Other fleet motion is local to each browser.
+- The fleet panel lists synthetic drivers, distances, reserved status and nearby availability. City view routes up to 100 synthetic vehicles, hides overlapping markers and toggles a heat layer based on waiting passengers. Reservations are shared within a pickup zone. Background movement is computed locally.
 - Guest links expire after 24 hours. The same tab can resume a trip after refresh and checks for updates on reconnect. The [ride guide](demo/PASSENGER_DRIVER_DEMO.md) explains access, fares and storage.
 
 ## What can an engineer inspect?
