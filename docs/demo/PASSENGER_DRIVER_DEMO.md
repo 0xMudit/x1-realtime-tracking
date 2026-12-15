@@ -56,7 +56,7 @@ flowchart LR
 
 The browser saves a trip ID and role token in session storage. Shared links use a URL fragment that is removed after opening. Treat these links like passwords. Access expires after 24 hours. A driver link grants control over the simulated offers for this trip only.
 
-The API checks the candidate, revision, role and permitted state transition. A conditional write prevents two competing changes from silently replacing one another. Timers are calculated on the next request, including schedule activation, offer expiry, arrival and completion. There is no background job or guaranteed notification. Active tabs poll while visible. The assigned vehicle is shared. Other moving vehicles are generated locally for each browser.
+The API checks the candidate, revision, role and permitted state transition. A conditional write prevents two competing changes from silently replacing one another. Timers are calculated on the next request, including schedule activation, offer expiry, arrival and completion. There is no background job or guaranteed notification. Active tabs poll while visible. The assigned vehicle is shared. A shared checkpoint restores the background fleet every ten seconds during normal playback. Use the panel edge button to hide the ride controls and reopen them without losing the draft.
 
 ## What is stored?
 

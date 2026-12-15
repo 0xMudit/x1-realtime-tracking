@@ -10,7 +10,7 @@ The guided tour computes an isolated sample booking on the cached Delhi road gra
 
 Open two independent sessions using the same sample pickup. Select the same vehicle in both and submit both bookings. A private record keyed by pickup cell holds synthetic driver IDs, ride IDs and expirations. Only one conditional write can win for that driver. The hosted implementation uses Vercel Blob with conditional writes. Local tests use process memory. The city feed streams an advisory snapshot every four seconds. Each connection renews after 24 seconds. Hidden tabs disconnect, and a client that loses the stream falls back to six-second polling. The booking API always checks the authoritative store.
 
-Manual offers reserve the candidate list. Accepting or declining prunes the list. Once a ride starts, X1 shortens the reservation to the fixed arrival deadline, so a closed browser does not have to poll for checkout. Cancellation also frees the driver. A failed release can leave a conservative hold until the 24-hour session expires. Inventory and journey data are separate writes. A production system would use a transaction or a durable reconciliation job. Different H3 cells are separate simulations, even at a boundary. Independently selected scenarios can diverge.
+Manual offers reserve the candidate list. Accepting or declining prunes the list. Once a ride starts, X1 shortens the reservation to the fixed arrival deadline, so a closed browser does not have to poll for checkout. Cancellation also frees the driver. A failed release can leave a conservative hold until the 24-hour session expires. Inventory and journey data are separate writes. A production system would use a transaction or a durable reconciliation job. Different H3 cells are separate simulations, even at a boundary. Default playback shares scenarios. Changing speed or dispatch policy switches to local playback.
 
 ## What does the control room measure?
 
@@ -25,6 +25,8 @@ Run the following from the repository root. Start the web app with `npm run dev`
 ```sh
 npx tsx scripts/engineering-uat.ts
 npx tsx scripts/living-city-uat.ts
+node scripts/world-uat.mjs http://localhost:3000
+python scripts/panel-uat.py http://localhost:3000
 node scripts/city-stream-uat.mjs http://localhost:3000
 node scripts/shared-uat.mjs http://localhost:3000
 node scripts/realtime-uat.mjs http://localhost:3000
@@ -39,3 +41,7 @@ The mobile browser suite uses Python Playwright with Chromium. It checks five to
 The interview test opens the Control Room at a mobile viewport, runs all six isolated exercises and steps through the full tour. The availability test interrupts the first stream, checks recovery from polling, then compares the map routes with the driver table and cancels the test ride. The city stream test uses two subscribers, races two requests and checks that the winner releases the driver.
 
 The [passenger guide](PASSENGER_DRIVER_DEMO.md) covers fare inputs, detours, pooling, accelerated travel and sandbox receipts. [Living City](LIVING_CITY.md) describes the sector forecast and driver states.
+
+## How do I test the streaming services?
+
+Follow the [local stack guide](../../platform/README.md). The [architecture and measurements](../architecture/STREAMING.md) describe the persistence, replay and fanout checks.

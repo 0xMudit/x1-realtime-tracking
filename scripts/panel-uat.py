@@ -40,6 +40,19 @@ with sync_playwright() as pw:
     page.set_viewport_size({"width":1440,"height":900})
     page.locator(".city-pulse").click(timeout=80000)
     expect(page.locator(".city-console")).to_contain_text("Synchronized city",timeout=70000)
+    # Drive the browser's visibility handler, then exercise a lost refresh.
+    page.evaluate("""() => {
+        Object.defineProperty(document,'hidden',{configurable:true,value:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.route("**/api/city/world?*",lambda route:route.abort(),times=1)
+    page.evaluate("""() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    expect(page.locator(".city-console")).to_contain_text("Local playback",timeout=5000)
+    expect(page.locator(".city-console")).to_contain_text("Synchronized city",timeout=30000)
+    print("PASS visibility handler, missed checkpoint and recovery")
     assert not errors,errors[:2]
     print("PASS shared world in browser")
     browser.close()
