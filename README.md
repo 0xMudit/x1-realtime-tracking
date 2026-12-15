@@ -1,12 +1,8 @@
-# X1 Kashmir
+# X1 Kashmir · Real-time ride tracking
 
-[Feature catalog](docs/FEATURES.md) · [Acceptance tests and measured results](docs/UAT.md)
+**Watch 30 simulated vehicles on a Delhi map. Explore late GPS data and event delivery with a separate Go streaming service.**
 
-### A ride-tracking map is the visible edge of a distributed-systems problem.
-
-What happens when GPS updates arrive late, twice, out of order, or not at all—and thousands of passengers are watching? **X1 Kashmir** is a portfolio project that makes those real-time tracking trade-offs tangible through a live fleet dashboard, a passenger/driver ride simulation, and a small Go API.
-
-[**Open the live dashboard**](https://x1-kashmir.vercel.app/#live) · [**Try the ride demo**](https://x1-kashmir.vercel.app/) · [**Read the docs**](docs/README.md) · [**Browse the source**](https://github.com/0xMudit/x1-realtime-tracking)
+[Live tracking](https://x1-kashmir.vercel.app/#live) · [Go server](cmd/x1/main.go) · [Measured results](docs/UAT.md) · [Ride simulation](https://x1-kashmir.vercel.app/) · [Feature catalog](docs/FEATURES.md)
 
 ![X1 Kashmir live fleet dashboard showing synthetic Delhi cabs, autos, buses, and bikes on a dark map](docs/images/live-fleet-dashboard.png)
 
