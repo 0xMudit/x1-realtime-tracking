@@ -31,6 +31,7 @@ function advance(t: RecordData, now: number) {
   }
   if (t.stage === "ride" && now >= t.since + bookedTravelMs(t.road)) {
     t.since += bookedTravelMs(t.road);
+    t.actualEnd=t.since;
     t.stage = "checkout";
   }
 }
@@ -44,6 +45,7 @@ function reassign(t: RecordData, now: number) {
 function view(t: RecordData, access: Access, warning?: string) {
   const { keys, pin, pending, review, riderAccount, driverAccount, stripeSession, payment, ...rest } = t;
   void [pending,riderAccount,driverAccount];
+  if(access!=="owner") delete rest.comparison;
   const snapshot: Snapshot = { ...rest, access, serverTime: Date.now(), warning };
   if (access === "owner") Object.assign(snapshot, { pin, review, payment, stripeAvailable, paymentPending:!!stripeSession && !payment, invites: { driver: keys.driver, viewer: keys.viewer } });
   return snapshot;
@@ -58,7 +60,11 @@ async function create(plan: Plan,request:Request) {
   const requested=plan.requestedVehicle;
   if (requested!==undefined && (typeof requested!=="string" || plan.candidates?.length!==1 ||
     plan.candidates[0]?.id!==requested || !canRequest(requested))) return fail("Choose an available vehicle.");
-  const radius=requested ? cityLimitKm : 2;
+  const radius=requested ? cityLimitKm : plan.expand===true?12:2;
+  const pooled=plan.kind==="cab" && plan.pooled===true;
+  const market=plan.market;
+  if(market && (!Number.isInteger(market.pressure)||market.pressure<0||market.pressure>10||
+    typeof market.rain!=="boolean"))return fail("Invalid neighborhood estimate.");
   if (!Array.isArray(plan.candidates) || !plan.candidates.length || plan.candidates.length > 15 ||
     !plan.candidates.every(c => c && profile(c.id)?.type === plan.kind && typeof plan.kind === "string" && validPoint(c.position) &&
       distanceKm(c.position,plan.pickup.point) <= radius && validRoad(c.approach,c.position,plan.pickup.point)) ||
@@ -74,7 +80,8 @@ async function create(plan: Plan,request:Request) {
   const t: RecordData = {
     requestedVehicle:requested, pickup: plan.pickup, destination: plan.destination, stops: plan.stops, road: plan.road,
     departure: Math.max(now,plan.departure), manual, kind: plan.kind, verified, riderAccount:riderAccount??undefined, dispatch:source,
-    ...quote(plan.kind, plan.road.distance, ordered.length),
+    comparison:ordered,market,pooled,
+    ...quote(plan.kind, plan.road.distance, ordered.length,market,pooled),
     id: randomUUID(), keys: { owner: secret(), driver: secret(), viewer: secret() }, pin: pin(),
     revision: 1, stage: plan.departure > now ? "scheduled" : manual ? "offered" : "assigned",
     since: now, expires: now + 86400000, checkedIn: false, attempts: 0,
@@ -170,7 +177,10 @@ export async function POST(request: Request) {
       if (b.pin !== t.pin) {
         t.attempts++;
         warning = t.attempts === 5 ? "PIN locked. Cancel and rebook." : "Incorrect PIN. Check with the passenger.";
-      } else t.stage = "ride";
+      } else {
+        t.stage="ride";
+        t.predictedEnd=now+bookedTravelMs(t.road);
+      }
     } else if (b.action === "checkin" && active) t.checkedIn = true;
     else if (b.action === "reroute" && t.stage === "ride") {
       const current = pointAlong(t.road.points,progress(t,now));

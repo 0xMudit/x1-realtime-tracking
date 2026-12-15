@@ -9,7 +9,7 @@ import {roadPose} from "@/shared/geo-client";
 import { RoadMarkers, type Motion } from "./road-markers";
 
 type Point = [number, number];
-type DemoMapProps = Motion & { city:boolean; approach?:Point[]; replay?:number; destination: Point | null; fleetCenter: Point; route: Point[]; stage: string; showHeat: boolean; pickupLabel: string };
+type DemoMapProps = Motion & { comparison?:import("@/shared/journey").Candidate[]; city:boolean; approach?:Point[]; replay?:number; destination: Point | null; fleetCenter: Point; route: Point[]; stage: string; showHeat: boolean; pickupLabel: string };
 
 const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_BASEMAP_KEY?.trim();
 const TILE_URL = CARTO_KEY
@@ -162,13 +162,13 @@ function StreetActivity({frame,heat,inspect,pickup}:{frame:Frame;heat:boolean;in
   </>;
 }
 
-export function DemoMap({ playback:cityFrame,inspect,onInspect,city,choice,choose,approach,replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
+export function DemoMap({ comparison,playback:cityFrame,inspect,onInspect,city,choice,choose,approach,replay, pickup, destination, fleetCenter, fleet, trip, epoch, offset, route, stage, showHeat, pickupLabel }: DemoMapProps) {
   const showPickup=!["ride","checkout","complete"].includes(stage);
   const playback=trip && stage==="complete" && replay!==undefined ? roadPose(trip.road.points,replay) : null;
   return <MapContainer center={pickup} zoom={14} zoomSnap={0.25} scrollWheelZoom className={`demo-leaflet-map${CARTO_KEY ? " carto-tiles" : ""}`} zoomControl>
-    {stage==="ride" && trip
+    {stage==="ride" && trip && !comparison
       ? <RideView playback={cityFrame} key={trip.id} fleet={fleet} pickup={pickup} epoch={epoch} offset={offset} trip={trip} route={route}/>
-      : <Camera city={city} playback={cityFrame} inspect={inspect} onInspect={onInspect} choice={choice} choose={choose} key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
+      : <Camera city={city} playback={cityFrame} inspect={inspect} onInspect={onInspect} choice={choice} choose={choose} key={pickup.join(":")+Boolean(route.length)} pickup={pickup} route={comparison?comparison.flatMap(c=>c.approach.points):route} fleet={playback?[]:fleet} epoch={epoch} offset={offset} trip={trip}/>}
     <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
     {!trip && !city && !destination && <Circle center={fleetCenter} radius={pickupRadius} interactive={false} pathOptions={{ color: "#06c167", weight: 2, opacity: 0.62, fillColor: "#06c167", fillOpacity: 0.035, dashArray: "7 8" }}/>}
     {!trip && approach && <Polyline positions={approach} smoothFactor={0} pathOptions={{color:"#66ddff",weight:4,dashArray:"5 7"}}/>}
@@ -178,6 +178,11 @@ export function DemoMap({ playback:cityFrame,inspect,onInspect,city,choice,choos
     })}/>}
     {cityFrame && !playback && <StreetActivity frame={cityFrame.frame} pickup={showPickup?pickup:undefined} heat={showHeat} inspect={inspect}/>}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#f5f5f5", weight: 7, opacity: 0.32, lineCap: "round", lineJoin: "round" }} />}
+    {comparison?.slice().reverse().map(c=><Polyline key={c.id} positions={c.approach.points}
+      pathOptions={{weight:c.id===trip?.candidate.id?5:3,opacity:.95,color:c.id===trip?.candidate.id?"#21dd96":"#56abff"}}>
+      <Tooltip>{c.id}</Tooltip></Polyline>)}
+    {trip?.pooled && stage==="ride" && [.2,.7].map(f=><CircleMarker key={f} center={roadPose(route,f).position} radius={6} pathOptions={{color:"#fff",fillColor:"#9768eb",fillOpacity:1}}>
+      <Tooltip>Meera · {f===.2?"pickup":"drop-off"}</Tooltip></CircleMarker>)}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}
     {showPickup &&

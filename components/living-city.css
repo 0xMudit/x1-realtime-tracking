@@ -38,6 +38,14 @@
 .city-event span {flex:1;display:grid;gap:3px}
 .city-event strong {font-weight:500}
 .city-event small {font-size:11px}
+.x1-options {border:1px solid #33453b;border-radius:14px;background:#111a16;padding:12px}
+.x1-options summary {cursor:pointer;color:#93edbc;font-size:14px;font-weight:600}
+.x1-options p,.x1-options label {display:block;font-size:13px;line-height:1.55;color:#c2cfc7;margin:10px 0}
+.x1-options table {width:100%;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.x1-options th,.x1-options td {padding:8px 2px;border-bottom:1px solid #ffffff20}
+.x1-options td:first-child,.x1-options th:first-child {text-align:left}
+.x1-options .winner {color:#66ebb0}
+.x1-options td small {display:block;font-size:11px}
 .city-console input {width:100%;accent-color:#62e19b}
 .city-focus {border:1px solid #334b3f;border-radius:15px;padding:14px;background:#142119;font-size:13px}
 .scenario-list {grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}

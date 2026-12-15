@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { DispatchInspector } from "./dispatch-inspector";
 import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
 import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -259,13 +260,21 @@ export function BookingDemo({section,roleTab,children}:{
   const road = preview?.key===key ? preview.road : undefined;
   const nearbyFleet = fleet.filter(v=>distanceKm(v.position,pickup.point)<=cityLimitKm);
   const bookable = nearbyFleet.filter(v=>reservable(v.id) && v.id!==trip?.candidate.id);
-  const available = bookable.filter(v=>distanceKm(v.position,pickup.point)<=2);
+  const [expand,setExpand]=useState(false);
+  const [shareCab,setShareCab]=useState(false);
+  const [compare,setCompare]=useState(false);
+  const pooled=shareCab && vehicle==="cab";
+  const frame=lab.live?.frame;
+  const market={pressure:Math.min(10,frame?.waiting.filter(w=>distanceKm(w.point,pickup.point)<2).length??0),
+    rain:frame?.scenario==="rain"};
+  const available = bookable.filter(v=>distanceKm(v.position,pickup.point)<=(expand?12:2))
+    .sort((a,b)=>distanceKm(a.position,pickup.point)-distanceKm(b.position,pickup.point));
   const offers = vehicleCards.map(v=>{
     const count = Math.min(10,available.filter(f=>f.type===v.id).length);
-    return {...v,count,...quote(v.id,road?.distance??0,count)};
+    return {...v,count,...quote(v.id,road?.distance??0,count,market,shareCab)};
   });
   const selected = offers.find(v=>v.id===vehicle)!;
-  const directFare=road ? quote(vehicle,road.distance,1).fare : 0;
+  const directFare=road ? quote(vehicle,road.distance,1,market,pooled).fare : 0;
   function chooseDriver(v:Selection) {
     if(acting.current || trip || !pinPlace) return;
     if(!lab.hold([v.id])) {setNotice("This driver just accepted a trip. Select another bright vehicle.");return;}
@@ -309,7 +318,7 @@ export function BookingDemo({section,roleTab,children}:{
         if(!selectedApproach) throw Error("Choose a driver with a pickup route.");
         await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:choice.type,
           departure:time,candidates:[{id:choice.id,position:choice.position,approach:selectedApproach}],
-          requestedVehicle:choice.id,manual,verified});
+          requestedVehicle:choice.id,manual,verified,market,pooled});
         setChoice(null);setCity(false);
         return;
       }
@@ -319,7 +328,7 @@ export function BookingDemo({section,roleTab,children}:{
       try {
       const legs = await roadLegs(pool.flatMap(v=>[v.position,pinPlace.point]));
       const candidates = pool.map((v,i)=>({id:v.id,position:v.position,approach:legs[i*2]}));
-      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,verified});
+      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,verified,market,pooled,expand});
       setCity(false);
       } catch(error) {
         lab.release();
@@ -342,7 +351,7 @@ export function BookingDemo({section,roleTab,children}:{
     catch {setNotice("Copy the private link below.");}
   }
   function again() {
-    reset();setDestination(null);setStops([]);setDeparture("");setShare("");setRole("passenger");
+    setCompare(false);setShareCab(false);reset();setDestination(null);setStops([]);setDeparture("");setShare("");setRole("passenger");
     setPin("");setReview("");setRating(5);setTarget(null);setManual(false);setVerified(false);setPreview(undefined);
   }
   async function connectWallet() {
@@ -394,7 +403,7 @@ export function BookingDemo({section,roleTab,children}:{
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
 
-          <DemoMap playback={playback} inspect={viewing?lab.inspect:""}
+          <DemoMap comparison={compare && !viewing && trip?.access==="owner" ? trip.comparison:undefined} playback={playback} inspect={viewing?lab.inspect:""}
             onInspect={!busy && (!trip || viewing)?openActivity:undefined} city={viewing || (city && !trip)} choice={!viewing && role==="passenger"?choice:null}
             choose={!busy && !trip && !viewing && role==="passenger" && pinPlace?chooseDriver:undefined}
             approach={!viewing && role==="passenger"?selectedApproach?.points:undefined} replay={replay && replay.id===trip?.id ? replay.fraction : undefined} pickup={pickup.point} destination={viewing?null:destination?.point??null} fleetCenter={pickup.point} fleet={routedFleet} epoch={fleetEpoch} trip={viewing?null:trip} offset={offset}
@@ -452,13 +461,18 @@ export function BookingDemo({section,roleTab,children}:{
               <details><summary>Schedule</summary><label>Within 12 hours<Input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></details>
             </div>
             {!choice && <div className="pick-hint"><span className="status-dot"/>Tap a bright vehicle to request that driver</div>}
-            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(bookedTravelMs(road)/1000)+"s at "+bookingSpeed+"×":"Within 2 km"}</small></div>
+            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(bookedTravelMs(road)/1000)+"s at "+bookingSpeed+"×":expand?"Within 12 km":"Within 2 km"}</small></div>
             {path && !road && <p>{preview?.key===key?preview.error:"Finding road route…"}</p>}
             <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(!choice && item.id===vehicle?"selected":"")} onClick={()=>{setChoice(null);setVehicle(item.id);}}>
               <span className={"choice-icon choice-"+item.id}><item.icon size={19}/></span>
               <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small></span>
               <strong className="choice-fare">{road && item.count?"₹"+item.fare:"—"}</strong><span className="choice-radio"/>
             </button>)}</div>
+            <details className="x1-options"><summary>Ride options · {market.rain?"Rain · ":""}{market.pressure} nearby waiting groups{pooled?" · Pool":""}</summary>
+              <label><input type="checkbox" checked={expand} onChange={e=>setExpand(e.target.checked)}/> Compare up to 10 drivers within 12 km</label>
+              <label><input type="checkbox" checked={shareCab} onChange={e=>setShareCab(e.target.checked)}/> Pool a cab · save 20%</label>
+              <p>One simulated co-rider joins along your route. Supply, rain and waiting groups affect the quote. Prices lock at booking.</p>
+            </details>
             {wallet && <details><summary>Wallet dispatch and recovery</summary>
               <label><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> Require a different signed-in driver</label>
               <p>Open the driver link in a second browser. Each wallet can drive one verified trip at a time.</p>
@@ -500,6 +514,11 @@ export function BookingDemo({section,roleTab,children}:{
               <small>Destination</small><strong>{trip.destination.name}</strong>
             </div>
             <div className="trip-row"><span>Locked fare · {trip.factor.toFixed(2)}×</span><strong>₹{trip.fare}</strong></div>
+            {owner && trip.comparison && <DispatchInspector trip={trip} open={compare} toggle={setCompare}/>}
+            {trip.pooled && <div className="trip-route"><strong>Shared cab · 20% off</strong>
+              <small>Meera · simulated co-rider · {stage==="ride" ? pct<.2?"joining at 20%":pct<.7?"on board until 70%":"dropped off":
+                ["complete","checkout"].includes(stage)?"dropped off":"joins along your route"}</small></div>}
+            {trip.predictedEnd && trip.actualEnd && <small>Arrival vs original ETA · {Math.round(Math.abs(trip.actualEnd-trip.predictedEnd)/1000)}s {trip.actualEnd===trip.predictedEnd?"difference":trip.actualEnd>trip.predictedEnd?"late":"early"}</small>}
             {stage==="scheduled" && <strong>Scheduled for {new Date(trip.departure).toLocaleString()}</strong>}
             {stage==="offered" && <>
               <p>Offer for {trip.candidate.id} expires in {Math.max(0,Math.ceil((trip.since+offerMs-clock)/1000))}s</p>
