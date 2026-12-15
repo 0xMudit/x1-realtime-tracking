@@ -33,9 +33,9 @@ async function update(t,action,extra={}){
   return r.json();
 }
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-await sleep(300);
+await sleep(30100);
 const started=await update(pooled,"start",{pin:pooled.pin});
-await sleep(550);
+await sleep(30100);
 const lost=await update(started,"checkout",{scenario:"lost"});
 assert(lost.receiptPending && !lost.payment);
 const recovered=await update(lost,"reconcile");

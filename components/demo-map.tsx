@@ -150,7 +150,7 @@ function StreetActivity({frame,heat,inspect,pickup}:{frame:Frame;heat:boolean;in
   }
   return <>
     {frame.queuePoint && <CircleMarker center={frame.queuePoint} radius={14} pathOptions={{color:"#71c9ff",weight:2}}>
-      <Tooltip permanent direction="top">{frame.scenario} · pickup queue</Tooltip></CircleMarker>}
+      <Tooltip direction="top">{frame.scenario} · pickup queue</Tooltip></CircleMarker>}
     {focus?.movingTo && <CircleMarker center={focus.movingTo} radius={9} pathOptions={{color:"#ffc460"}}><Tooltip permanent>Staging point</Tooltip></CircleMarker>}
     {heat && frame.forecast.slice(0,6).map(f=><CircleMarker key={f.zone} center={f.point} radius={10} pathOptions={{color:"#ffb556",weight:1}}>
       <Tooltip>Sector {f.zone} · {f.expected} forecast · {f.factor.toFixed(2)}×</Tooltip></CircleMarker>)}

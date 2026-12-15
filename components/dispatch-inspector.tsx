@@ -1,5 +1,5 @@
 import {distanceKm} from "@/shared/geo-client";
-import {bookedTravelMs,type Snapshot} from "@/shared/journey";
+import type {Snapshot} from "@/shared/journey";
 
 export function DispatchInspector({trip,open,toggle}:{trip:Snapshot;open:boolean;toggle:(value:boolean)=>void}){
   const candidates=trip.comparison??[];
@@ -15,9 +15,9 @@ export function DispatchInspector({trip,open,toggle}:{trip:Snapshot;open:boolean
       const reason=chosen?"Selected":i<candidates.findIndex(d=>d.id===selected.id)?"Offer ended":
         c.approach.duration===selected.approach.duration?"ETA tie":air(c)<air(selected)?"Closer, slower by road":"Longer pickup";
       return <tr key={c.id} className={chosen?"winner":""}><td>{c.id}<small>{reason}</small></td>
-        <td>{air(c).toFixed(2)}</td><td>{Math.ceil(bookedTravelMs(c.approach)/1000)}s</td>
+        <td>{air(c).toFixed(2)}</td><td>{Math.ceil(c.approach.duration)}s</td>
         <td>{(4.4+(Number(c.id.split("-")[1])*7%6)/10).toFixed(1)}</td></tr>;
     })}</tbody></table>
-    <p>Pickup times at 4×. Ratings are illustrative. Green marks the selected approach. Blue routes show alternatives.</p>
+    <p>Road ETAs before demo timing. Ratings are illustrative. Green marks the selected approach. Blue routes show alternatives.</p>
   </details>;
 }

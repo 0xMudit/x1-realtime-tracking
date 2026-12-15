@@ -8,7 +8,7 @@ import { localCheckout, openCheckout, reconcile, refund, stripeAvailable } from 
 import {cityProfiles as profiles, canRequest} from "@/shared/city-fleet";
 import { load, save, secret, type RecordData } from "@/lib/journey-store";
 import { cityLimitKm, distanceKm, pointAlong, type Place, type Point, type RoadPath } from "@/shared/geo-client";
-import { offerMs, progress, quote, bookedTravelMs, type Access, type Plan, type Snapshot } from "@/shared/journey";
+import { offerMs, progress, quote, bookedTravelMs, legEnd, type Access, type Plan, type Snapshot } from "@/shared/journey";
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => reply({ error }, status);
@@ -27,14 +27,16 @@ function advance(t: RecordData, now: number) {
     t.since = t.departure;
   }
   while (t.stage === "offered" && now >= t.since + offerMs) reassign(t, t.since + offerMs);
-  if (t.stage === "assigned" && now >= t.since + bookedTravelMs(t.candidate.approach)) {
-    t.since += bookedTravelMs(t.candidate.approach);
-    t.stage = "arrived";
-  }
-  if (t.stage === "ride" && now >= t.since + bookedTravelMs(t.road)) {
-    t.since += bookedTravelMs(t.road);
-    t.actualEnd=t.since;
-    t.stage = "checkout";
+  if (t.stage === "assigned" || t.stage === "ride") {
+    const deadline = legEnd(t);
+    if (now < deadline) return;
+    t.since = deadline;
+    if (t.stage === "assigned") {
+      t.stage = "arrived";
+    } else {
+      t.actualEnd = deadline;
+      t.stage = "checkout";
+    }
   }
 }
 function reassign(t: RecordData, now: number) {
@@ -198,7 +200,7 @@ async function handle(request: Request) {
         warning = t.attempts === 5 ? "PIN locked. Cancel and rebook." : "Incorrect PIN. Check with the passenger.";
       } else {
         t.stage="ride";
-        t.predictedEnd=now+bookedTravelMs(t.road);
+        t.predictedEnd=now+bookedTravelMs(t.kind,t.road);
       }
     } else if (b.action === "checkin" && active) t.checkedIn = true;
     else if (b.action === "reroute" && t.stage === "ride") {

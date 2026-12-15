@@ -21,13 +21,24 @@ assert.equal(rate,1);
 assert.equal(travelMs(rings[0]),420000);
 assert.equal(travelMs({...rings[0],duration:12.75}),12750);
 const approach={...rings[0],duration:110};
-const booking={since:1000,road:rings[0],candidate:{id:"CAB-01",position:approach.points[0],approach}};
-assert.equal(bookedTravelMs(approach),27500);
+const booking={kind:"auto" as const,since:1000,road:rings[0],candidate:{id:"CAB-01",position:approach.points[0],approach}};
+assert.equal(bookedTravelMs("auto",approach),27500);
 assert.equal(progress({...booking,stage:"assigned"},14750),.5);
 assert.equal(progress({...booking,stage:"ride"},53500),.5);
 assert.equal(progress({...booking,stage:"ride"},106000),1);
 assert.equal(travelMs(approach),110000);
-console.log("PASS 4× booked pickup and ride, 1× receipt replay");
+for(const duration of [1,36,110,900,7200]){
+  const road={...approach,duration};
+  const cab={...booking,kind:"cab" as const,road,candidate:{...booking.candidate,approach:road}};
+  assert.equal(bookedTravelMs("cab",road),30000);
+  for(const stage of ["assigned","ride"] as const){
+    assert.equal(progress({...cab,stage},16000),.5);
+    assert.equal(progress({...cab,stage},31000),1);
+  }
+  for(const other of ["auto","bike","bus"] as const)assert.equal(bookedTravelMs(other,road),duration*250);
+}
+assert.equal(progress({...booking,kind:"cab",stage:"ride",since:21000,predictedEnd:31000},26000),.5);
+console.log("PASS fixed 30s cab legs and reroute, other bookings 4×, receipt replay 1×");
 const realtime=new LivingCity(cars);
 const before=realtime.snapshot().actors.find(d=>d.car.id==="CAB-01")!;
 realtime.advance(1);

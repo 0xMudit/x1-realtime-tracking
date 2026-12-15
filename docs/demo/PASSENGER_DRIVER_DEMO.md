@@ -20,7 +20,7 @@ Photon supplies an approximate city bounding box where available. The generator 
 
 Selecting a synthetic driver freezes the preview. Booking claims inventory shared within the same H3 pickup cell. A manual offer holds its shortlist until dispatch resolves. Selecting a driver in another browser can fail if a competing reservation wins first. See [the engineering notes](ENGINEERING.md). An exact request uses one candidate for the fare calculation. Automatic matching can yield a lower fare when multiple drivers are nearby.
 
-The app interpolates by distance along the route. Dispatch ranks drivers by the routing provider's original ETA. Your booked driver approaches and travels at 4×. The countdown shows how long you actually wait. A 300-second road trip takes 75 seconds in the demo. Background traffic and receipt replay default to 1×. The driver can still explicitly simulate arrival. Demand shading reflects waiting passengers in [Living City](LIVING_CITY.md).
+The app interpolates by distance along the route. Dispatch ranks drivers by the routing provider's original ETA. A user-booked cab takes 30 seconds from assignment to pickup and another 30 seconds from Start ride to checkout, regardless of distance. Waiting for the PIN is separate. A reroute preserves the original deadline. Bikes, autos and shuttles still run at 4×. The Dispatch Inspector shows the routing provider’s original estimates. Background traffic and receipt replay default to 1×. The driver can still explicitly simulate arrival. Demand shading reflects waiting passengers in [Living City](LIVING_CITY.md).
 
 ## How does the quote work?
 

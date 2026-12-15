@@ -43,10 +43,23 @@ export const bookingSpeed = 4;
 export function travelMs(road: RoadPath) {
   return Math.max(1,Math.round(road.duration*1000));
 }
-export function bookedTravelMs(road: RoadPath) {
+export const cabLegMs = 30_000;
+export function bookedTravelMs(kind: Kind, road: RoadPath) {
+  if (kind === "cab") return cabLegMs;
   return Math.max(1, Math.round(road.duration * 1000 / bookingSpeed));
 }
-export function progress(trip: Pick<Journey, "stage" | "since" | "candidate" | "road">, now: number) {
-  const approach = trip.stage === "assigned";
-  return Math.min(1, Math.max(0, (now - trip.since) / bookedTravelMs(approach ? trip.candidate.approach : trip.road)));
+type MovingTrip = Pick<Journey, "kind" | "stage" | "since" | "candidate" | "road" | "predictedEnd">;
+
+export function legEnd(trip: MovingTrip) {
+  // Rerouting replaces the geometry and resets since. Keep the cab's original deadline.
+  if (trip.kind === "cab" && trip.stage === "ride" && trip.predictedEnd !== undefined) {
+    return trip.predictedEnd;
+  }
+  const road = trip.stage === "assigned" ? trip.candidate.approach : trip.road;
+  return trip.since + bookedTravelMs(trip.kind, road);
+}
+
+export function progress(trip: MovingTrip, now: number) {
+  const duration = Math.max(1, legEnd(trip) - trip.since);
+  return Math.min(1, Math.max(0, (now - trip.since) / duration));
 }

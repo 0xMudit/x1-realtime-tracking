@@ -4,10 +4,10 @@ import {setTimeout as wait} from "node:timers/promises";
 
 const base=process.argv[2] || "http://localhost:3000";
 const pickup={point:[28.6328,77.2197],name:"Test pickup"};
-const destination={point:[28.6302,77.2179],name:"Test stop"};
+const destination={point:[28.5302,77.2179],name:"Test stop"};
 const position=[28.635,77.22];
-const approach={points:[position,pickup.point],duration:36,distance:260};
-const road={points:[pickup.point,destination.point],duration:36,distance:350};
+const approach={points:[position,pickup.point],duration:8,distance:260};
+const road={points:[pickup.point,destination.point],duration:1800,distance:15350};
 const plan={pickup,destination,road,stops:[],departure:0,manual:false,kind:"cab",
   candidates:[{id:"CAB-01",position,approach}]};
 async function call(body,token) {
@@ -23,14 +23,14 @@ async function checkLeg(ride,phase,next){
   assert.equal(ride.stage,phase);
   const elapsed=ride.serverTime-ride.since;
   const start=performance.now()-elapsed;
-  await wait(Math.max(0,4000-elapsed));
+  await wait(Math.max(0,15000-elapsed));
   const midway=await act(ride,"read");
   assert.equal(midway.stage,phase);
-  await wait(Math.max(0,9500-(performance.now()-start)));
+  await wait(Math.max(0,30500-(performance.now()-start)));
   const end=await act(ride,"read");
   assert.equal(end.stage,next);
-  assert.equal(end.since-ride.since,9000);
-  console.log("PASS",phase,"36s leg at 4× still active after 4s, transitioned after",end.since-ride.since,"ms");
+  assert.equal(end.since-ride.since,30000);
+  console.log("PASS",phase,"cab leg still active after 15s, transitioned after",end.since-ride.since,"ms");
   return end;
 }
 const arrived=await checkLeg(t,"assigned","arrived");

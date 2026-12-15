@@ -6,11 +6,11 @@ import Image from "next/image";
 import { detour } from "@/shared/detour";
 import { DispatchInspector } from "./dispatch-inspector";
 import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
-import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, ChevronDown, ChevronUp, X, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useJourney, closed, currentAccount } from "./use-journey";
-import { bookedTravelMs, bookingSpeed, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
+import { bookedTravelMs, bookingSpeed, legEnd, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import type {Selection} from "./road-markers";
 import {useCity} from "./use-city";
 import {CityConsole,Pulse} from "./city-console";
@@ -85,13 +85,23 @@ function PlaceField({label,value,center,onChange,locate}: {
     <span className={"route-point "+(discover?"pickup-point":"destination-point")} />
     <span><small>{label}{discover ? value ? " · pinned" : "" : " · citywide"}</small>
       <Input aria-label={label} autoComplete="off" placeholder={discover?"Choose pickup":"Search a place or station"}
-        value={value?.name ?? query} onFocus={e=>{e.target.select(); setOpen(true);}}
+        value={value?.name ?? query} onFocus={e=>{
+          e.target.select(); setOpen(true);
+          if(window.matchMedia("(max-width:900px)").matches)
+            e.target.closest(".demo-place-field")?.scrollIntoView({block:"start",behavior:"instant"});
+        }}
         onKeyDown={e=>{if(e.key==="Escape") setOpen(false);}}
         onChange={e=>{setQuery(e.target.value);setResults([]);setMessage("Searching…");setOpen(true);onChange(null);}} />
     </span>
     {locate && <button type="button" aria-label="Use my location" onClick={locate}><LocateFixed size={16}/></button>}
     {open && !value && query.trim().length>=2 && <div className="place-suggestions">
-      {results.length ? results.map((p,i)=><button key={i} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{onChange(p);setQuery("");setOpen(false);}}>
+      {results.length ? results.map((p,i)=><button key={i} type="button" onMouseDown={e=>e.preventDefault()} onClick={e=>{
+        const field=e.currentTarget.closest(".demo-place-field");
+        field?.querySelector("input")?.blur();
+        onChange(p);setQuery("");setOpen(false);
+        if(window.matchMedia("(max-width:900px)").matches)
+          field?.closest(".demo-control-panel")?.scrollTo({top:0,behavior:"instant"});
+      }}>
         <MapPin size={14}/><span><strong>{p.name}</strong><small>{distanceKm(p.point,center).toFixed(1)} km · {p.city || "Select place"}</small></span>
       </button>) : <p>{message}</p>}
     </div>}
@@ -163,6 +173,27 @@ export function BookingDemo({section,roleTab,children}:{
   },[playing,replayDuration]);
   const [showHeat, setShowHeat] = useState(true);
   const [mobileNav, setMobileNav] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const panelRef=useRef<HTMLElement>(null);
+  const mainRef=useRef<HTMLElement>(null);
+  // Mobile browsers can resize just the visual viewport when the keyboard appears.
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    const main=mainRef.current;
+    if(!viewport || !main)return;
+    const update=()=>{
+      if(viewport.scale!==1)return;
+      const keyboard=window.innerHeight-viewport.height>100;
+      main.style.setProperty("--available-height",viewport.height+"px");
+      main.toggleAttribute("data-keyboard",keyboard);
+      if(keyboard && document.activeElement instanceof HTMLInputElement){
+        document.activeElement.scrollIntoView({block:"center",behavior:"instant"});
+      }
+    };
+    update();
+    viewport.addEventListener("resize",update);
+    return ()=>viewport.removeEventListener("resize",update);
+  },[]);
   const [busy, setBusy] = useState(false);
   const acting=useRef(false);
   const [routedFleet, setRoutedFleet] = useState<RoutedVehicle[]>([]);
@@ -292,8 +323,10 @@ export function BookingDemo({section,roleTab,children}:{
   const approaching = stage==="assigned";
   const activeRoad = approaching ? trip?.candidate.approach : trip?.road ?? road;
   const pct = trip ? progress(trip,clock) : 0;
+  const timing = (kind:Snapshot["kind"], path:RoadPath) =>
+    Math.ceil(bookedTravelMs(kind,path)/1000)+"s"+(kind==="cab"?"": " at "+bookingSpeed+"×");
   const secondsLeft = trip && activeRoad
-    ? Math.ceil(Math.max(0, bookedTravelMs(activeRoad) - Math.max(0, clock - trip.since)) / 1000)
+    ? Math.ceil(Math.max(0, legEnd(trip) - Math.max(clock,trip.since)) / 1000)
     : 0;
   const position = !trip || finished || stage==="scheduled" ? null :
     stage==="offered" ? trip.candidate.position :
@@ -378,17 +411,32 @@ export function BookingDemo({section,roleTab,children}:{
   }
 
 
+  useEffect(()=>{
+    const panel=panelRef.current;
+    if(!panel)return;
+    panel.scrollTop=0;
+    if(stage==="assigned" || stage==="ride") {
+      const id=requestAnimationFrame(()=>setSheetOpen(false));
+      return ()=>cancelAnimationFrame(id);
+    }
+  },[stage,role,viewing,section]);
+
+  const readyToBook=!trip && !choice && road && selected.count>0;
   const title=workspace.find(item=>item.id===section)?.label;
   useEffect(()=>{
     if (!mobileNav) return;
+    const desktop=window.matchMedia("(min-width:901px)");
+    const dismiss=()=>{if(desktop.matches)setMobileNav(false);};
+    desktop.addEventListener("change",dismiss);
     const close=(e:KeyboardEvent)=>{ if(e.key==="Escape") setMobileNav(false); };
     document.addEventListener("keydown",close);
-    return ()=>document.removeEventListener("keydown",close);
+    return ()=>{desktop.removeEventListener("change",dismiss);document.removeEventListener("keydown",close);};
   },[mobileNav]);
   return <div className={`dashboard demo-dashboard ${expanded?"sidebar-expanded":"sidebar-collapsed"} ${mobileNav ? "mobile-menu-open" : ""}`}>
     <aside className="sidebar demo-sidebar" aria-label="Primary navigation">
       <div className="sidebar-brand-row">
       <a href="#" className="brand" onClick={()=>{if(owner)setRole("passenger");setMobileNav(false);}}><span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Mobility demo</span></span></a>
+      <button type="button" className="mobile-drawer-close" aria-label="Close menu" onClick={()=>setMobileNav(false)}><X size={20}/></button>
       <button type="button" className="sidebar-toggle" aria-expanded={expanded}
         aria-label={expanded?"Collapse sidebar":"Expand sidebar"} onClick={()=>setExpanded(value=>!value)}>
         {expanded?<PanelLeftClose size={17}/>:<PanelLeftOpen size={17}/>}
@@ -398,10 +446,10 @@ export function BookingDemo({section,roleTab,children}:{
       <div className="sidebar-bottom"><span className="demo-guest-label"><ShieldCheck size={13} /> Synthetic demo</span><p>Use sample places. Drivers and payments are simulated.</p></div>
     </aside>
     {mobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
-    <main className="demo-main">
+    <main ref={mainRef} className="demo-main" inert={mobileNav}>
       <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
       {!isDemo ? children : !ready ? <div className="demo-map-loading">Opening ride…</div> :
-      <div className="demo-body">
+      <div className="demo-body" data-bookable={!!readyToBook} data-sheet={sheetOpen?"open":"split"} data-stage={stage}>
         <section className="demo-map-panel" data-night={playback?.frame.night} aria-label="Live trip map">
 
           <DemoMap comparison={compare && !viewing && trip?.access==="owner" ? trip.comparison:undefined} playback={playback} inspect={viewing?lab.inspect:""}
@@ -429,7 +477,13 @@ export function BookingDemo({section,roleTab,children}:{
             {!fleetLoading && nearbyFleet.length<cityProfiles.length && <button onClick={()=>{setChoice(null);setFleetRetry(n=>n+1);}}>Retry routes</button>}
           </div>}
         </section>
-        <aside className="demo-control-panel">
+        <div className="ride-sheet">
+        <aside ref={panelRef} className="demo-control-panel" id="ride-controls">
+          <button type="button" aria-controls="ride-controls" aria-expanded={sheetOpen} className="sheet-toggle"
+            onClick={()=>setSheetOpen(open=>!open)}>
+            <span>{viewing?"Living City":role==="fleet"?"Fleet operations":trip?labels[trip.stage]:role==="driver"?"Driver console":"Where to?"}</span>
+            <span>{sheetOpen?"Show map":"Expand"}{sheetOpen?<ChevronDown size={16}/>:<ChevronUp size={16}/>}</span>
+          </button>
           {viewing && <CityConsole lab={lab}/>}
           {!viewing && <>
           <div className="demo-panel-head"><div><div className="demo-kicker">X1 · {trip?.access==="viewer"?"READ ONLY":"RIDE SIMULATOR"}</div>
@@ -441,7 +495,7 @@ export function BookingDemo({section,roleTab,children}:{
               <div><span className="status-dot"/>Selected · {choice.id}
                 <button type="button" onClick={()=>setChoice(null)}>Clear</button></div>
               <strong>{choice.driver}</strong>
-              <small>{selectedApproach ? Math.ceil(bookedTravelMs(selectedApproach)/1000)+"s to pickup at "+bookingSpeed+"× · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
+              <small>{selectedApproach ? timing(choice.type,selectedApproach)+" to pickup · "+(selectedApproach.distance/1000).toFixed(1)+" km" :
                 approach?.error || "Calculating pickup route…"}</small>
               {road && selectedApproach ? <Button className="book-ride-button" disabled={busy} onClick={book}>
                 {busy?"Requesting…":(departure?"Schedule ":"Book ")+choice.id+" · ₹"+directFare}</Button> :
@@ -462,11 +516,12 @@ export function BookingDemo({section,roleTab,children}:{
               <details><summary>Schedule</summary><label>Within 12 hours<Input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></details>
             </div>
             {!choice && <div className="pick-hint"><span className="status-dot"/>Tap a bright vehicle to request that driver</div>}
-            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(bookedTravelMs(road)/1000)+"s at "+bookingSpeed+"×":expand?"Within 12 km":"Within 2 km"}</small></div>
+            <div className="booking-section-heading"><span>{choice?"Or match automatically":"Nearby rides"}</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+timing(vehicle,road):expand?"Within 12 km":"Within 2 km"}</small></div>
             {path && !road && <p>{preview?.key===key?preview.error:"Finding road route…"}</p>}
             <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(!choice && item.id===vehicle?"selected":"")} onClick={()=>{setChoice(null);setVehicle(item.id);}}>
               <span className={"choice-icon choice-"+item.id}><item.icon size={19}/></span>
-              <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small></span>
+              <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small>
+              {item.id==="cab" && <small>30s pickup · 30s ride</small>}</span>
               <strong className="choice-fare">{road && item.count?"₹"+item.fare:"—"}</strong><span className="choice-radio"/>
             </button>)}</div>
             <details className="x1-options"><summary>Ride options · {market.rain?"Rain · ":""}{market.pressure} nearby waiting groups{pooled?" · Pool":""}</summary>
@@ -482,7 +537,7 @@ export function BookingDemo({section,roleTab,children}:{
               <button onClick={()=>{sessionStorage.removeItem("x1.wallet");setWallet("");setVerified(false);}}>Sign out</button>
             </details>}
             {!verified && <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>}
-            {!choice && <Button className="book-ride-button" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>}
+            {!choice && <Button className="book-ride-button automatic-book" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>}
             <small>Demo only. Fares reflect distance and nearby supply. Pickup is saved in a browser cookie. Booking stores trip details privately for 24 hours. Use sample locations.</small>
           </fieldset>}
 
@@ -509,7 +564,7 @@ export function BookingDemo({section,roleTab,children}:{
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
             </div>
             <div className="trip-route">
-              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"}{stage==="offered" && " · "+Math.ceil(bookedTravelMs(trip.candidate.approach)/1000)+"s to pickup at "+bookingSpeed+"×"}</small>}
+              {(approaching || stage==="offered") && <small>{trip.requestedVehicle?"Selected on map":"Matched by road ETA"}{stage==="offered" && " · "+timing(trip.kind,trip.candidate.approach)+" to pickup"}</small>}
               <small>Pickup</small><strong>{pickup.name}</strong>
               {trip.stops.map((p,i)=><span key={i}>Via {p.name}</span>)}
               <small>Destination</small><strong>{trip.destination.name}</strong>
@@ -526,15 +581,15 @@ export function BookingDemo({section,roleTab,children}:{
               {role==="driver" && (!trip.verified || !owner)?<div className="trip-row"><Button onClick={()=>act("accept")}>Accept</Button><button onClick={()=>act("decline")}>Decline</button></div>:owner && !trip.verified && <button onClick={()=>setRole("driver")}>Open driver console</button>}
             </>}
             {(approaching || stage==="ride") && activeRoad && <>
-              <div className="driver-progress"><div style={{width:pct*100+"%"}}/></div>
-              <div className="trip-row"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{approaching ? "Pickup" : "Ride"} · {bookingSpeed}×</span></div>
-              <small>{secondsLeft} {secondsLeft===1?"second":"seconds"} to {approaching ? "pickup" : "destination"}</small>
+              <div className="driver-progress ride-priority"><div style={{width:pct*100+"%"}}/></div>
+              <div className="trip-row ride-priority"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{approaching ? "Pickup" : "Ride"} · {trip.kind==="cab"?timing(trip.kind,activeRoad):bookingSpeed+"×"}</span></div>
+              <small className="ride-priority">{secondsLeft} {secondsLeft===1?"second":"seconds"} to {approaching ? "pickup" : "destination"}</small>
             </>}
             {approaching && role==="driver" && (!trip.verified || !owner) && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
-            {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}
+            {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row ride-priority"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}
             {stage==="arrived" && trip.access!=="viewer" && (!trip.verified || !owner) && <>
-              <label>Enter passenger PIN<Input aria-label="Pickup PIN" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>
-              <Button className="book-ride-button" disabled={pin.length!==4 || trip.attempts>=5} onClick={()=>act("start",{pin})}>Start ride</Button>
+              <label className="ride-priority">Enter passenger PIN<Input aria-label="Pickup PIN" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>
+              <Button className="book-ride-button ride-priority" disabled={pin.length!==4 || trip.attempts>=5} onClick={()=>act("start",{pin})}>Start ride</Button>
               {trip.attempts>=5 && <p>PIN locked. Passenger must cancel and rebook.</p>}
             </>}
             {stage==="ride" && owner && role==="passenger" && <details>
@@ -558,7 +613,7 @@ export function BookingDemo({section,roleTab,children}:{
                 <button disabled={trip.checkedIn} onClick={()=>act("checkin")}>{trip.checkedIn?"Checked in":"I’m safe"}</button>
                 <button onClick={()=>setNotice("Demo call to "+trip.driver+" · no call placed.")}>Contact driver</button>
               </details>
-              {stage==="checkout"?<div className="trip-route">
+              {stage==="checkout"?<div className="trip-route ride-priority">
                 <strong>Sandbox checkout</strong>
                 <small>No real charges. Use test data only.</small>
                 {!trip.paymentPending && <>
@@ -574,7 +629,7 @@ export function BookingDemo({section,roleTab,children}:{
             </>}
             {trip.checkedIn && <p>Passenger checked in · simulation</p>}
             {stage==="complete" && <>
-              <strong>Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>{trip.payment?.provider==="stripe-test"?"Stripe test mode":"X1 sandbox"} · {trip.payment?.status??"paid"} · No money moved.</small>
+              <strong className="ride-priority">Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>{trip.payment?.provider==="stripe-test"?"Stripe test mode":"X1 sandbox"} · {trip.payment?.status??"paid"} · No money moved.</small>
               <button onClick={()=>setReplay({id:trip.id,fraction:0,playing:true})}>Replay final route · 1×</button>
               {owner && trip.payment && <details><summary>Payment details</summary>
                 <p>{trip.payment.reference}</p>
@@ -596,6 +651,10 @@ export function BookingDemo({section,roleTab,children}:{
           </details>}
           </>}
         </aside>
+        {role==="passenger" && !viewing && readyToBook && <div className="mobile-book-bar">
+          <Button className="book-ride-button" disabled={busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+" · ₹"+selected.fare}</Button>
+        </div>}
+        </div>
       </div>}
     </main>
   </div>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Plan, Snapshot } from "@/shared/journey";
+import { legEnd, type Plan, type Snapshot } from "@/shared/journey";
 
 type Session = {id: string; token: string};
 type Receipt = { id: string; destination: string; fare: number; time: number; status?:string; rating?: number };
@@ -114,15 +114,22 @@ export function useJourney() {
     let active = true;
     let timer: number;
     let syncing=false;
+    const deadline=trip.kind==="cab" && (trip.stage==="assigned" || trip.stage==="ride") ? legEnd(trip) : null;
+    function schedule(delay:number,serverTime:number){
+      const left=deadline===null ? 0 : deadline-serverTime;
+      timer=window.setTimeout(sync,left>0?Math.min(delay,left+15):delay);
+    }
     async function sync() {
       if(syncing || !active || document.hidden) return;
       window.clearTimeout(timer);
       syncing=true;
+      let serverTime=0;
       const auth = session.current;
       if (!auth || !active) return;
       if (!document.hidden) {
         try {
           const data = await send({action:"read"},auth);
+          serverTime=data.serverTime;
           if (active) {
             update(data);
             setNotice(n => n.startsWith("Reconnecting") ? "" : n);
@@ -130,9 +137,9 @@ export function useJourney() {
         } catch (e) { if (active) setNotice("Reconnecting · "+errorText(e)); }
       }
       syncing=false;
-      if (active) timer = window.setTimeout(sync, trip?.stage === "scheduled" ? 8000 : 2200);
+      if (active) schedule(trip?.stage === "scheduled" ? 8000 : 2200,serverTime);
     }
-    timer = window.setTimeout(sync,1800);
+    schedule(1800,trip.serverTime);
     window.addEventListener("online",sync);
     document.addEventListener("visibilitychange",sync);
     return () => {

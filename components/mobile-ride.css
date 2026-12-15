@@ -1,0 +1,76 @@
+.ride-sheet {display:contents}
+.mobile-drawer-close,.sheet-toggle,.mobile-book-bar {display:none}
+@media (max-width:900px) {
+  .demo-dashboard .demo-main {height:var(--available-height,100dvh)}
+  .demo-dashboard .demo-main .demo-topbar {height:52px;gap:8px;padding:0 10px}
+  .demo-dashboard .demo-main .demo-brand-mobile {margin-right:auto;display:flex;min-width:0}
+  .demo-dashboard .demo-main .demo-brand-mobile strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .demo-dashboard .demo-main .demo-mobile-menu,.demo-dashboard .demo-main .wallet-button {min-height:42px}
+  .dashboard.mobile-menu-open .demo-sidebar .sidebar-brand-row a.brand {display:flex;flex-direction:row;align-items:center;gap:10px}
+  .dashboard.mobile-menu-open .demo-sidebar .mobile-drawer-close {display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#202321}
+  .dashboard.mobile-menu-open .demo-sidebar {height:100dvh;padding-bottom:calc(15px + env(safe-area-inset-bottom))}
+  .demo-dashboard .demo-main .demo-control-panel {scroll-padding-top:52px;scroll-padding-bottom:60px;min-width:0;overscroll-behavior:contain;overflow-anchor:none}
+  .demo-dashboard .demo-main .demo-control-panel > * {flex-shrink:0}
+  .demo-dashboard .demo-main .demo-control-panel .ride-stack {gap:10px;padding-inline:14px;padding-bottom:24px}
+  .demo-dashboard .ride-stack .demo-place-field input,.demo-dashboard .ride-stack input {font-size:16px;min-width:0}
+  .demo-dashboard .ride-stack .demo-place-field > button {height:44px;width:44px}
+  .demo-dashboard .ride-stack .demo-place-field {flex-wrap:wrap;row-gap:0;padding:6px 0}
+  .demo-dashboard .ride-stack .place-suggestions {position:static;flex:0 0 100%;max-height:200px;overflow:auto;box-shadow:none}
+  .demo-dashboard .ride-stack .place-suggestions button {min-height:48px}
+  .demo-dashboard .ride-stack .place-suggestions strong {font-size:14px}
+  .demo-dashboard .ride-stack > .rush-launch {order:5}
+  .demo-dashboard .ride-stack .ride-priority {order:-2}
+  .demo-dashboard .ride-stack .assigned-driver-card {order:-3}
+  .demo-dashboard .ride-stack .choice-copy small {white-space:normal;line-height:1.4}
+  .demo-dashboard .ride-stack .vehicle-choice {height:auto;min-height:60px}
+  .demo-dashboard .ride-stack .book-ride-button {min-height:46px;font-size:15px}
+  .demo-dashboard .ride-sheet {display:flex;flex-direction:column;min-height:0;min-width:0;background:#111}
+  .demo-dashboard .ride-sheet .demo-control-panel {flex:1;scroll-padding-bottom:14px}
+  .demo-dashboard .demo-body[data-bookable=true] .automatic-book {display:none}
+  .demo-dashboard .mobile-book-bar {display:block;padding:8px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid #303030}
+  .demo-dashboard .mobile-book-bar .book-ride-button {min-height:46px;font-size:15px}
+  .demo-dashboard .demo-main[data-keyboard] .mobile-book-bar {display:none}
+  .demo-dashboard .demo-body .ride-stack > .booking-route-fields {order:-1}
+  .demo-dashboard .demo-body .ride-stack .driver-pick {order:-2}
+  .demo-dashboard .demo-body[data-bookable=true] .ride-stack > .trip-row {order:1}
+  .demo-dashboard .demo-body[data-bookable=true] .ride-stack .pick-hint {display:none}
+  .demo-dashboard .demo-body .choice-copy strong {font-size:14px}
+  .demo-dashboard .demo-body .choice-fare {font-size:14px}
+  .demo-dashboard .demo-body .booking-section-heading {font-size:13px;flex-wrap:wrap;gap:4px}
+  .demo-dashboard .demo-body .ride-stack:has(.place-suggestions) .booking-route-fields {order:-3}
+  .demo-dashboard .demo-body .city-toggle,.demo-dashboard .demo-body .heat-toggle {min-height:40px;font-size:11px}
+  .demo-dashboard .demo-body .city-toggle {top:9px;left:9px}
+  .demo-dashboard .demo-body .heat-toggle {top:9px;right:9px}
+  .demo-dashboard .demo-main .demo-leaflet-map .leaflet-control-zoom {margin:58px 0 0 10px}
+  .demo-dashboard .demo-body .city-pulse {bottom:23px;left:10px;width:min(260px,calc(100% - 20px))}
+}
+@media (max-width:700px) and (orientation:portrait), (max-width:540px) {
+  .demo-dashboard .demo-main .demo-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,43%) minmax(0,1fr)}
+  .demo-dashboard .demo-body .demo-panel-head,.demo-dashboard .demo-body .role-tabs {display:none}
+  .demo-dashboard .demo-body .sheet-toggle {position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 15px;background:#101010;border:0;font-size:17px;font-weight:600;letter-spacing:-.025em}
+  .sheet-toggle span:last-child {display:flex;align-items:center;gap:4px;color:#99e9bc;font-size:12px;font-weight:500}
+  .demo-dashboard .demo-main .demo-body[data-sheet=open] {grid-template-rows:0 minmax(0,1fr)}
+  .demo-dashboard .demo-body[data-sheet=open] .demo-map-panel {visibility:hidden}
+  .demo-dashboard .demo-body .city-console {padding:0 14px 20px}
+  .demo-dashboard .demo-body .city-head h2 {display:none}
+  .demo-dashboard .demo-main .demo-body:has(.demo-place-field input:focus) {grid-template-rows:minmax(0,24%) minmax(0,1fr)}
+  .demo-dashboard .demo-main .demo-body:has(.demo-place-field input:focus) :is(.city-pulse,.leaflet-control-zoom,.heat-toggle,.city-toggle) {display:none}
+  .demo-dashboard .demo-main .demo-body[data-sheet=open]:has(input:focus) {grid-template-rows:0 minmax(0,1fr)}
+}
+@media (max-width:900px) and (max-height:510px) and (min-width:541px) {
+  .demo-dashboard .demo-main .demo-body {grid-template-columns:minmax(0,1fr) minmax(290px,46%);grid-template-rows:minmax(0,1fr)}
+  .demo-dashboard .demo-body .demo-panel-head {padding:10px 14px}
+  .demo-dashboard .demo-body .demo-kicker,.demo-dashboard .demo-body .role-tabs {display:none}
+  .demo-dashboard .demo-main .demo-body .demo-map-caption {display:none}
+}
+@media (max-width:900px) {
+  .demo-dashboard .demo-main[data-keyboard] .demo-body:has(input:focus) {grid-template-rows:0 minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+  .demo-dashboard .demo-main[data-keyboard] .demo-body:has(input:focus) .demo-map-panel {visibility:hidden}
+  .demo-dashboard .demo-main[data-keyboard] .demo-body:has(input:focus) .sheet-toggle {display:none}
+}
+@media (max-width:380px),(max-height:580px) {
+  .demo-dashboard .demo-body .city-pulse .pulse-copy small {display:none}
+  .demo-dashboard .demo-body .city-pulse {width:auto;min-height:42px;padding:4px 9px}
+  .demo-dashboard .demo-body .heat-toggle span {display:none}
+  .demo-dashboard .demo-body .demo-leaflet-map .leaflet-control-attribution {font-size:9px}
+}

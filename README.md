@@ -6,7 +6,7 @@ What happens when two passengers request the same cab? A conditional write award
 
 **[Book a ride in Living City](https://x1-kashmir.vercel.app/)** while 100 simulated passengers request trips, board, pay and rate drivers. Open **Living City** on the map to follow an event, compare dispatch rules or rewind the last five minutes. [Read the walkthrough](docs/demo/LIVING_CITY.md).
 
-City traffic starts at **1×**. Your booked vehicle runs at **4×** during pickup and travel, so a five-minute pickup takes 75 seconds. Living City and Rush Hour offer optional faster playback for experiments.
+City traffic starts at **1×**. Your cab arrives in **30 seconds** and reaches the destination **30 seconds after you start the ride**. Other user bookings run at **4×**. Living City and Rush Hour offer optional faster playback for experiments.
 
 **Can 64 cabs handle 300 ride requests?** [Start Rush Hour](https://x1-kashmir.vercel.app/#rush) and change how the fleet responds. In the [Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi), pooling reduced the peak queue from 133 to 82 with repositioning enabled. [Reproduce the comparison](docs/demo/RUSH_HOUR.md).
 
