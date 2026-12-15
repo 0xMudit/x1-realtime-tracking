@@ -236,9 +236,13 @@ export function TripMap() {
   const activeDestination = selected ? selected.direction === 1 ? selected.destination : selected.origin : "";
 
   return <div className="trip-map-shell">
-    <MapContainer center={[areaCenter[1], areaCenter[0]]} zoom={12} scrollWheelZoom className="trip-leaflet-map carto-tiles" zoomControl>
+    <MapContainer center={[areaCenter[1], areaCenter[0]]} zoom={12} scrollWheelZoom className="trip-leaflet-map" zoomControl>
       <ResizeMap />
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions/" target="_blank" rel="noreferrer">CARTO</a>' url="https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png" maxZoom={19} />
+      <TileLayer
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
+        maxZoom={19}
+      />
       <FitFleet points={allPoints} />
       <FollowVehicle vehicle={selected} enabled={follow} />
       {currentPickup && <Marker position={[currentPickup[1], currentPickup[0]]} icon={locationPinIcon}><Tooltip>Your location · pickup point</Tooltip></Marker>}
