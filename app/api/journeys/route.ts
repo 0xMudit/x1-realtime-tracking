@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { reserve, releaseOthers } from "@/lib/inventory";
 import { allowed, shortlist } from "@/lib/dispatch";
 import { accountFor, claimDriver, originOf } from "@/lib/identity";
 import { localCheckout, openCheckout, reconcile, refund, stripeAvailable } from "@/lib/payments";
@@ -79,7 +80,12 @@ async function create(plan: Plan,request:Request) {
     since: now, expires: now + 86400000, checkedIn: false, attempts: 0,
     candidate, pending, driver: profile(candidate.id)!.driver,
   };
-  if (!await save(t)) return fail("Please retry booking.",409);
+  const held=[candidate.id,...(manual?pending.map(c=>c.id):[])];
+  if(!await reserve(t,held)) return fail("A driver was just reserved. Refresh the selection and retry.",409);
+  if (!await save(t)) {
+    await reserve(t,[]);
+    return fail("Please retry booking.",409);
+  }
   return reply({ ...view(t,"owner"), token: t.keys.owner },201);
 }
 
@@ -126,7 +132,10 @@ export async function POST(request: Request) {
         driverAccount=account;
       }
     }
-    if (b.action === "read") return reply(view(t,access));
+    if (b.action === "read") {
+      if(["checkout","unmatched"].includes(t.stage)) await releaseOthers(t);
+      return reply(view(t,access));
+    }
     if (access === "viewer" || (access === "driver" && !["accept","decline","arrive","start"].includes(b.action))) return fail("Read or role access only",403);
     if (b.action === "checkout" && t.stage === "complete") return reply(view(t,access));
     if (b.action==="refund" && t.payment?.status==="refunded") return reply(view(t,access));
@@ -183,6 +192,7 @@ export async function POST(request: Request) {
     if (!warning && !["checkin","rate","refund"].includes(b.action)) t.since = now;
     t.revision++;
     if (!await save(t,entry.etag)) return fail("Trip changed. Retry the action.",409);
+    if(["accept","decline","checkout","cancel"].includes(b.action)) await releaseOthers(t);
     return reply(view(t,access,warning));
   } catch (error) {
     console.error("journey service failure",error instanceof Error && error.constructor.name);

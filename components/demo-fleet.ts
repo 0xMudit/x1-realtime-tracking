@@ -1,3 +1,4 @@
+import {anchor} from "@/shared/district";
 import {cityArea, cityProfiles, nearIds, type CityArea} from "@/shared/city-fleet";
 import {cityLimitKm, distanceKm, joinRoads, offset, roadPose, roadLegs, type Point, type RoadPath} from "@/shared/geo-client";
 
@@ -28,6 +29,7 @@ function place(group:typeof cityProfiles,road:RoadPath,shift:number):RoutedVehic
   }));
 }
 export async function routeDemoFleet(center:Point,onBatch:(vehicles:RoutedVehicle[])=>void,cancelled:()=>boolean) {
+  center=anchor(center);
   const area=cityArea(center);
   const local={center,east:1,north:1,name:"Pickup"};
   let close:RoadPath|undefined;
@@ -50,7 +52,7 @@ export async function routeDemoFleet(center:Point,onBatch:(vehicles:RoutedVehicl
       const i=next++;
       try {
         const road=await circuit(center,city,scales[i],i,cityLimitKm);
-        roads.push(road);
+        roads[i]=road;
         assign(i,road);
       } catch {missing.push(i);}
     }
@@ -58,9 +60,10 @@ export async function routeDemoFleet(center:Point,onBatch:(vehicles:RoutedVehicl
   await Promise.all([worker(),worker()]);
   // Reuse another valid circuit with shifted starting distances when a ring
   // crosses water or a routing provider times out. Never invent a straight leg.
-  if(roads.length) {
-    missing.forEach((i,j)=>assign(i,roads[j%roads.length]));
-    if(!close && !cancelled()) onBatch(place(near,roads[0],.85));
+  const valid=roads.filter(Boolean);
+  if(valid.length) {
+    missing.sort((a,b)=>a-b).forEach((i,j)=>assign(i,valid[j%valid.length]));
+    if(!close && !cancelled()) onBatch(place(near,valid[0],.85));
   }
 }
 

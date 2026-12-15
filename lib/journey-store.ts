@@ -9,7 +9,9 @@ export type RecordData = Journey & {
 };
 type Stored = {id:string;expires:number};
 type Entry<T extends Stored> = { value: T; etag: string };
-const memory = new Map<string, Entry<Stored>>();
+// Next can load each route in a different module graph during local tests.
+const local=globalThis as typeof globalThis & {x1Records?:Map<string,Entry<Stored>>};
+const memory = local.x1Records ??= new Map<string, Entry<Stored>>();
 
 export const secret = () => randomBytes(24).toString("hex");
 const hosted = Boolean(process.env.BLOB_READ_WRITE_TOKEN);

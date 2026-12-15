@@ -230,7 +230,7 @@ export function BookingDemo({section,roleTab,children}:{
     return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
   }, [pickupLat, pickupLon, fleetRetry, ready, started, isDemo]);
   const fleetClock=Math.max(0,now-fleetEpoch)/1000;
-  const lab=useCity(routedFleet,isDemo && !fleetLoading,trip,choice?.id);
+  const lab=useCity(routedFleet,isDemo && !fleetLoading,trip,pickup.point,choice?.id);
   const actors=lab.live?.frame.actors;
   const fleet=useMemo(()=>actors?actors.map(a=>actorPose(a)):movingFleet(routedFleet,fleetClock),[actors,routedFleet,fleetClock]);
   const phases=new Map(actors?.map(a=>[a.car.id,a.stale?"offline":a.phase]));
