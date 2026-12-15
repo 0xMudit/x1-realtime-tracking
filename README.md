@@ -4,6 +4,12 @@
 
 **[Architecture and failure modes](docs/architecture/STREAMING.md)** · [Run Kafka, Redis and PostgreSQL](platform/README.md) · [Résumé and interview notes](docs/RESUME.md)
 
+**[Start a private convoy](https://x1-kashmir.vercel.app/convoy)** · [Web and mobile guide](docs/demo/CONVOY.md)
+
+Travelling in separate cars? Create a room, share its invitation and set the next meeting point. Guests can watch from a browser. Travellers choose whether to share real GPS. Only invite people you trust. This room runs separately from the simulated rides below.
+
+![X1 Convoy creation form beside an illustrated group route](docs/images/convoy.png)
+
 What happens when two passengers request the same cab? A conditional write awards one reservation. In the [shared booking test](scripts/shared-uat.mjs), the other request receives a conflict. Try the tour to see H3 driver discovery, a road closure and payment recovery on the Delhi sample.
 
 **[Book a ride in Living City](https://x1-kashmir.vercel.app/)** while 100 simulated passengers request trips, board, pay and rate drivers. Open **Living City** on the map to follow an event, compare dispatch rules or rewind the last five minutes. [Read the walkthrough](docs/demo/LIVING_CITY.md).

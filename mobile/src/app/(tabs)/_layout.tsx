@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { Text } from "react-native";
 import { colors } from "../../theme";
 
-const glyphs: Record<string, string> = { index: "⌖", driver: "➤", fleet: "▦" };
+const glyphs: Record<string, string> = { convoy:"⇶", index: "⌖", driver: "➤", fleet: "▦" };
 
 export default function TabLayout() {
   return <Tabs screenOptions={({ route }) => ({
@@ -14,6 +14,7 @@ export default function TabLayout() {
     tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20, fontWeight: "700" }}>{glyphs[route.name] ?? "·"}</Text>,
   })}>
     <Tabs.Screen name="index" options={{ title: "Passenger" }} />
+    <Tabs.Screen name="convoy" options={{ title: "Convoy" }} />
     <Tabs.Screen name="driver" options={{ title: "Driver" }} />
     <Tabs.Screen name="fleet" options={{ title: "Fleet" }} />
   </Tabs>;

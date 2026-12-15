@@ -21,6 +21,7 @@ with sync_playwright() as pw:
         url = lead.get_by_label("Invitation link").input_value()
         assert url.startswith(base+"/convoy#")
         guest.goto(url,wait_until="domcontentloaded")
+        guest.get_by_role("heading",name="Join a convoy.").wait_for()
         guest.get_by_label("Your name").fill("Visitor")
         guest.get_by_role("button",name="Join convoy",exact=True).tap()
         expect(guest.get_by_text("Viewer mode",exact=False)).to_be_visible(timeout=20000)

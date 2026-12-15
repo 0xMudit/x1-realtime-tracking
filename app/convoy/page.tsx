@@ -17,6 +17,7 @@ function remember(s?:unknown){
 export default function Convoy(){
   const [client]=useState(()=>new RoomClient("",remember));
   const {board,session,busy,error,offline}=useSyncExternalStore(client.subscribe,client.snapshot,client.snapshot);
+  const [ready,setReady]=useState(false);
   const [mode,setMode]=useState("create");
   const [code,setCode]=useState("");
   const [focus,setFocus]=useState("");
@@ -39,8 +40,15 @@ export default function Convoy(){
         history.replaceState(null,"","/convoy");
       }
       if(saved && (!link || saved.room===link.split(".")[0]))client.resume(saved);
+      setReady(true);
     };
     init();
+    function changed(){
+      if(client.snapshot().session)return;
+      init();
+    }
+    window.addEventListener("hashchange",changed);
+    return ()=>window.removeEventListener("hashchange",changed);
   },[client]);
   useEffect(()=>{
     if(!session)return;
@@ -89,7 +97,7 @@ export default function Convoy(){
       </section>
       <section className="cv-panel">
         {error&&<div role="alert" className="cv-error">{error}<button onClick={()=>client.error("")} aria-label="Dismiss">×</button></div>}
-        {session&&!board?<><p>{offline?"Offline. Trying again…":"Opening convoy…"}</p><button onClick={()=>client.reset()}>Back</button></>:!active?<div className="cv-intro">
+        {!ready?<p>Opening convoy…</p>:session&&!board?<><p>{offline?"Offline. Trying again…":"Opening convoy…"}</p><button onClick={()=>client.reset()}>Back</button></>:!active?<div className="cv-intro">
           <span className="cv-kicker"><Users size={16}/> X1 CONVOY</span>
           <h1>{mode==="create"?"Travel together.":"Join a convoy."}</h1>
           <p>{mode==="create"?"One private map for your group. Share a link, pick a meeting point and see who’s still on the way.":"Use the link your trip lead sent you. You can watch without sharing your location."}</p>

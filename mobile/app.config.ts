@@ -2,7 +2,13 @@ import type { ExpoConfig } from "expo/config";
 
 const plugins: ExpoConfig["plugins"] = [
   "expo-router",
-  ["expo-location", { locationWhenInUsePermission: "X1 uses your location to set your pickup and show nearby demo vehicles." }],
+  "expo-secure-store",
+  ["expo-location", {
+    locationWhenInUsePermission: "Use your location for pickup or to share your position with your convoy when you choose.",
+    locationAlwaysAndWhenInUsePermission: "Keep sharing your location with your convoy during this trip when your screen locks.",
+    isIosBackgroundLocationEnabled: true, isAndroidBackgroundLocationEnabled: true,
+    isAndroidForegroundServiceEnabled: true,
+  }],
 ];
 
 if (process.env.GOOGLE_MAPS_API_KEY) {
