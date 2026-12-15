@@ -27,12 +27,12 @@
   .demo-dashboard .ride-sheet {display:flex;flex-direction:column;min-height:0;min-width:0;background:#111}
   .demo-dashboard .ride-sheet .demo-control-panel {flex:1;scroll-padding-bottom:14px}
   .demo-dashboard .demo-body[data-bookable=true] .automatic-book {display:none}
-  .demo-dashboard .mobile-book-bar {display:block;padding:8px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid #303030}
+  .demo-dashboard .mobile-book-bar {display:block;order:2;flex:none;padding:8px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid #303030}
   .demo-dashboard .mobile-book-bar .book-ride-button {min-height:46px;font-size:15px}
   .demo-dashboard .demo-main[data-keyboard] .mobile-book-bar {display:none}
   .demo-dashboard .demo-body .ride-stack > .booking-route-fields {order:-1}
   .demo-dashboard .demo-body .ride-stack .driver-pick {order:-2}
-  .demo-dashboard .demo-body[data-bookable=true] .ride-stack > .trip-row {order:1}
+  .demo-dashboard .demo-body[data-bookable=true] .booking-route-fields + .trip-row {order:1}
   .demo-dashboard .demo-body[data-bookable=true] .ride-stack .pick-hint {display:none}
   .demo-dashboard .demo-body .choice-copy strong {font-size:14px}
   .demo-dashboard .demo-body .choice-fare {font-size:14px}

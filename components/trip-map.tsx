@@ -56,13 +56,18 @@ function iconFor(kind: Kind, heading: number, selected: boolean) {
   });
 }
 
-function FitFleet({ points }: { points: LatLngExpression[] }) {
+function FitFleet({ points, focus }: { points: LatLngExpression[]; focus?: Coordinate }) {
   const map = useMap();
   useEffect(() => {
-    if (points.length > 1) {
+    // Fitting an entire city into a phone stacks the markers. Open around
+    // the selected route and let the passenger pan or zoom out from there.
+    const size = map.getSize();
+    if (focus && Math.min(size.x,size.y) <= 540) {
+      map.setView([focus[1],focus[0]],12,{animate:false});
+    } else if (points.length > 1) {
       map.fitBounds(new LatLngBounds(points as [number, number][]), { paddingTopLeft: [38, 94], paddingBottomRight: [38, 66], maxZoom: 13, animate: false });
     }
-  }, [map, points]);
+  }, [map, points, focus]);
   return null;
 }
 
@@ -243,7 +248,7 @@ export function TripMap() {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
         maxZoom={19}
       />
-      <FitFleet points={allPoints} />
+      <FitFleet points={allPoints} focus={currentPickup ?? selected?.route.origin} />
       <FollowVehicle vehicle={selected} enabled={follow} />
       {currentPickup && <Marker position={[currentPickup[1], currentPickup[0]]} icon={locationPinIcon}><Tooltip>Your location · pickup point</Tooltip></Marker>}
       {fleet.map((v) => <Marker key={v.id} position={[v.position[1], v.position[0]]} icon={iconFor(v.type, v.heading, selectedId === v.id || Boolean(dispatch?.assignedIds.includes(v.id)))} zIndexOffset={selectedId === v.id ? 1000 : 0} eventHandlers={{ click: () => { setSelectedId(v.id); setExpanded(true); } }}>

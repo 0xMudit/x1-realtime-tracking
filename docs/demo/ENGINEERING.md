@@ -28,6 +28,9 @@ npx tsx scripts/living-city-uat.ts
 node scripts/shared-uat.mjs http://localhost:3000
 node scripts/realtime-uat.mjs http://localhost:3000
 node scripts/ride-uat.mjs http://localhost:3000
+python scripts/mobile-ride-uat.py http://localhost:3000
 ```
+
+The mobile browser suite uses Python Playwright with Chromium. It checks five touch viewport sizes, the menu, the expandable sheet, booking, PIN entry, camera controls and sandbox checkout. Allow a little over a minute for a full cab ride.
 
 The [passenger guide](PASSENGER_DRIVER_DEMO.md) covers fare inputs, detours, pooling, accelerated travel and sandbox receipts. [Living City](LIVING_CITY.md) describes the sector forecast and driver states.

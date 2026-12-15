@@ -481,7 +481,7 @@ export function BookingDemo({section,roleTab,children}:{
         <aside ref={panelRef} className="demo-control-panel" id="ride-controls">
           <button type="button" aria-controls="ride-controls" aria-expanded={sheetOpen} className="sheet-toggle"
             onClick={()=>setSheetOpen(open=>!open)}>
-            <span>{viewing?"Living City":role==="fleet"?"Fleet operations":trip?labels[trip.stage]:role==="driver"?"Driver console":"Where to?"}</span>
+            <span>{viewing?"Living City":role==="fleet"?"Fleet operations":trip?labels[trip.stage]:role==="driver"?"Driver console":dest?"Choose a ride":"Where to?"}</span>
             <span>{sheetOpen?"Show map":"Expand"}{sheetOpen?<ChevronDown size={16}/>:<ChevronUp size={16}/>}</span>
           </button>
           {viewing && <CityConsole lab={lab}/>}
