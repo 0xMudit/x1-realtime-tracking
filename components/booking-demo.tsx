@@ -401,7 +401,7 @@ export function BookingDemo({section,roleTab,children}:{
       <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
       {!isDemo ? children : !ready ? <div className="demo-map-loading">Opening ride…</div> :
       <div className="demo-body">
-        <section className="demo-map-panel" aria-label="Live trip map">
+        <section className="demo-map-panel" data-night={playback?.frame.night} aria-label="Live trip map">
 
           <DemoMap comparison={compare && !viewing && trip?.access==="owner" ? trip.comparison:undefined} playback={playback} inspect={viewing?lab.inspect:""}
             onInspect={!busy && (!trip || viewing)?openActivity:undefined} city={viewing || (city && !trip)} choice={!viewing && role==="passenger"?choice:null}

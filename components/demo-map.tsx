@@ -149,6 +149,11 @@ function StreetActivity({frame,heat,inspect,pickup}:{frame:Frame;heat:boolean;in
     else groups.push({...w,pixel});
   }
   return <>
+    {frame.queuePoint && <CircleMarker center={frame.queuePoint} radius={14} pathOptions={{color:"#71c9ff",weight:2}}>
+      <Tooltip permanent direction="top">{frame.scenario} · pickup queue</Tooltip></CircleMarker>}
+    {focus?.movingTo && <CircleMarker center={focus.movingTo} radius={9} pathOptions={{color:"#ffc460"}}><Tooltip permanent>Staging point</Tooltip></CircleMarker>}
+    {heat && frame.forecast.slice(0,6).map(f=><CircleMarker key={f.zone} center={f.point} radius={10} pathOptions={{color:"#ffb556",weight:1}}>
+      <Tooltip>Sector {f.zone} · {f.expected} forecast · {f.factor.toFixed(2)}×</Tooltip></CircleMarker>)}
     {groups.map(g=><Fragment key={g.id}>
       {heat && <CircleMarker center={g.point} radius={Math.min(40,17+5*g.count)} interactive={false}
         pathOptions={{weight:0,fillColor:g.count>=3?"#ff553e":"#ffb547",fillOpacity:Math.min(.32,.09+g.count*.04)}}/>}

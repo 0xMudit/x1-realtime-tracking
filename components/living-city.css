@@ -38,6 +38,9 @@
 .city-event span {flex:1;display:grid;gap:3px}
 .city-event strong {font-weight:500}
 .city-event small {font-size:11px}
+.demo-map-panel[data-night=true] .leaflet-tile-pane {filter:brightness(.76) saturate(.82) hue-rotate(16deg)}
+.city-console .city-tabs {display:flex;flex-wrap:wrap;gap:5px}
+.city-console .city-tabs button {flex:1;padding:9px 5px}
 .x1-options {border:1px solid #33453b;border-radius:14px;background:#111a16;padding:12px}
 .x1-options summary {cursor:pointer;color:#93edbc;font-size:14px;font-weight:600}
 .x1-options p,.x1-options label {display:block;font-size:13px;line-height:1.55;color:#c2cfc7;margin:10px 0}

@@ -26,7 +26,7 @@ export function Pulse({lab}:{lab:CityControls}){
 }
 
 export function CityConsole({lab}:{lab:CityControls}) {
-  const [tab,setTab]=useState<"Activity"|"Scenarios"|"Replay">("Activity");
+  const [tab,setTab]=useState<"Activity"|"Scenarios"|"Replay"|"Outlook">("Activity");
   const frame=lab.playback?.frame;
   if(!frame) return null;
   const focus=frame.actors.find(a=>a.car.id===lab.inspect);
@@ -44,7 +44,7 @@ export function CityConsole({lab}:{lab:CityControls}) {
         <h2>Living City</h2></div>
       <button aria-label="Return to booking" onClick={lab.close}><X size={18}/></button>
     </div>
-    <p>100 simulated passengers · {frame.actors.length} vehicles</p>
+    <p>{frame.night?"Night":"Day"} · 100 passengers · {frame.actors.length} vehicles</p>
     {focus ? <div className="city-focus">
       <button onClick={()=>lab.follow("")}><ChevronLeft size={15}/> All activity</button>
       <h3>{focus.car.id} · {focus.stale?"GPS lost":status[focus.phase]}</h3>
@@ -53,13 +53,25 @@ export function CityConsole({lab}:{lab:CityControls}) {
         <span><Users size={14}/>{focus.riders.map(riderName).join(", ")}</span>
         <p>₹{focus.fare} per seat · {(focus.left/1000).toFixed(2)} km left on leg</p>
       </>}
+      <p>{focus.ev?"EV battery":"Fuel"} · {Math.round(focus.energy)}% {focus.reason || (focus.movingTo?" · repositioning":"")}</p>
+      <p>Fares ₹{focus.gross} · energy ₹{focus.cost.toFixed(1)} · net ₹{(focus.gross-focus.cost).toFixed(1)}</p>
       <small>Following this vehicle on the map</small>
     </div> : <>
       <div className="city-key"><span>Available</span><span>Pickup</span><span>Riding</span><span>Checkout</span></div>
       <div className="city-grid">{stats.map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
       <div className="city-money"><span>Sandbox fares</span><strong>₹{money.format(frame.earned)}</strong></div>
-      <div className="city-tabs">{(["Activity","Scenarios","Replay"] as const).map(v=>
+      <div className="city-tabs">{(["Activity","Scenarios","Outlook","Replay"] as const).map(v=>
         <button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)}>{v}</button>)}</div>
+    </>}
+    {!focus && tab==="Outlook" && <>
+      <h3>Next 15 minutes</h3><p>Recent requests weighted toward the last minute. Zones are road sectors. Surge estimates include weather.</p>
+      {frame.forecast.slice(0,6).map(f=><div key={f.zone} className="city-money"><span>{f.zone} · {f.expected} riders · {f.supply} idle</span><strong>{f.factor.toFixed(2)}×</strong></div>)}
+      <h3>Driver earnings · this run</h3>
+      <p>Net after modeled energy costs · ₹1.50/km electric or ₹5/km fuel. Select a driver to inspect.</p>
+      {frame.actors.slice().sort((a,b)=>b.gross-a.gross).map(a=><button className="city-event" key={a.car.id} onClick={()=>lab.follow(a.car.id)}>
+        <i style={{background:a.ev?"#56dfa0":"#ffc763"}}/><span>{a.car.id} · {a.reason??(a.movingTo?"Repositioning":status[a.phase])}
+        <small>{a.ev?"EV":"Fuel"} {Math.round(a.energy)}% · ₹{a.gross} gross · ₹{a.cost.toFixed(1)} cost</small></span>
+        <strong>₹{(a.gross-a.cost).toFixed(1)}</strong></button>)}
     </>}
     {!focus && tab==="Scenarios" && <>
       <h3>Simulate a disruption</h3>
