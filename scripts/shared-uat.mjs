@@ -25,6 +25,8 @@ assert(!await occupied());
 const pooled=await (await call({action:"create",plan:{...plan,pooled:true,market:{pressure:2,rain:true},
   candidates:[{...plan.candidates[0],approach:{...plan.candidates[0].approach,duration:1}}],road:{...road,duration:2}}})).json();
 assert.equal(pooled.pooled,true);
+assert(pooled.pool.board>0 && pooled.pool.exit>pooled.pool.board && pooled.pool.exit<1);
+assert(pooled.pool.walkMetres<=400);
 assert(Math.abs(pooled.factor-1.08)<1e-8);
 assert.equal(pooled.comparison.length,1);
 async function update(t,action,extra={}){

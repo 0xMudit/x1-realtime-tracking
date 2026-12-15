@@ -31,6 +31,7 @@ type Order={
 type Driver={
   car:RoutedVehicle;metres:number;phase:Phase;left:number;until:number;
   gross:number;cost:number;energy:number;ev:boolean;reason?:string;target?:number;parkUntil?:number;
+  prediction?:{at:number;seconds:number};
   job?:Order;lostUntil:number;lastFix:number;
 };
 export type Actor={
@@ -41,6 +42,8 @@ export type Actor={
 type Demand={road:RoadPath;pickup:number;at:number;count:number};
 export type Outlook={zone:string;point:Point;expected:number;supply:number;factor:number};
 export type Frame={
+  pickupSamples:number;pickupError:number;
+  lastPickup?:{driver:string;predicted:number;actual:number};
   forecast:Outlook[];queuePoint?:Point;night:boolean;
   time:number;actors:Actor[];events:CityEvent[];scenario:Scenario;policy:Policy;
   waiting:{point:Point;id:number;count:number;vehicle?:string}[];onboard:number;completed:number;earned:number;
@@ -68,7 +71,8 @@ export class LivingCity {
   time=0;
   private selected:Scenario="auto";
   policy:Policy="eta";
-  private totals={completed:0,earned:0,cancelled:0,requests:0,retries:0,secondsSaved:0,
+  private lastPickup?:Frame["lastPickup"];
+  private totals={pickupSamples:0,pickupError:0,completed:0,earned:0,cancelled:0,requests:0,retries:0,secondsSaved:0,
     matches:0,attempts:0,waitSeconds:0,boarded:0,declined:0};
   constructor(fleet:RoutedVehicle[],held:string[]=[]) {
     this.drivers=[...fleet].sort((a,b)=>a.id.localeCompare(b.id)).map((car,i)=>({
@@ -245,6 +249,7 @@ export class LivingCity {
     const d=winner.d;
     d.target=undefined;d.parkUntil=0;
     d.phase="pickup";d.left=winner.left;d.job=o;
+    d.prediction={at:this.time,seconds:Math.ceil(winner.eta)};
     this.totals.matches++;
     this.totals.secondsSaved+=Math.round(nearest.eta-winner.eta);
     this.log("match","Accepted · "+Math.ceil(winner.eta)+"s to pickup",d.car.id,o.riders[0]);
@@ -281,6 +286,14 @@ export class LivingCity {
       d.left-=travel;
       if(d.left>0 || !o) return;
       if(d.phase==="pickup"){
+        if(d.prediction){
+          const actual=this.time-d.prediction.at;
+          const predicted=d.prediction.seconds;
+          this.lastPickup={driver:d.car.id,predicted,actual};
+          this.totals.pickupSamples++;
+          this.totals.pickupError+=Math.abs(actual-predicted);
+          d.prediction=undefined;
+        }
         d.phase="boarding";d.until=this.time+8;
         this.log("pickup","Arrived · boarding",d.car.id,o.riders[0]);
       } else {
@@ -349,6 +362,6 @@ export class LivingCity {
     const near=this.drivers.find(d=>nearIds.includes(d.car.id));
     const queuePoint=near && this.hub!==undefined?at(near.car.road,this.hub*near.car.road.distance):undefined;
     return {actors,waiting,onboard,night:this.night,forecast:this.outlook,queuePoint,events:this.events.slice(0,30),time:this.time,policy:this.policy,
-      scenario:this.scenario,...this.totals};
+      lastPickup:this.lastPickup,scenario:this.scenario,...this.totals};
   }
 }

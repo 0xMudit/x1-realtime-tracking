@@ -323,6 +323,7 @@ export function BookingDemo({section,roleTab,children}:{
   const approaching = stage==="assigned";
   const activeRoad = approaching ? trip?.candidate.approach : trip?.road ?? road;
   const pct = trip ? progress(trip,clock) : 0;
+  const poolMatch = trip?.pool;
   const legLabel = bookingLegMs / 1000 + "s";
   const secondsLeft = trip && activeRoad
     ? Math.ceil(Math.max(0, legEnd(trip) - Math.max(clock,trip.since)) / 1000)
@@ -571,9 +572,12 @@ export function BookingDemo({section,roleTab,children}:{
             <div className="trip-row"><span>Locked fare · {trip.factor.toFixed(2)}×</span><strong>₹{trip.fare}</strong></div>
             {owner && trip.comparison && <DispatchInspector trip={trip} open={compare} toggle={setCompare}/>}
             {trip.pooled && <div className="trip-route"><strong>Shared cab · 20% off</strong>
-              <small>Meera · simulated co-rider · {stage==="ride" ? pct<.2?"joining at 20%":pct<.7?"on board until 70%":"dropped off":
-                ["complete","checkout"].includes(stage)?"dropped off":"joins along your route"}</small></div>}
-            {trip.predictedEnd && trip.actualEnd && <small>Arrival vs original ETA · {Math.round(Math.abs(trip.actualEnd-trip.predictedEnd)/1000)}s {trip.actualEnd===trip.predictedEnd?"difference":trip.actualEnd>trip.predictedEnd?"late":"early"}</small>}
+              {poolMatch && <small>{poolMatch.name} · simulated co-rider · {stage==="ride" ?
+                pct<poolMatch.board?"joining at "+Math.round(poolMatch.board*100)+"%":
+                pct<poolMatch.exit?"on board until "+Math.round(poolMatch.exit*100)+"%":"dropped off":
+                ["complete","checkout"].includes(stage)?"dropped off":"matched along your route"}</small>}
+              {poolMatch && !trip.closure && <small>At booking · {poolMatch.walkMetres} m walk · no extra driving</small>}</div>}
+            {trip.predictedEnd && trip.actualEnd && <small>Demo schedule · {Math.round(Math.abs(trip.actualEnd-trip.predictedEnd)/1000)}s {trip.actualEnd===trip.predictedEnd?"difference":trip.actualEnd>trip.predictedEnd?"late":"early"}</small>}
             {stage==="scheduled" && <strong>Scheduled for {new Date(trip.departure).toLocaleString()}</strong>}
             {stage==="offered" && <>
               <p>Offer for {trip.candidate.id} expires in {Math.max(0,Math.ceil((trip.since+offerMs-clock)/1000))}s</p>

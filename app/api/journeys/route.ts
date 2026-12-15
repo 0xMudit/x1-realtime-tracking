@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { count, instrument, metrics } from "@/lib/telemetry";
+import { demoPool, remainingPool } from "@/shared/pooling";
 import { clears } from "@/shared/detour";
 import { reserve, releaseOthers } from "@/lib/inventory";
 import { allowed, shortlist } from "@/lib/dispatch";
@@ -85,7 +86,7 @@ async function create(plan: Plan,request:Request) {
   const t: RecordData = {
     requestedVehicle:requested, pickup: plan.pickup, destination: plan.destination, stops: plan.stops, road: plan.road,
     departure: Math.max(now,plan.departure), manual, kind: plan.kind, verified, riderAccount:riderAccount??undefined, dispatch:source,
-    comparison:ordered,market,pooled,
+    comparison:ordered,market,pooled,pool:pooled?demoPool(plan.road):undefined,
     ...quote(plan.kind, plan.road.distance, ordered.length,market,pooled),
     id: randomUUID(), keys: { owner: secret(), driver: secret(), viewer: secret() }, pin: pin(),
     revision: 1, stage: plan.departure > now ? "scheduled" : manual ? "offered" : "assigned",
@@ -208,6 +209,7 @@ async function handle(request: Request) {
       if (!validPlace(b.destination) || distanceKm(t.pickup.point,b.destination.point)>cityLimitKm ||
         !validRoad(b.road,current,b.destination.point)) return fail("Route changed. Retry from your current position.");
       if(b.block && (!validPoint(b.block)||!clears(b.road,b.block)))return fail("The alternative crosses the closure.");
+      if(t.pool)t.pool=remainingPool(t.pool,progress(t,now));
       t.closure=b.block;
       t.destination = b.destination;
       t.road = b.road;

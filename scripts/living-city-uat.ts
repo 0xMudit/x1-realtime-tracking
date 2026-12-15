@@ -1,4 +1,5 @@
 // npx tsx scripts/living-city-uat.ts
+import {demoPool,matchPool,remainingPool} from "../shared/pooling";
 import {rate} from "../shared/rush";
 import {legEnd, progress, travelMs} from "../shared/journey";
 import assert from "node:assert/strict";
@@ -37,6 +38,14 @@ for(const kind of ["cab","auto","bike","bus"] as const){
   }
 }
 console.log("PASS 30s pickup and ride for every visitor vehicle, reroute deadline and 1× replay");
+const corridor={points:[[28.61,77.22],[28.67,77.22]] as Point[],duration:700,distance:6670};
+assert.equal(matchPool(corridor,[{name:"Reverse",from:corridor.points[1],to:corridor.points[0]}]),undefined);
+const matched=demoPool(corridor)!;
+assert(matched.board>0 && matched.exit>matched.board && matched.exit<1 && matched.walkMetres<=400);
+assert.equal(remainingPool(matched,matched.board).board,0);
+assert.equal(remainingPool(matched,matched.exit).exit,0);
+assert.notDeepEqual(matched,demoPool({...corridor,distance:6671}));
+console.log("PASS ordered pool stops, walking limit and detour progress");
 const realtime=new LivingCity(cars);
 const before=realtime.snapshot().actors.find(d=>d.car.id==="CAB-01")!;
 realtime.advance(1);
@@ -97,6 +106,8 @@ console.log("PASS forecast, repositioning, hub, lunch, charging and driver payou
 assert(shared && lost);
 for(const phase of ["free","pickup","boarding","ride","payment","retry","held","offline"]) assert(phases.has(phase),phase);
 const final=engine.snapshot();
+assert(final.pickupSamples>100 && final.pickupError>0 && final.lastPickup);
+console.log("PASS observed pickup errors",final.pickupSamples,"arrivals",final.lastPickup);
 assert(final.completed>100 && final.earned>0 && final.retries>0 && final.cancelled>0);
 assert.equal(final.declined,final.retries+final.actors.filter(a=>a.phase==="retry").length);
 engine.reconcile([]);

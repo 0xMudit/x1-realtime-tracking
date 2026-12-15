@@ -186,8 +186,8 @@ export function DemoMap({ comparison,playback:cityFrame,inspect,onInspect,city,c
     {comparison?.slice().reverse().map(c=><Polyline key={c.id} positions={c.approach.points}
       pathOptions={{weight:c.id===trip?.candidate.id?5:3,opacity:.95,color:c.id===trip?.candidate.id?"#21dd96":"#56abff"}}>
       <Tooltip>{c.id}</Tooltip></Polyline>)}
-    {trip?.pooled && stage==="ride" && [.2,.7].map(f=><CircleMarker key={f} center={roadPose(route,f).position} radius={6} pathOptions={{color:"#fff",fillColor:"#9768eb",fillOpacity:1}}>
-      <Tooltip>Meera · {f===.2?"pickup":"drop-off"}</Tooltip></CircleMarker>)}
+    {trip?.pool && stage==="ride" && [trip.pool.board,trip.pool.exit].map((f,i)=>f>0 && <CircleMarker key={i} center={roadPose(route,f).position} radius={6} pathOptions={{color:"#fff",fillColor:"#9768eb",fillOpacity:1}}>
+      <Tooltip>{trip.pool?.name} · {i===0?"pickup":"drop-off"}</Tooltip></CircleMarker>)}
     {route.length > 1 && <Polyline smoothFactor={0} positions={route} pathOptions={{ color: "#06c167", weight: 4, opacity: 0.94, lineCap: "round", lineJoin: "round" }} />}
     {trip?.closure && <Circle center={trip.closure} radius={45} pathOptions={{color:"#fd625e",fillOpacity:.4}}><Tooltip permanent>Closed</Tooltip></Circle>}
     {destination && <CircleMarker center={destination} radius={8} pathOptions={{ color: "#fff", weight: 2, fillColor: "#ed554b", fillOpacity: 1 }}><Tooltip>Destination</Tooltip></CircleMarker>}

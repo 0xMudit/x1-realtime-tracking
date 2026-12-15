@@ -14,6 +14,7 @@ export type Journey = Omit<Plan, "candidates"> & {
   id: string; revision: number; stage: Phase; since: number; expires: number;
   driver: string; candidate: Candidate; fare: number; factor: number;
   comparison?:Candidate[];
+  pool?:import("./pooling").PoolMatch;
   closure?:Point; pendingReceipt?:Journey["payment"];
   predictedEnd?:number; actualEnd?:number;
   dispatch?: "redis" | "local";

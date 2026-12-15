@@ -64,6 +64,12 @@ export function CityConsole({lab}:{lab:CityControls}) {
         <button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)}>{v}</button>)}</div>
     </>}
     {!focus && tab==="Outlook" && <>
+      <h3>Pickup ETA accuracy</h3>
+      {frame.lastPickup ? <>
+        <div className="city-money"><span>{frame.lastPickup.driver} · last pickup</span>
+          <strong>{frame.lastPickup.predicted}s predicted · {frame.lastPickup.actual}s actual</strong></div>
+        <p>Mean absolute error {(frame.pickupError/frame.pickupSamples).toFixed(1)}s across {frame.pickupSamples} simulated pickups. Excludes visitor rides and cancelled matches.</p>
+      </> : <p>Waiting for the first simulated pickup.</p>}
       <h3>Next 15 minutes</h3><p>Recent requests weighted toward the last minute. Zones are road sectors. Surge estimates include weather.</p>
       {frame.forecast.slice(0,6).map(f=><div key={f.zone} className="city-money"><span>{f.zone} · {f.expected} riders · {f.supply} idle</span><strong>{f.factor.toFixed(2)}×</strong></div>)}
       <h3>Driver earnings · this run</h3>
