@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { clears } from "@/shared/detour";
 import { reserve, releaseOthers } from "@/lib/inventory";
 import { allowed, shortlist } from "@/lib/dispatch";
 import { accountFor, claimDriver, originOf } from "@/lib/identity";
@@ -46,8 +47,9 @@ function view(t: RecordData, access: Access, warning?: string) {
   const { keys, pin, pending, review, riderAccount, driverAccount, stripeSession, payment, ...rest } = t;
   void [pending,riderAccount,driverAccount];
   if(access!=="owner") delete rest.comparison;
+  delete rest.pendingReceipt;
   const snapshot: Snapshot = { ...rest, access, serverTime: Date.now(), warning };
-  if (access === "owner") Object.assign(snapshot, { pin, review, payment, stripeAvailable, paymentPending:!!stripeSession && !payment, invites: { driver: keys.driver, viewer: keys.viewer } });
+  if (access === "owner") Object.assign(snapshot, { pin, review, payment, stripeAvailable, receiptPending:!!t.pendingReceipt, paymentPending:!!(stripeSession || t.pendingReceipt) && !payment, invites: { driver: keys.driver, viewer: keys.viewer } });
   return snapshot;
 }
 
@@ -144,11 +146,12 @@ export async function POST(request: Request) {
       return reply(view(t,access));
     }
     if (access === "viewer" || (access === "driver" && !["accept","decline","arrive","start"].includes(b.action))) return fail("Read or role access only",403);
-    if (b.action === "checkout" && t.stage === "complete") return reply(view(t,access));
+    if ((b.action === "checkout" || (b.action==="reconcile" && t.payment?.provider==="x1-sandbox")) && t.stage === "complete") return reply(view(t,access));
     if (b.action==="refund" && t.payment?.status==="refunded") return reply(view(t,access));
     if (b.revision !== t.revision || b.candidate !== t.candidate.id) return fail("Trip changed. Check the latest update.",409);
     const active = !["cancelled","complete","unmatched"].includes(t.stage);
     let warning: string | undefined;
+    if(t.pendingReceipt && !["reconcile","read"].includes(b.action))return fail("Check the original sandbox receipt first.",409);
     if (b.action==="stripe" && t.stage==="checkout" && stripeAvailable) {
       const redirect=await openCheckout(t,originOf(request));
       if (!redirect) return fail("Check payment status before retrying.",409);
@@ -162,7 +165,12 @@ export async function POST(request: Request) {
       if (!await save(t,entry.etag)) return fail("Payment changed. Refresh the ride.",409);
       return reply(view(t,access));
     }
-    if (b.action === "cancel" && active && t.stage !== "checkout") t.stage = "cancelled";
+    if(b.action==="reconcile" && t.pendingReceipt && t.stage==="checkout"){
+      t.payment=t.pendingReceipt;
+      delete t.pendingReceipt;
+      t.stage="complete";
+      warning="Payment recovered · one sandbox charge.";
+    } else if (b.action === "cancel" && active && t.stage !== "checkout") t.stage = "cancelled";
     else if (b.action === "decline" && t.stage === "offered") reassign(t,now);
     else if (b.action === "accept" && t.stage === "offered") {
       if (t.verified) {
@@ -186,12 +194,20 @@ export async function POST(request: Request) {
       const current = pointAlong(t.road.points,progress(t,now));
       if (!validPlace(b.destination) || distanceKm(t.pickup.point,b.destination.point)>cityLimitKm ||
         !validRoad(b.road,current,b.destination.point)) return fail("Route changed. Retry from your current position.");
+      if(b.block && (!validPoint(b.block)||!clears(b.road,b.block)))return fail("The alternative crosses the closure.");
+      t.closure=b.block;
       t.destination = b.destination;
       t.road = b.road;
       t.stops = [];
     } else if (b.action === "checkout" && t.stage === "checkout" && !t.stripeSession) {
       warning=localCheckout(t,b.scenario==="decline");
       if (warning) return reply(view(t,access,warning));
+      if(b.scenario==="lost"){
+        t.pendingReceipt=t.payment;
+        delete t.payment;
+        t.stage="checkout";
+        warning="Confirmation interrupted. Recover the existing receipt before continuing.";
+      }
     } else if (b.action==="refund" && t.stage==="complete" && t.payment) {
       await refund(t);
     }

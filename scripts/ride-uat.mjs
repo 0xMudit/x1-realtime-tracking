@@ -71,9 +71,9 @@ assert.equal(t.fare,fare);
 assert.deepEqual(t.destination,stop);
 console.log("PASS reassignment, stale action, shared state, check-in, PIN, reroute and fare lock");
 const payment = waitStage(t,token,t.road.duration*1000/4+500);
-const delayed=await create({departure:Date.now()+8000,stops:[stop],road:{...plan.road,points:[pickup.point,stop.point,destination.point]}});
+const delayed=await create({candidates:[{...candidates[0],id:"CAB-05"}],departure:Date.now()+8000,stops:[stop],road:{...plan.road,points:[pickup.point,stop.point,destination.point]}});
 assert.equal(delayed.stage,"scheduled");
-const timed=local ? await create() : null;
+const timed=local ? await create({candidates:candidates.map((c,i)=>({...c,id:"CAB-0"+(i===0?4:3)}))}) : null;
 const exhausted=await create({candidates:[candidates[0]]});
 assert.equal((await action(exhausted,exhausted.token,"decline")).stage,"unmatched");
 const auto=await create({manual:false});
@@ -121,7 +121,8 @@ console.log("PASS concurrent acceptance and rejection commit only one revision")
 if(timed){
   await sleep(Math.max(0,timed.since+60500-Date.now()));
   const next=await read(timed,timed.token);
-  assert.equal(next.candidate.id,"CAB-02");
+  assert.equal(next.candidate.id,"CAB-04");
+  await action(next,timed.token,"cancel");
   await action(timed,timed.token,"accept",{},409);
   console.log("PASS offer expiry and stale acceptance");
 }

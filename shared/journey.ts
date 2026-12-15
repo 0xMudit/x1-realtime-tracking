@@ -14,6 +14,7 @@ export type Journey = Omit<Plan, "candidates"> & {
   id: string; revision: number; stage: Phase; since: number; expires: number;
   driver: string; candidate: Candidate; fare: number; factor: number;
   comparison?:Candidate[];
+  closure?:Point; pendingReceipt?:Journey["payment"];
   predictedEnd?:number; actualEnd?:number;
   dispatch?: "redis" | "local";
   payment?: {provider:"stripe-test"|"x1-sandbox"; status:"paid"|"refunded"|"refund-pending"; reference:string; amount:number; updated:number};
@@ -21,7 +22,7 @@ export type Journey = Omit<Plan, "candidates"> & {
 };
 export type Snapshot = Journey & {
   access: Access; pin?: string; invites?: { driver: string; viewer: string };
-  serverTime: number; warning?: string; stripeAvailable?: boolean; paymentPending?: boolean;
+  serverTime: number; warning?: string; stripeAvailable?: boolean; receiptPending?:boolean; paymentPending?: boolean;
 };
 export const labels: Record<Phase,string> = {
   scheduled: "Scheduled pickup", offered: "Waiting for a driver", assigned: "Driver on the way",

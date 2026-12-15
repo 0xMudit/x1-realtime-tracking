@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { detour } from "@/shared/detour";
 import { DispatchInspector } from "./dispatch-inspector";
 import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
 import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, PanelLeftClose, PanelLeftOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
@@ -537,7 +538,13 @@ export function BookingDemo({section,roleTab,children}:{
               {trip.attempts>=5 && <p>PIN locked. Passenger must cancel and rebook.</p>}
             </>}
             {stage==="ride" && owner && role==="passenger" && <details>
-              <summary>Change destination</summary>
+              <summary>Road closure or destination change</summary>
+              {!trip.stops.length && <button onClick={()=>run(async()=>{
+                const next=await detour(trip.road,pct);
+                await action("reroute",{...next,destination:trip.destination});
+                setNotice("Rerouted around the closure · original fare retained.");
+              })}>Close a road ahead and reroute</button>}
+              {trip.stops.length>0 && <small>Closure demo requires a single destination.</small>}
               <p>Replaces remaining stops. Your fare stays locked.</p>
               <PlaceField label="New destination" center={pickup.point} value={target} onChange={setTarget}/>
               <Button disabled={!target} onClick={reroute}>Update route</Button>
@@ -556,10 +563,12 @@ export function BookingDemo({section,roleTab,children}:{
                 <small>No real charges. Use test data only.</small>
                 {!trip.paymentPending && <>
                   <Button className="book-ride-button" onClick={()=>act("checkout")}>Approve test payment · ₹{trip.fare}</Button>
+                  <button onClick={()=>act("checkout",{scenario:"lost"})}>Simulate lost confirmation</button>
                   <button onClick={()=>act("checkout",{scenario:"decline"})}>Test a decline</button>
                 </>}
-                {trip.stripeAvailable && <button onClick={()=>act("stripe")}>{trip.paymentPending?"Resume":"Open"} Stripe sandbox</button>}
-                {trip.paymentPending && <button onClick={()=>act("reconcile")}>Check payment status</button>}
+                {trip.paymentPending && <Button onClick={()=>act("reconcile")}>Recover payment receipt</Button>}
+                {trip.stripeAvailable && !trip.receiptPending && <button onClick={()=>act("stripe")}>{trip.paymentPending?"Resume":"Open"} Stripe sandbox</button>}
+
               </div>:
                 <button onClick={()=>act("cancel")}>Cancel ride</button>}
             </>}

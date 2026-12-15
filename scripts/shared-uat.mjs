@@ -22,4 +22,27 @@ try{
   }
 }
 assert(!await occupied());
+const pooled=await (await call({action:"create",plan:{...plan,pooled:true,market:{pressure:2,rain:true},
+  candidates:[{...plan.candidates[0],approach:{...plan.candidates[0].approach,duration:1}}],road:{...road,duration:2}}})).json();
+assert.equal(pooled.pooled,true);
+assert(Math.abs(pooled.factor-1.08)<1e-8);
+assert.equal(pooled.comparison.length,1);
+async function update(t,action,extra={}){
+  const r=await call({action,id:t.id,candidate:id,revision:t.revision,...extra},pooled.token);
+  assert(r.ok,action+" "+r.status);
+  return r.json();
+}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+await sleep(300);
+const started=await update(pooled,"start",{pin:pooled.pin});
+await sleep(550);
+const lost=await update(started,"checkout",{scenario:"lost"});
+assert(lost.receiptPending && !lost.payment);
+const recovered=await update(lost,"reconcile");
+const replay=await update(lost,"reconcile");
+assert.equal(recovered.stage,"complete");
+assert.equal(recovered.payment.reference,replay.payment.reference);
+assert.equal(recovered.actualEnd,recovered.predictedEnd);
+assert(!await occupied());
+console.log("PASS pooled fare, ETA, missing acknowledgement and one recovered receipt");
 console.log("PASS simultaneous bookings, shared occupancy and release");
