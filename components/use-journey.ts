@@ -1,0 +1,131 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Plan, Snapshot } from "@/shared/journey";
+
+type Session = {id: string; token: string};
+type Receipt = { id: string; destination: string; fare: number; time: number; rating?: number };
+const currentKey = "x1.current";
+const historyKey = "x1.receipts";
+export const closed = (trip: Snapshot) => ["cancelled","unmatched","complete"].includes(trip.stage);
+const errorText = (e: unknown) => e instanceof Error ? e.message : "Trip unavailable";
+
+async function send(body: object, session?: Session) {
+  const response = await fetch("/api/journeys", {
+    method: "POST", headers: { "Content-Type": "application/json", ...(session && {Authorization: "Bearer " + session.token}) },
+    body: JSON.stringify({ ...body, id: session?.id }), signal: AbortSignal.timeout(18000),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Ride request failed");
+  return data as Snapshot & {token?: string};
+}
+
+export function useJourney() {
+  const session = useRef<Session | null>(null);
+  const latest = useRef(0);
+  const [trip,setTrip] = useState<Snapshot | null>(null);
+  const [ready,setReady] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [offset,setOffset] = useState(0);
+  const [history,setHistory] = useState<Receipt[]>([]);
+
+  const remember = useCallback((value: Session | null) => {
+    session.current = value;
+    latest.current = 0;
+    try {
+      if (value) sessionStorage.setItem(currentKey,value.id+"."+value.token);
+      else sessionStorage.removeItem(currentKey);
+    } catch { /* The tab can still operate without storage. */ }
+  },[]);
+
+  const update = useCallback((data: Snapshot) => {
+    if (data.id !== session.current?.id || data.serverTime < latest.current) return;
+    latest.current = data.serverTime;
+    setOffset(data.serverTime-Date.now());
+    setTrip(old => old && (old.revision > data.revision || (old.revision === data.revision && old.stage === data.stage && old.candidate.id === data.candidate.id)) ? old : data);
+    if (data.access === "owner" && data.stage === "complete") {
+      const receipt = { id:data.id, destination:data.destination.name, fare:data.fare, time:data.since, rating:data.rating };
+      setHistory(old => [receipt,...old.filter(r => r.id !== data.id)].slice(0,20));
+    }
+    if (data.warning) setNotice(data.warning);
+  },[]);
+
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      let value = location.hash.slice(1);
+      try {
+        const receipts = JSON.parse(localStorage.getItem(historyKey) || "[]");
+        if (Array.isArray(receipts)) setHistory(receipts);
+        if (!value) value = sessionStorage.getItem(currentKey) || "";
+      } catch { /* Storage is optional. */ }
+      if (/^[a-f0-9-]{36}\.[a-f0-9]{48}$/.test(value)) {
+        const [id,token] = value.split(".");
+        const link = {id,token};
+        try {
+          const data = await send({action:"read"},link);
+          if (active) {
+            remember(link);
+            update(data);
+            window.history.replaceState(null,"",location.pathname);
+          }
+        } catch (e) {
+          if (active) {
+            setNotice(errorText(e));
+            if (/expired|Invalid trip/.test(errorText(e))) {
+              remember(null);
+              window.history.replaceState(null,"",location.pathname);
+            }
+          }
+        }
+      }
+      if (active) setReady(true);
+    }
+    void restore();
+    return () => { active = false; };
+  },[remember,update]);
+
+  useEffect(() => {
+    if (ready) try { localStorage.setItem(historyKey,JSON.stringify(history)); } catch { /* private mode */ }
+  },[ready,history]);
+
+  useEffect(() => {
+    if (!trip || closed(trip)) return;
+    let active = true;
+    let timer: number;
+    async function sync() {
+      const auth = session.current;
+      if (!auth || !active) return;
+      if (!document.hidden) {
+        try {
+          const data = await send({action:"read"},auth);
+          if (active) {
+            update(data);
+            setNotice(n => n.startsWith("Reconnecting") ? "" : n);
+          }
+        } catch (e) { if (active) setNotice("Reconnecting · "+errorText(e)); }
+      }
+      if (active) timer = window.setTimeout(sync, trip?.stage === "scheduled" ? 8000 : 2200);
+    }
+    timer = window.setTimeout(sync,1800);
+    return () => { active = false; window.clearTimeout(timer); };
+  },[trip,update]);
+
+  async function create(plan: Plan) {
+    const data = await send({action:"create",plan});
+    remember({id:data.id,token:data.token!});
+    update(data);
+  }
+  async function action(action: string, payload: object = {}) {
+    if (!trip || !session.current) return;
+    const data = await send({action,revision:trip.revision,candidate:trip.candidate.id,...payload},session.current);
+    update(data);
+  }
+  function reset() {
+    remember(null);
+    setTrip(null);
+    setNotice("");
+    setOffset(0);
+  }
+  return { trip,ready,notice,setNotice,offset,history,clearHistory:()=>setHistory([]),create,action,reset };
+}

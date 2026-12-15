@@ -1,0 +1,38 @@
+import type { Place, Point, RoadPath } from "./geo-client";
+
+export type Kind = "cab" | "auto" | "bus" | "bike";
+export type Access = "owner" | "driver" | "viewer";
+export type Candidate = { id: string; position: Point; approach: RoadPath };
+export type Plan = {
+  pickup: Place; destination: Place; stops: Place[]; road: RoadPath;
+  kind: Kind; candidates: Candidate[]; manual: boolean; departure: number;
+};
+export type Phase = "scheduled" | "offered" | "assigned" | "arrived" | "ride" | "checkout" | "complete" | "cancelled" | "unmatched";
+export type Journey = Omit<Plan, "candidates"> & {
+  id: string; revision: number; stage: Phase; since: number; expires: number;
+  driver: string; candidate: Candidate; fare: number; factor: number;
+  checkedIn: boolean; rating?: number; review?: string; attempts: number;
+};
+export type Snapshot = Journey & {
+  access: Access; pin?: string; invites?: { driver: string; viewer: string };
+  serverTime: number; warning?: string;
+};
+export const labels: Record<Phase,string> = {
+  scheduled: "Scheduled pickup", offered: "Waiting for a driver", assigned: "Driver on the way",
+  arrived: "Driver at pickup", ride: "On the road", checkout: "Destination reached",
+  complete: "Ride complete", cancelled: "Ride cancelled", unmatched: "No drivers left nearby",
+};
+const rates = { cab: [67,18], auto: [38,13], bike: [26,9], bus: [23,7] };
+export function quote(kind: Kind, distance: number, supply: number) {
+  const [base, perKm] = rates[kind];
+  const factor = 1 + Math.max(0, 4 - supply) * 0.05;
+  return { factor, fare: Math.round((base + perKm * distance / 1000) * factor / 5) * 5 };
+}
+export const offerMs = 60000;
+export function travelMs(road: RoadPath, approach = false) {
+  return Math.min(approach ? 24000 : 90000, Math.max(approach ? 12000 : 24000, road.duration * 60));
+}
+export function progress(trip: Journey, now: number) {
+  const approach = trip.stage === "assigned";
+  return Math.min(1, Math.max(0, (now - trip.since) / travelMs(approach ? trip.candidate.approach : trip.road, approach)));
+}

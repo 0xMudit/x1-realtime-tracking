@@ -1,5 +1,7 @@
 # X1 Kashmir
 
+[Feature catalog](docs/FEATURES.md) · [Acceptance tests and measured results](docs/UAT.md)
+
 ### A ride-tracking map is the visible edge of a distributed-systems problem.
 
 What happens when GPS updates arrive late, twice, out of order, or not at all—and thousands of passengers are watching? **X1 Kashmir** is a portfolio project that makes those real-time tracking trade-offs tangible through a live fleet dashboard, a passenger/driver ride simulation, and a small Go API.
@@ -17,15 +19,15 @@ What happens when GPS updates arrive late, twice, out of order, or not at all—
 | Experience | What you can explore | Important boundary |
 | --- | --- | --- |
 | [Live fleet dashboard](https://x1-kashmir.vercel.app) | Dark Delhi map, 30 synthetic vehicles, routes, trails, density, filters, event freshness, and failure scenarios | Browser simulation; no real driver locations and no connection to the Go API |
-| [Passenger / driver demo](https://x1-kashmir.vercel.app/demo) | Set pickup and destination, compare cab/auto/shuttle/bike estimates, match a synthetic driver, approach pickup, start a ride, and view simulated checkout | Browser-local state; destination must be within 20 km straight-line distance of pickup; no dispatch or payment processing |
+| [Passenger / driver demo](https://x1-kashmir.vercel.app/demo) | Plan a trip, compare four fares, dispatch a driver, verify pickup by PIN, reroute, check out and rate the ride | Shared guest links expire after 24 hours. Supply, dispatch and payments are simulated. |
 | Go tracking API | Submit location events, inspect validation and idempotency, and subscribe to snapshot-plus-live updates over SSE | One process; latest state and subscriber buffers are in memory |
-| Android Expo app | Passenger, driver, and fleet views on one device | Separate native prototype; synthetic state and no server sync |
+| Android Expo app | Passenger, driver and fleet prototype | Separate from the hosted web guest sessions |
 
 ### The passenger flow
 
 The browser asks for location permission and uses the granted position as pickup. If permission is denied or unavailable, the demo starts at Connaught Place, Delhi. Enter a destination within 20 km, choose a ride type, and confirm. The nearest synthetic vehicle of that class is assigned; the passenger can watch it approach, start the ride, and reach the simulated checkout.
 
-Fare estimates use X1's clearly labeled illustrative model. Photon place search and OSRM road routing are best-effort public services, with local Delhi place and route fallbacks for the demo. Read the [ride demo guide](docs/demo/PASSENGER_DRIVER_DEMO.md) for the precise fare inputs, privacy notes, and limitations.
+**Try a handoff.** Book with Manual dispatch, open the driver link in another browser and decline the first offer. Watch the passenger screen switch candidates. Accept, verify the pickup PIN and follow the route to checkout. The [ride guide](docs/demo/PASSENGER_DRIVER_DEMO.md) covers pricing, trip sharing, storage and geographic providers.
 
 ## What system-design problems does X1 explore?
 
@@ -51,7 +53,7 @@ Fare estimates use X1's clearly labeled illustrative model. Photon place search 
 
 ![Implemented X1 service and proposed scale-out architecture](docs/images/architecture.svg)
 
-The current browser dashboard does **not** send its simulated events to the Go API. The architecture diagram separates code that exists from services that would need implementation and measurement before any scale claim.
+The hosted dashboard simulates fleet events in the browser. The ride demo stores shared trips through a Next.js route handler and private Vercel Blob storage. The Go tracking prototype is independent. The capacity lab models a proposed architecture.
 
 <details>
 <summary>View the architecture page in the web dashboard</summary>

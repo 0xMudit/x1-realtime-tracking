@@ -154,6 +154,7 @@ button { cursor: pointer; }
 .inspector-vehicle img { width: 30px; height: 34px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
 .leaflet-container { font-family: var(--font-sans); }
 .leaflet-tile-pane { filter: brightness(.68) invert(1) hue-rotate(180deg) saturate(.42) brightness(.82); }
+.carto-tiles .leaflet-tile-pane { filter: none !important; }
 .leaflet-tooltip { border: 1px solid #404040 !important; border-radius: 8px !important; background: #141414 !important; color: #f5f5f5 !important; box-shadow: 0 4px 16px #0009 !important; }
 .leaflet-control-attribution { background: #111d !important; color: #ddd !important; }
 .leaflet-control-attribution a { color: #a5e7c3 !important; }
@@ -831,4 +832,34 @@ input.field-input:-webkit-autofill,input.field-input:-webkit-autofill:hover,inpu
   .booking-form,.active-ride-card,.driver-console,.fleet-ops-panel { padding-inline: 14px; }
   .demo-panel-head { padding-inline: 14px; }
   .demo-notice { margin-inline: 14px; }
+}
+
+/* Passenger, driver and observer controls */
+.ride-stack, .ride-history { min-width: 0; flex: none; border: 0; font-size: 13px; line-height: 1.5; color: #eaeaea; overflow-wrap: anywhere; }
+.ride-stack, .trip-route { display: grid; grid-template-columns: minmax(0,1fr); gap: 13px; }
+.trip-route { gap: 4px; padding-left: 13px; border-left: 2px solid #06c167; }
+.ride-stack small, .ride-stack p, .ride-history p { color: #bbb; font-size: 12px; }
+.ride-stack label, .ride-stack summary, .ride-history summary { cursor: pointer; }
+.ride-stack input { color-scheme: dark; accent-color: #06c167; }
+.trip-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.trip-row > .demo-place-field { flex: 1; min-width: 130px; }
+.ride-stack button:not([class]), .ride-history button, .ride-stack summary { border: 1px solid #393939; padding: 9px 11px; background: #1c1c1c; color: #eee; border-radius: 9px; cursor: pointer; }
+.ride-stack button:disabled { opacity: .5; cursor: default; }
+.ride-stack button[aria-pressed=true] { color: #ffcc45; border-color: #ffcc45; }
+.ride-stack details[open] { width: 100%; padding-bottom: 8px; }
+.ride-stack details[open] > *, .ride-history p { margin-bottom: 10px; }
+.ride-stack .booking-section-heading, .ride-stack .book-ride-button { margin: 0; }
+.ride-stack .place-suggestions { overflow: auto; max-height: 215px; left: 0; }
+.ride-stack .place-suggestions button { display: flex; width: 100%; border-radius: 0; padding: 10px; }
+.ride-stack .place-suggestions button:hover { background: #28372f; }
+.ride-stack .place-suggestions strong { font-size: 12px; white-space: normal; }
+.ride-stack .place-suggestions p { padding: 10px; }
+.ride-stack .demo-place-field input { font-size: 13px; }
+.ride-stack .demo-place-field > span small, .ride-stack .choice-copy small { font-size: 11px; color: #bababa; }
+.ride-history { padding: 16px 20px 32px; border-top: 1px solid #303030; }
+.ride-history summary { margin-bottom: 12px; }
+.ride-code { letter-spacing: .16em; font-size: 20px; color: #70e6a6; }
+@media(max-width:760px) {
+  .ride-stack .demo-place-field input, .ride-stack input { font-size: 16px; }
+  .ride-stack button:not([class]), .ride-stack summary { min-height: 44px; }
 }

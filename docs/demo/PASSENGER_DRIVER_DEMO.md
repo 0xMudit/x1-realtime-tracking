@@ -1,48 +1,58 @@
-# Passenger and driver ride demo
+# Can two people follow the same ride?
 
-## What is this?
+Yes. Open [X1 Kashmir](https://x1-kashmir.vercel.app/demo) as a guest. Use public landmarks and select **Manual dispatch** to see a real handoff between two browser sessions. All drivers, demand, trips and payments are simulated.
 
-`/demo` is an interactive, browser-local ride lifecycle for X1 Kashmir. It connects three perspectives—passenger, driver, and fleet operations—to the same synthetic booking state. The main live-tracking dashboard remains available at `/`.
+## What should I try?
 
-## How do I try it?
+1. Choose a pickup. The app restores a saved location or requests browser location. Deny access to start from Connaught Place in Delhi. You can type a different pickup in any supported city.
+2. Choose **India Gate** for a Delhi trip, or search near your own pickup. Each destination and optional stop must be within 20 km straight-line distance. You can add up to two stops in order and schedule up to 12 hours ahead.
+3. Choose a cab, auto, bike or shuttle with supply within 2 km. A booking requires road geometry for the trip and the driver approach. If routing fails, try another landmark or retry routes.
+4. Book. For a solo run the closest eligible candidate is assigned automatically. With manual dispatch, open **Driver** or copy **Driver link** to a separate browser. Decline the first offer and accept the next within 60 seconds. A single driver link controls the simulated driver console across reassignments.
+5. Copy **Share read-only trip** to an observer. They can see the route and a passenger check-in. They cannot access the pickup PIN, review or action controls. Check-ins and calls are simulations.
+6. Let the vehicle reach pickup. Enter the four-digit passenger PIN to start. Five failed attempts require cancellation and rebooking. While moving, try changing the destination. A successful update replaces pending stops and keeps the original fare.
+7. Finish with **Demo checkout**. Rate the trip and add optional feedback. **Ride history** stores up to 20 receipts on this browser. You can clear it locally.
 
-1. Open [the ride demo](https://x1-kashmir.vercel.app/demo). The browser asks for location permission. Allow it to pin your current pickup, or deny it and use the Delhi default. You can also search for a pickup manually. No account is required.
-2. Enter a destination within 20 km straight-line distance of pickup. Autocomplete shows the distance and disables out-of-radius destinations. A built-in Delhi place index keeps common demo destinations searchable if Photon is slow or unavailable; other places use Photon. The map requests OSRM road geometry and uses a local illustrative route if routing is unavailable.
-3. Compare cab, auto, shuttle bus, and bike offers. Each shows synthetic nearby supply, a nominal pickup estimate, and an X1 fare estimate. Confirm one to match a synthetic driver profile, portrait, registration, fare estimate, and approaching vehicle.
-4. Switch to **Driver** in the left navigation and mark arrival, or let the short demonstration arrival timer complete.
-5. Return to **Passenger** and explicitly start the ride. The vehicle marker moves along the displayed route. At arrival, review the illustrative fare and complete the simulated checkout.
-6. Open **Fleet operations** at any point to inspect the shared trip state, nearby synthetic supply, and demand layer.
+## Where does the distance come from?
 
-The passenger is shown standing at the pickup from the start; after booking, the map and trip card make the waiting state explicit while the assigned vehicle approaches.
+The map uses Leaflet with OpenStreetMap data. Photon provides place search alongside Delhi landmarks and [DataMeet railway stations](https://github.com/datameet/railways). OSRM provides road legs. The fleet generator attempts 30 positions around pickup, including three cabs, two autos, two bikes and one shuttle within 2 km. Routes outside their assigned radius are discarded. Markers too close on screen are hidden. A visitor may see fewer vehicles depending on coverage and zoom.
 
-## What is represented on the map?
+The app interpolates by distance along the route. The road ETA uses the provider's nominal duration, scaled by remaining distance. The demo clock compresses an approach into 12–24 seconds and a ride into 24–90 seconds. Demand circles are illustrative.
 
-- 30 deterministically distributed synthetic supply markers within a 20 km pickup-centered disk and a matching service-radius guide. There are 5 cabs, 5 autos, 5 buses, and 15 bikes.
-- Six layered, colored request-demand cells. Their intensity and request counts are illustrative UI data, not observed demand or a model output.
-- A passenger pickup pin, assigned vehicle, destination, and route as the lifecycle progresses.
-- Dark OpenStreetMap tiles with map attribution. Photon and the public OSRM demo endpoint are best-effort third-party services.
+## How does the quote work?
 
-## How does the lifecycle work?
+| Class | Base INR | INR per road km |
+| --- | ---: | ---: |
+| Cab | 67 | 18 |
+| Auto | 38 | 13 |
+| Shuttle | 23 | 7 |
+| Bike | 26 | 9 |
 
-```text
-Guest / signed wallet session
-    → choose pickup + destination + vehicle
-    → synthetic driver assignment
-    → approach simulation / driver marks arrival
-    → passenger starts ride
-    → route progress simulation
-    → destination reached
-    → simulated checkout + receipt
+For each available vehicle below four of the chosen type, add 5% to the base plus distance price. Three available cabs give a factor of 1.05. Round to the nearest ₹5. This is an X1 supply model. The server checks the inputs and calculates the fare from client-supplied distance and synthetic candidates. A production fare service would independently obtain routes, inventory and pricing.
+
+## How does state survive a page refresh?
+
+```mermaid
+flowchart LR
+  P[Passenger] -->|Create or update| A[Next.js journeys API]
+  D[Driver link] -->|Accept or decline| A
+  V[Observer link] -->|Read only| A
+  A -->|Conditional write| B[Private Vercel Blob]
+  A -->|Role-specific snapshot| P
+  A -->|Trip state| D
+  A -->|Trip state| V
+  P --> G[Geo API]
+  G --> O[Photon and OSRM]
 ```
 
-Passenger and driver controls share state in the same browser tab. Matching selects the nearest synthetic vehicle of the chosen class; there is no real-time availability check or dispatch backend. The wallet option requests an EVM account and a `personal_sign` consent message to identify a local demo session; the signature is not verified by a server and must not be treated as production authentication.
+The browser saves a trip ID and role token in session storage. Shared links use a URL fragment that is removed after opening. Treat these links like passwords. Access expires after 24 hours. A driver link grants control over the simulated offers for this trip only.
 
-## How is the fare estimated?
+The API checks the candidate, revision, role and permitted state transition. A conditional write prevents two competing changes from silently replacing one another. Timers are calculated on the next request, including schedule activation, offer expiry, arrival and completion. There is no background job or guaranteed notification. Active tabs poll while visible. The assigned vehicle is shared. Other moving vehicles are generated locally for each browser.
 
-The X1 quote is an illustrative product model, not Uber's actual formula or city pricing. It uses a locally configured base fare, estimated road distance, estimated duration, a small synthetic local-supply adjustment, and a booking fee. The displayed estimate currently sets tolls and taxes to zero because those inputs are not modeled. Road distance and duration come from the best-effort OSRM route when available; otherwise the UI labels the local estimate. Pickup ETA uses straight-line distance with a simple nominal-speed factor, not a traffic-aware ETA.
+## What is stored?
 
-Uber publicly describes upfront pricing using expected time and distance and relevant local factors such as traffic, demand, fees, and tolls. Its exact private model and current local price tables are not public. X1 borrows the broad categories as a learning exercise and does not claim to reproduce Uber pricing. See [Uber India: Know your fares](https://www.uber.com/in/en/blog/know-your-fares-5/), [Uber upfront pricing](https://www.uber.com/us/en/ride/how-it-works/upfront-pricing/), and [Uber's algorithmic transparency report](https://tb-static.uber.com/prod/uber-static/uber-sites/_pdf/ai-on-uber/US-Algorithmic-Transparency-2026.pdf).
+- Pickup is cached in a 30-day cookie. Geographic searches and road lookups send coordinates to the configured map services. Portraits come from Random User.
+- The hosted demo uses private Blob storage with a one-day deletion timer from the last write. Local runs without a Blob token use process memory. The web API is separate from the Go tracking prototype and Expo app.
+- Optional Upstash REST credentials enable an expiring per-request Redis GEO index. Without them, the service sorts the validated candidate list in memory. This demo does not allocate a global driver pool.
+- Wallet signing demonstrates a local session only. Guest tokens do not verify real-world identity. No funds move and no driver is contacted.
 
-## What is intentionally not production behavior?
-
-This prototype has no dispatch backend, continuous live GPS, authenticated customer or driver accounts, server-persisted trip, payment gateway, fare guarantee, notification delivery, driver identity verification, or operational fleet console. Geolocation is requested only in the browser for the pickup pin; the selected pickup and destination coordinates are sent to the public OSRM demo endpoint for route estimates, and typed place searches go to Photon. OSM map tiles load in the browser. Portraits are random synthetic profiles, payment is a checkout interaction only, and all status transitions live in browser memory. The heat layer is explicitly illustrative. Production work would require approved or self-hosted geo providers, server-side identity and wallet-signature verification, authorization, durable trip state, payment-provider integration, privacy/retention controls, traffic-aware routing, and real supply-demand signals.
+See the [acceptance checks](../UAT.md) and [feature inventory](../FEATURES.md).

@@ -1,23 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, ArrowDownLeft, ArrowRight, Bike, BusFront, CarFront, Check, CircleHelp, Clock3, CreditCard, LocateFixed, MapPin, Menu, Navigation, Search, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import profiles from "@/components/fleet-profiles.json";
+import { useJourney, closed } from "./use-journey";
+import { labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
+import { distanceKm, joinRoads, type RoadPath, pointAlong, reversePlace, roadLegs, searchPlaces, type Point, type Place } from "@/shared/geo-client";
+import { cachedFleet, movingFleet, routeDemoFleet, type RoutedVehicle, type VehicleKind } from "./demo-fleet";
 
-const DemoMap = dynamic(() => import("@/components/demo-map").then((mod) => mod.DemoMap), { ssr: false, loading: () => <div className="demo-map-loading">Loading live Delhi map…</div> });
-type Point = [number, number];
-type Stage = "search" | "assigned" | "arrived" | "ride" | "checkout" | "complete";
-type VehicleKind = "cab" | "auto" | "bus" | "bike";
-type Place = { point: Point; name: string; city?: string };
-type Driver = { name: string; image: string; plate: string; rating: string; vehicle: string; phone: string };
-type FleetVehicle = { id: string; type: VehicleKind; driver: string; position: Point; speedKmh: number };
-type RouteMetrics = { key: string; distanceKm: number; durationMinutes: number; source: "OSRM road estimate" | "local estimate" };
-
+const DemoMap = dynamic(() => import("@/components/demo-map").then((mod) => mod.DemoMap), { ssr: false, loading: () => <div className="demo-map-loading">Loading live map…</div> });
 declare global { interface Window { ethereum?: { request: (args: { method: string; params?: string[] }) => Promise<string | string[]> } } }
 const DELHI: Point = [28.6328, 77.2197];
 const DELHI_PLACES: Place[] = [
@@ -35,37 +30,14 @@ const DELHI_PLACES: Place[] = [
   { point: [28.5672, 77.21], name: "AIIMS, New Delhi", city: "Delhi" },
   { point: [28.5562, 77.1], name: "Indira Gandhi International Airport, Delhi", city: "Delhi" },
 ];
-const fallbackDriver: Driver = { name: "Aarav Sharma", image: "https://randomuser.me/api/portraits/men/75.jpg", plate: "DL 1C AB 4821", rating: "4.92", vehicle: "White Hyundai Aura", phone: "+91 98••• 42 810" };
-const driverNames = ["Aarav Sharma", "Rohit Verma", "Vikram Singh", "Arjun Mehta", "Karan Yadav"];
-const vehicleCards: { id: VehicleKind; title: string; baseFare: number; perKm: number; perMinute: number; bookingFee: number; cruiseKmh: number; icon: typeof CarFront; note: string }[] = [
-  { id: "cab", title: "X1 Cab", baseFare: 55, perKm: 14, perMinute: 1.5, bookingFee: 12, cruiseKmh: 24, icon: CarFront, note: "Comfort · 4 seats" },
-  { id: "auto", title: "X1 Auto", baseFare: 30, perKm: 10, perMinute: 1.2, bookingFee: 8, cruiseKmh: 20, icon: Navigation, note: "Quick · 3 seats" },
-  { id: "bus", title: "X1 Shuttle", baseFare: 18, perKm: 5, perMinute: 0.6, bookingFee: 5, cruiseKmh: 22, icon: BusFront, note: "Shared · 8 seats" },
-  { id: "bike", title: "X1 Bike", baseFare: 20, perKm: 7, perMinute: 0.5, bookingFee: 6, cruiseKmh: 28, icon: Bike, note: "Solo · 1 seat" },
-];
-const profileData = profiles as { id: string; driver: string; type: string }[];
-const SERVICE_RADIUS_KM = 20;
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-
-function distanceKm(a: Point, b: Point) {
-  const radians = (degrees: number) => degrees * Math.PI / 180;
-  const dLat = radians(b[0] - a[0]), dLon = radians(b[1] - a[1]);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a[0])) * Math.cos(radians(b[0])) * Math.sin(dLon / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
-}
-
-function buildNearbyFleet(center: Point): FleetVehicle[] {
-  const cosine = Math.max(0.35, Math.cos(center[0] * Math.PI / 180));
-  return profileData.map((profile, index) => {
-    const radiusKm = Math.sqrt((index + 1) / profileData.length) * 19.2;
-    const angle = index * GOLDEN_ANGLE;
-    const position: Point = [center[0] + Math.sin(angle) * radiusKm / 111.32, center[1] + Math.cos(angle) * radiusKm / (111.32 * cosine)];
-    return { id: profile.id, type: profile.type as VehicleKind, driver: profile.driver, position, speedKmh: profile.type === "bike" ? 28 : profile.type === "auto" ? 20 : profile.type === "bus" ? 22 : 24 };
-  });
-}
-
-function routeKey(a: Point, b: Point) { return [...a, ...b].map((part) => part.toFixed(5)).join(":"); }
-
+const vehicleCards = [
+  { id: "cab", title: "X1 Cab", icon: CarFront },
+  { id: "auto", title: "X1 Auto", icon: Navigation },
+  { id: "bus", title: "X1 Shuttle", icon: BusFront },
+  { id: "bike", title: "X1 Bike", icon: Bike },
+] as const;
+const home = DELHI_PLACES[3];
+const empty: Point[] = [];
 function localPlaceMatches(query: string) {
   const normalized = query.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
   if (!normalized) return [];
@@ -77,270 +49,224 @@ function localPlaceMatches(query: string) {
   }).filter((match) => match.score > 0).sort((a, b) => b.score - a.score).map((match) => match.place).slice(0, 5);
 }
 
-function localPlaceFor(query: string) {
-  const normalized = query.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
-  return DELHI_PLACES.find((place) => {
-    const fullName = place.name.toLocaleLowerCase().replace(/[^a-z0-9 ]/g, " ").trim().replace(/\s+/g, " ");
-    const primaryName = fullName.split(" new delhi")[0].split(" old delhi")[0].trim();
-    return normalized === fullName || normalized === primaryName;
-  });
+function savePickup(place: Place) {
+  try {
+    document.cookie = `x1_pickup=${encodeURIComponent(JSON.stringify(place))}; Path=/; Max-Age=2592000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  } catch { /* The demo works when cookies are disabled. */ }
+}
+function savedPickup(): Place | null {
+  try {
+    const value = document.cookie.split("; ").find((part) => part.startsWith("x1_pickup="))?.slice(10);
+    if (!value) return null;
+    const place = JSON.parse(decodeURIComponent(value)) as Place;
+    return typeof place.name === "string" && Array.isArray(place.point) && place.point.length === 2 &&
+      Number.isFinite(place.point[0]) && Math.abs(place.point[0]) <= 90 && Number.isFinite(place.point[1]) && Math.abs(place.point[1]) <= 180 ? place : null;
+  } catch { return null; }
 }
 
-function routeLine(a: Point, b: Point): Point[] {
-  const steps = 22;
-  return Array.from({ length: steps + 1 }, (_, index) => {
-    const t = index / steps;
-    const bend = Math.sin(t * Math.PI) * 0.006;
-    return [a[0] + (b[0] - a[0]) * t + bend, a[1] + (b[1] - a[1]) * t - bend * 0.7] as Point;
-  });
-}
-function interpolatePath(points: Point[], progress: number): Point {
-  if (!points.length) return DELHI;
-  const p = Math.max(0, Math.min(0.9999, progress)) * (points.length - 1);
-  const i = Math.floor(p), t = p - i, a = points[i], b = points[Math.min(i + 1, points.length - 1)];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function PlaceField({label,value,center,onChange,locate}: {
+  label:string; value:Place|null; center:Point; onChange:(p:Place|null)=>void; locate?:()=>void;
+}) {
+  const [query,setQuery] = useState("");
+  const [open,setOpen] = useState(false);
+  const [results,setResults] = useState<Place[]>([]);
+  const [message,setMessage] = useState("");
+  const discover = Boolean(locate);
+  useEffect(() => {
+    if (!open || query.trim().length < 2 || value) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const local = localPlaceMatches(query).filter(p=>distanceKm(p.point,center)<=20);
+      setResults(local);
+      try {
+        const found = await searchPlaces(query,center,controller.signal,discover?"discover":"nearby");
+        if (controller.signal.aborted) return;
+        const items = [...local,...found.filter(p=>discover || distanceKm(center,p.point)<=20)];
+        setResults(items.slice(0,7));
+        setMessage(items.length ? "" : "No places found. Try a different landmark.");
+      } catch { if (!controller.signal.aborted && !local.length) setMessage("Place search unavailable. Please retry."); }
+    },250);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  },[open,query,center,discover,value]);
+  return <div className="demo-place-field" onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}>
+    <span className={"route-point "+(discover?"pickup-point":"destination-point")} />
+    <span><small>{label}{discover ? value ? " · pinned" : "" : " · within 20 km"}</small>
+      <Input aria-label={label} autoComplete="off" placeholder={discover?"Choose pickup":"Search a place or station"}
+        value={value?.name ?? query} onFocus={e=>{e.target.select(); setOpen(true);}}
+        onKeyDown={e=>{if(e.key==="Escape") setOpen(false);}}
+        onChange={e=>{setQuery(e.target.value);setResults([]);setMessage("Searching…");setOpen(true);onChange(null);}} />
+    </span>
+    {locate && <button type="button" aria-label="Use my location" onClick={locate}><LocateFixed size={16}/></button>}
+    {open && !value && query.trim().length>=2 && <div className="place-suggestions">
+      {results.length ? results.map((p,i)=><button key={i} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{onChange(p);setQuery("");setOpen(false);}}>
+        <MapPin size={14}/><span><strong>{p.name}</strong><small>{distanceKm(p.point,center).toFixed(1)} km · {p.city || "Select place"}</small></span>
+      </button>) : <p>{message}</p>}
+    </div>}
+  </div>;
 }
 
 export function BookingDemo() {
-  const [role, setRole] = useState<"passenger" | "driver" | "fleet">("passenger");
-  const [stage, setStage] = useState<Stage>("search");
-  const [pickup, setPickup] = useState<Place>({ point: DELHI, name: "Connaught Place, New Delhi", city: "Delhi" });
-  const [destination, setDestination] = useState<Place | null>(null);
-  const [pickupQuery, setPickupQuery] = useState("Connaught Place, New Delhi");
-  const [destinationQuery, setDestinationQuery] = useState("");
-  const [vehicle, setVehicle] = useState<VehicleKind>("cab");
-  const [activeField, setActiveField] = useState<"pickup" | "destination" | null>(null);
-  const [suggestions, setSuggestions] = useState<Place[]>([]);
-  const [suggestionsFor, setSuggestionsFor] = useState("");
-  const [driver, setDriver] = useState<Driver>(fallbackDriver);
-  const [assignedVehicleId, setAssignedVehicleId] = useState<string | null>(null);
-  const [driverProgress, setDriverProgress] = useState(0);
-  const [rideProgress, setRideProgress] = useState(0);
+  const {trip,ready,notice,setNotice,offset,history,clearHistory,create,action,reset} = useJourney();
+  const [tab,setRole] = useState<"passenger"|"driver"|"fleet">("passenger");
+  const role = trip?.access==="driver"?"driver":tab;
+  const owner = !trip || trip.access==="owner";
+  const [pinPlace,setPickup] = useState<Place|null>(home);
+  const [center,setCenter] = useState(home);
+  const [dest,setDestination] = useState<Place|null>(null);
+  const [stops,setStops] = useState<(Place|null)[]>([]);
+  const [target,setTarget] = useState<Place|null>(null);
+  const [departure,setDeparture] = useState("");
+  const [manual,setManual] = useState(false);
+  const [pin,setPin] = useState("");
+  const [rating,setRating] = useState(5);
+  const [review,setReview] = useState("");
+  const [share,setShare] = useState("");
+  const [preview,setPreview] = useState<{key:string;road?:RoadPath;error?:string}>();
+  const [vehicle,setVehicle] = useState<VehicleKind>("cab");
+  const [now,setNow] = useState(0);
   const [wallet, setWallet] = useState("");
-  const [notice, setNotice] = useState("Guest passenger · Delhi demo ready");
   const [showHeat, setShowHeat] = useState(true);
   const [mobileNav, setMobileNav] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [route, setRoute] = useState<Point[]>([]);
-  const [routeMetrics, setRouteMetrics] = useState<RouteMetrics | null>(null);
-  const [locationState, setLocationState] = useState<"requesting" | "located" | "denied" | "unavailable">("requesting");
-  const [now, setNow] = useState(0);
-  const debounce = useRef<number | undefined>(undefined);
-  const locationRequested = useRef(false);
-  const manualPickup = useRef(false);
+  const [routedFleet, setRoutedFleet] = useState<RoutedVehicle[]>([]);
+  const [fleetLoading, setFleetLoading] = useState(true);
+  const [fleetRetry, setFleetRetry] = useState(0);
+  const [fleetClock, setFleetClock] = useState(0);
 
-  const selectedVehicle = vehicleCards.find((item) => item.id === vehicle)!;
-  const fleet = useMemo(() => buildNearbyFleet(pickup.point), [pickup.point]);
-  const nearbyFleet = fleet.filter((candidate) => distanceKm(candidate.position, pickup.point) <= SERVICE_RADIUS_KM);
-  const serviceDistanceKm = destination ? distanceKm(pickup.point, destination.point) : 0;
-  const currentRouteKey = destination ? routeKey(pickup.point, destination.point) : "";
-  const estimatedDistanceKm = destination ? routeMetrics?.key === currentRouteKey ? routeMetrics.distanceKm : Math.max(0.6, serviceDistanceKm * 1.28) : 0;
-  const estimatedDurationMinutes = destination ? routeMetrics?.key === currentRouteKey ? routeMetrics.durationMinutes : estimatedDistanceKm / 22 * 60 : 0;
-  const quotes = useMemo(() => vehicleCards.map((option) => {
-    const supply = nearbyFleet.filter((candidate) => candidate.type === option.id);
-    const closest = [...supply].sort((a, b) => distanceKm(a.position, pickup.point) - distanceKm(b.position, pickup.point))[0];
-    const localSupply = supply.filter((candidate) => distanceKm(candidate.position, pickup.point) <= 2).length;
-    const demandMultiplier = Math.min(1.35, Math.max(1, 1 + (4 - localSupply) * 0.035));
-    const baseAndDistance = option.baseFare + estimatedDistanceKm * option.perKm;
-    const timeCharge = estimatedDurationMinutes * option.perMinute;
-    const balanceAdjustment = (baseAndDistance + timeCharge) * (demandMultiplier - 1);
-    const total = destination ? Math.round((baseAndDistance + timeCharge + balanceAdjustment + option.bookingFee) / 5) * 5 : null;
-    const etaMinutes = closest ? Math.max(1, Math.ceil((distanceKm(closest.position, pickup.point) * 1.25 / option.cruiseKmh) * 60)) : null;
-    return { ...option, count: supply.length, closest, etaMinutes, localSupply, demandMultiplier, baseAndDistance, timeCharge, balanceAdjustment, total };
-  }), [nearbyFleet, pickup.point, estimatedDistanceKm, estimatedDurationMinutes, destination]);
-  const selectedQuote = quotes.find((quote) => quote.id === vehicle)!;
-  const fare = selectedQuote.total ?? selectedQuote.baseFare + selectedQuote.bookingFee;
-  const driverOrigin = useMemo<Point>(() => nearbyFleet.find((candidate) => candidate.id === assignedVehicleId)?.position ?? pickup.point, [nearbyFleet, assignedVehicleId, pickup.point]);
-  const tripRoute = useMemo(() => routeMetrics?.key === currentRouteKey && route.length > 1 ? route : destination ? routeLine(pickup.point, destination.point) : [], [routeMetrics, currentRouteKey, route, destination, pickup.point]);
-  const movingDriver = stage === "ride" ? interpolatePath(tripRoute, rideProgress) : stage === "checkout" || stage === "complete" ? tripRoute.at(-1) ?? null : stage === "assigned" ? interpolatePath(routeLine(driverOrigin, pickup.point), driverProgress) : stage === "arrived" ? pickup.point : null;
-  const activePolyline = useMemo(() => stage === "ride" || stage === "checkout" || stage === "complete" ? tripRoute : stage === "assigned" ? routeLine(driverOrigin, pickup.point) : [], [stage, tripRoute, driverOrigin, pickup.point]);
-  const activePlaceQuery = activeField === "pickup" ? pickupQuery : destinationQuery;
-  const visibleSuggestions = suggestionsFor === activePlaceQuery ? suggestions : [];
+  const gps = useRef(0);
+  const pickup = trip?.pickup ?? center;
+  const destination = trip?.destination ?? dest;
+  const stage = trip?.stage ?? "search";
+  const finished = trip && closed(trip);
 
-  const requestLocation = useCallback(() => {
-    if (locationRequested.current) return;
-    locationRequested.current = true;
-    if (!navigator.geolocation) {
-      setLocationState("unavailable");
-      setNotice("Location is not available · Delhi is ready as a fallback pickup");
-      return;
-    }
-    setLocationState("requesting");
-    setNotice("Allow location access to pin your pickup · you can still choose a place manually");
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      const point: Point = [coords.latitude, coords.longitude];
-      if (!manualPickup.current) {
-        setPickup({ point, name: "Your current location" });
-        setPickupQuery("Your current location");
-        setNotice("Pickup pinned at your current location · choose a destination within 20 km");
-      }
-      setLocationState("located");
-    }, () => {
-      setLocationState("denied");
-      setNotice("Location permission was not granted · Delhi is ready, or enter your pickup manually");
-    }, { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 });
-  }, []);
+  const choosePickup = useCallback((place:Place|null) => {
+    gps.current++;
+    setPickup(place);
+    setDestination(null);
+    setStops([]);
+    setNotice("");
+    if(place) {setCenter(place);savePickup(place);}
+  },[setNotice]);
 
+  const locate = useCallback(()=>{
+    const generation = ++gps.current;
+    const denied = () => {if (generation === gps.current) setNotice("Location unavailable. Search for your pickup or use Delhi.");};
+    if (!navigator.geolocation) return denied();
+    setNotice("Locating your pickup…");
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if (generation !== gps.current) return;
+      const point:Point = [coords.latitude,coords.longitude];
+      choosePickup({point,name:"Your current location"});
+      const active = gps.current;
+      void reversePlace(point).then(place=>{
+        if (active===gps.current && place) { setPickup(place); setCenter(place); savePickup(place); }
+      }).catch(()=>{});
+    },denied,{timeout:9000,maximumAge:60000});
+  },[choosePickup,setNotice]);
+  useEffect(()=>{
+    if(!ready || trip) return;
+    const timer = window.setTimeout(()=>{
+      const saved = savedPickup();
+      if (saved) choosePickup(saved);
+      else locate();
+    },0);
+    return ()=>{clearTimeout(timer);};
+  },[ready,trip,choosePickup,locate]);
+
+  const pickupLat = pickup.point[0], pickupLon = pickup.point[1];
   useEffect(() => {
-    const timer = window.setTimeout(requestLocation, 0);
-    return () => window.clearTimeout(timer);
-  }, [requestLocation]);
+    if (!ready) return;
+    let cancelled = false;
+    const launch = window.setTimeout(() => {
+      setRoutedFleet(cachedFleet([pickupLat, pickupLon]));
+      setFleetLoading(true);
+      setFleetClock(0);
+      void routeDemoFleet([pickupLat, pickupLon], (batch) => {
+        if (!cancelled) setRoutedFleet((current) => {
+          let next = [...current];
+          for (const v of batch) {
+            next = next.filter((other) => other.id !== v.id);
+            if (!next.some((other) => distanceKm(other.road.points[0], v.road.points[0]) < 0.08)) next.push(v);
+          }
+          return next;
+        });
+      }, () => cancelled).finally(() => { if (!cancelled) setFleetLoading(false); });
+    }, 0);
+    const start = Date.now();
+    const timer = window.setInterval(() => { const time = Date.now(); setNow(time); setFleetClock((time - start) / 1000 * 2); }, 250);
+    return () => { cancelled = true; window.clearTimeout(launch); window.clearInterval(timer); };
+  }, [pickupLat, pickupLon, fleetRetry, ready]);
+  const fleet = useMemo(() => movingFleet(routedFleet, fleetClock), [routedFleet, fleetClock]);
 
-  useEffect(() => {
-    if (!activeField) return;
-    const query = activeField === "pickup" ? pickupQuery : destinationQuery;
-    if (query.trim().length < 3) return;
-    window.clearTimeout(debounce.current);
-    const controller = new AbortController();
-    debounce.current = window.setTimeout(async () => {
-      const localPlaces = localPlaceMatches(query);
-      setSuggestions(localPlaces);
-      setSuggestionsFor(query);
-      const timeout = window.setTimeout(() => controller.abort(), 3500);
-      try {
-        const params = new URLSearchParams({ q: query, limit: "8", lang: "en" });
-        const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal: controller.signal });
-        const result = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; street?: string; city?: string; state?: string } }[] };
-        const remotePlaces = (result.features ?? []).map((feature) => ({ point: [feature.geometry.coordinates[1], feature.geometry.coordinates[0]] as Point, name: [feature.properties.name, feature.properties.street, feature.properties.city].filter(Boolean).join(", "), city: feature.properties.city }));
-        const merged = [...remotePlaces, ...localPlaces.filter((local) => !remotePlaces.some((remote) => distanceKm(remote.point, local.point) < 0.15))];
-        setSuggestions(merged);
-        setSuggestionsFor(query);
-      } catch {
-        // Keep local place suggestions available if the public geocoder times out.
-      } finally { window.clearTimeout(timeout); }
-    }, 260);
-    return () => { window.clearTimeout(debounce.current); controller.abort(); };
-  }, [activeField, pickupQuery, destinationQuery, pickup.point]);
+  const path = useMemo(()=> !trip && pinPlace && dest && stops.every(Boolean)
+    ? [pinPlace.point,...stops.map(p=>p!.point),dest.point] : null,[trip,pinPlace,dest,stops]);
+  const key = JSON.stringify(path);
+  useEffect(()=>{
+    if (!path) return;
+    let active = true;
+    roadLegs(path).then(legs=>{
+      if (legs.some(l=>l.points.length<2)) throw Error("Invalid stop");
+      if(active) setPreview({key,road:joinRoads(legs)});
+    }).catch(()=>{if(active) setPreview({key,error:"No road route available. Try another stop or destination."});});
+    return ()=>{active=false;};
+  },[key,path]);
+  const road = preview?.key===key ? preview.road : undefined;
+  const nearbyFleet = fleet.filter(v=>distanceKm(v.position,pickup.point)<=20);
+  const available = nearbyFleet.filter(v=>distanceKm(v.position,pickup.point)<=2 && v.id!==trip?.candidate.id);
+  const offers = vehicleCards.map(v=>{
+    const count = available.filter(f=>f.type===v.id).length;
+    return {...v,count,...quote(v.id,road?.distance??0,count)};
+  });
+  const selected = offers.find(v=>v.id===vehicle)!;
+  const clock = now+offset;
+  const approaching = stage==="assigned";
+  const activeRoad = approaching ? trip?.candidate.approach : trip?.road ?? road;
+  const pct = trip ? progress(trip,clock) : 0;
+  const position = !trip || finished || stage==="scheduled" ? null :
+    stage==="offered" ? trip.candidate.position :
+    stage==="arrived" ? pickup.point : pointAlong(activeRoad!.points,stage==="checkout"?1:pct);
 
-  useEffect(() => {
-    if (!destination) return;
-    const key = routeKey(pickup.point, destination.point);
-    const fallbackPoints = routeLine(pickup.point, destination.point);
-    const fallbackDistanceKm = Math.max(0.6, distanceKm(pickup.point, destination.point) * 1.28);
-    const fallbackMetrics: RouteMetrics = { key, distanceKm: fallbackDistanceKm, durationMinutes: Math.max(3, fallbackDistanceKm / 22 * 60), source: "local estimate" };
-    const params = `${pickup.point[1]},${pickup.point[0]};${destination.point[1]},${destination.point[0]}`;
-    let current = true;
-    fetch(`https://router.project-osrm.org/route/v1/driving/${params}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(5000) })
-      .then((res) => res.ok ? res.json() : Promise.reject())
-      .then((data: { routes?: { distance?: number; duration?: number; geometry?: { coordinates?: [number, number][] } }[] }) => {
-        if (!current) return;
-        const selectedRoute = data.routes?.[0];
-        const coords = selectedRoute?.geometry?.coordinates;
-        if (coords?.length && selectedRoute?.distance && selectedRoute.duration) {
-          setRoute(coords.map(([lon, lat]) => [lat, lon]));
-          setRouteMetrics({ key, distanceKm: selectedRoute.distance / 1000, durationMinutes: selectedRoute.duration / 60, source: "OSRM road estimate" });
-        } else {
-          setRoute(fallbackPoints);
-          setRouteMetrics(fallbackMetrics);
-        }
-      }).catch(() => {
-        if (!current) return;
-        setRoute(fallbackPoints);
-        setRouteMetrics(fallbackMetrics);
-      });
-    return () => { current = false; };
-  }, [pickup.point, destination]);
-
-  useEffect(() => {
-    if (stage !== "assigned") return;
-    let progress = 0;
-    const timer = window.setInterval(() => {
-      progress = Math.min(1, progress + 0.055);
-      setDriverProgress(progress);
-      if (progress >= 1) {
-        window.clearInterval(timer);
-        setStage("arrived");
-        setNotice(`${driver.name} has arrived · your driver is at the pickup`);
-      }
-    }, 600);
-    return () => window.clearInterval(timer);
-  }, [stage, driver.name]);
-
-  useEffect(() => {
-    if (stage !== "ride") return;
-    let progress = 0;
-    const timer = window.setInterval(() => {
-      progress = Math.min(1, progress + 0.018);
-      setRideProgress(progress);
-      if (progress >= 1) {
-        window.clearInterval(timer);
-        setStage("checkout");
-        setNotice("You reached your destination · review your fare and check out");
-      }
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [stage]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow((value) => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const selectSuggestion = useCallback((place: Place) => {
-    if (activeField === "pickup") {
-      manualPickup.current = true;
-      setPickup(place); setPickupQuery(place.name); setDestination(null); setDestinationQuery(""); setLocationState("located");
-    } else {
-      const km = distanceKm(pickup.point, place.point);
-      if (km > SERVICE_RADIUS_KM) { setNotice(`That destination is ${km.toFixed(1)} km away · choose a drop-off within ${SERVICE_RADIUS_KM} km`); return; }
-      setDestination(place); setDestinationQuery(place.name);
-    }
-    setActiveField(null);
-  }, [activeField, pickup.point]);
-
-  async function resolvePlace(query: string): Promise<Place> {
-    const localPlace = localPlaceFor(query);
-    try {
-      const response = await fetch(`https://photon.komoot.io/api/?${new URLSearchParams({ q: query, limit: "1", lang: "en" })}`, { signal: AbortSignal.timeout(3500) });
-      if (!response.ok) throw new Error("Place search unavailable");
-      const data = await response.json() as { features?: { geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string } }[] };
-      const first = data.features?.[0];
-      if (first) return { point: [first.geometry.coordinates[1], first.geometry.coordinates[0]], name: [first.properties.name, first.properties.city].filter(Boolean).join(", ") || query, city: first.properties.city };
-      if (localPlace) return localPlace;
-    } catch {
-      if (localPlace) return localPlace;
-      throw new Error(`Place search timed out for “${query}”. Try a suggested Delhi place or check your connection.`);
-    }
-    throw new Error(`We couldn't find “${query}”. Choose a suggestion or try another place.`);
-  }
-
-  function useMyLocation() { manualPickup.current = false; locationRequested.current = false; requestLocation(); }
-
-  async function bookRide(event: FormEvent) {
-    event.preventDefault();
+  async function run(fn:()=>Promise<void>) {
     if (busy) return;
     setBusy(true);
-    try {
-      const pickupPlace = pickupQuery.trim() === pickup.name ? pickup : await resolvePlace(pickupQuery);
-      const destinationPlace = destinationQuery.trim() && destinationQuery.trim() === destination?.name ? destination : await resolvePlace(destinationQuery);
-      const tripRadiusKm = distanceKm(pickupPlace.point, destinationPlace.point);
-      if (tripRadiusKm > SERVICE_RADIUS_KM) {
-        setDestination(null);
-        setNotice(`Booking stopped · destination is ${tripRadiusKm.toFixed(1)} km from pickup; this demo serves trips up to ${SERVICE_RADIUS_KM} km`);
-        return;
-      }
-      const matchedVehicle = buildNearbyFleet(pickupPlace.point).filter((candidate) => candidate.type === vehicle).sort((a, b) => distanceKm(a.position, pickupPlace.point) - distanceKm(b.position, pickupPlace.point))[0];
-      if (!matchedVehicle) { setNotice(`No ${selectedVehicle.title} is available within ${SERVICE_RADIUS_KM} km · choose another ride type`); return; }
-      setPickup(pickupPlace); setDestination(destinationPlace); setLocationState("located");
-      manualPickup.current = true;
-      setAssignedVehicleId(matchedVehicle.id);
-      const nameIndex = Math.floor(Math.random() * driverNames.length);
-      let chosenName = matchedVehicle.driver || driverNames[nameIndex];
-      let image = `https://randomuser.me/api/portraits/men/${[75, 44, 22, 59, 82][nameIndex]}.jpg`;
-      try {
-        const response = await fetch("https://randomuser.me/api/?nat=in&gender=male&inc=name,picture&noinfo", { signal: AbortSignal.timeout(3500) });
-        const random = await response.json() as { results?: { name?: { first?: string; last?: string }; picture?: { large?: string } }[] };
-        if (random.results?.[0]) { image = random.results[0].picture?.large || image; const person = random.results[0].name; if (person?.first) chosenName = `${person.first} ${person.last ?? ""}`.trim(); }
-      } catch { /* use local synthetic Indian name and portrait fallback */ }
-      const syntheticDriver: Driver = { ...fallbackDriver, name: chosenName, image, plate: `DL ${1 + nameIndex}C ${String.fromCharCode(65 + nameIndex)}B ${4100 + ((now * 71 + nameIndex * 131) % 5899)}`, vehicle: vehicle === "cab" ? "White Hyundai Aura" : vehicle === "auto" ? "Green-yellow auto rickshaw" : vehicle === "bus" ? "Red 8-wheel shuttle" : "Black commuter motorcycle" };
-      setDriver(syntheticDriver);
-      setDriverProgress(0); setRideProgress(0);
-      setStage("assigned"); setRole("passenger");
-      setNotice(`${selectedVehicle.title} matched · ${chosenName} is heading to your pickup · ${routeMetrics?.key === routeKey(pickupPlace.point, destinationPlace.point) ? routeMetrics.source : "local route estimate"}`);
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not create booking · please try again"); }
-    finally { setBusy(false); }
+    setNotice("");
+    try {await fn();}
+    catch(e) {setNotice(e instanceof Error ? e.message : "Please try again.");}
+    finally {setBusy(false);}
   }
-
+  const act = (name:string,payload?:object)=>run(()=>action(name,payload));
+  function book() {
+    void run(async()=>{
+      if(!pinPlace || !dest || !road) throw Error("Select a route first.");
+      const time = departure ? new Date(departure).getTime():0;
+      if(departure && (!Number.isFinite(time) || time<=Date.now() || time>Date.now()+43200000)) throw Error("Pick a time in the next 12 hours.");
+      gps.current++;
+      const pool = available.filter(v=>v.type===vehicle).slice(0,10);
+      if(!pool.length) throw Error("No vehicles nearby. Choose another type.");
+      const legs = await roadLegs(pool.flatMap(v=>[v.position,pinPlace.point]));
+      const candidates = pool.map((v,i)=>({id:v.id,position:v.position,approach:legs[i*2]}));
+      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual});
+    });
+  }
+  function reroute() {
+    void run(async()=>{
+      if(!target || !position) return;
+      const [road] = await roadLegs([position,target.point]);
+      await action("reroute",{road,destination:target});
+      setTarget(null);
+    });
+  }
+  async function invite(t:Snapshot,mode:"driver"|"viewer") {
+    const url = location.origin+"/demo#"+t.id+"."+t.invites![mode];
+    setShare(url);
+    try {await navigator.clipboard.writeText(url);setNotice("Copied "+mode+" link. Share only with someone you trust.");}
+    catch {setNotice("Copy the private link below.");}
+  }
+  function again() {
+    reset();setDestination(null);setStops([]);setDeparture("");setShare("");setRole("passenger");
+    setPin("");setReview("");setRating(5);setTarget(null);setManual(false);setPreview(undefined);
+  }
   async function connectWallet() {
     if (!window.ethereum) { setNotice("No browser wallet found · continue as guest or install a Web3 wallet"); return; }
     try {
@@ -353,82 +279,136 @@ export function BookingDemo() {
     } catch { setNotice("Wallet connection was cancelled · guest demo is still available"); }
   }
 
-  function beginRide() { setStage("ride"); setRideProgress(0); setNotice("Ride started · synthetic vehicle location is moving along the selected road route"); }
-  function finishPayment() { setStage("complete"); setNotice("Payment complete · synthetic checkout receipt is ready"); }
-  function resetDemo() { setStage("search"); setDestination(null); setDestinationQuery(""); setDriverProgress(0); setRideProgress(0); setRoute([]); setNotice("Guest passenger · Delhi demo ready"); setRole("passenger"); }
 
-  const statusText: Record<Stage, string> = { search: "Choose pickup and destination", assigned: "Driver is on the way", arrived: "Driver is at pickup", ride: "Ride in progress", checkout: "Destination reached", complete: "Ride complete" };
-  const eta = stage === "assigned" ? `${Math.max(1, Math.ceil((1 - driverProgress) * 12))} sec` : stage === "arrived" ? "At pickup" : stage === "ride" ? `${Math.max(1, Math.ceil((1 - rideProgress) * 15))} sec` : selectedQuote.etaMinutes ? `~${selectedQuote.etaMinutes} min nominal` : "Finding a nearby driver";
-
+  if(!ready) return <div className="demo-map-loading">Opening ride demo…</div>;
   return <div className={`dashboard demo-dashboard ${mobileNav ? "mobile-menu-open" : ""}`}>
     <aside className="sidebar demo-sidebar" aria-label="Primary navigation">
       <Link href="/#live" className="brand"><span className="brand-mark">X</span><span className="brand-copy"><span className="brand-name">X1 Kashmir</span><span className="brand-caption">Mobility demo</span></span></Link>
       <div className="nav-label">Workspace</div>
       <nav className="side-nav"><Link className="side-link" href="/#live"><MapPin /><span>Live tracking</span></Link><Link className="side-link active" href="/demo"><CarFront /><span>Ride demo</span></Link><Link className="side-link" href="/#capacity"><Activity /><span>Capacity lab</span></Link></nav>
-      <div className="nav-label">Demo roles</div>
-      <nav className="side-nav"><button className={`side-link ${role === "passenger" ? "active" : ""}`} onClick={() => setRole("passenger")}><UserRound /><span>Passenger</span></button><button className={`side-link ${role === "driver" ? "active" : ""}`} onClick={() => setRole("driver")}><Navigation /><span>Driver app</span></button><button className={`side-link ${role === "fleet" ? "active" : ""}`} onClick={() => setRole("fleet")}><BusFront /><span>Fleet operations</span></button></nav>
-      <div className="sidebar-bottom"><span className="demo-guest-label"><ShieldCheck size={13} /> Synthetic demo</span><p>No real rides, customer data, payments or driver locations are used.</p></div>
+      {owner && <><div className="nav-label">Demo roles</div>
+      <nav className="side-nav"><button className={`side-link ${role === "passenger" ? "active" : ""}`} onClick={() => {setRole("passenger");setMobileNav(false);}}><UserRound /><span>Passenger</span></button><button className={`side-link ${role === "driver" ? "active" : ""}`} onClick={() => {setRole("driver");setMobileNav(false);}}><Navigation /><span>Driver app</span></button><button className={`side-link ${role === "fleet" ? "active" : ""}`} onClick={() => {setRole("fleet");setMobileNav(false);}}><BusFront /><span>Fleet operations</span></button></nav></>}
+      <div className="sidebar-bottom"><span className="demo-guest-label"><ShieldCheck size={13} /> Synthetic demo</span><p>Use sample places. Drivers and payments are simulated.</p></div>
     </aside>
     {mobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
     <main className="demo-main">
       <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation"><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>X1 Kashmir</strong></div><div className="demo-breadcrumb"><Link href="/#live">Workspace</Link><ArrowRight size={13} /><strong>Ride demo</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
       <div className="demo-body">
         <section className="demo-map-panel" aria-label="Live trip map">
-          <DemoMap pickup={pickup.point} destination={destination?.point ?? null} fleetCenter={pickup.point} fleet={nearbyFleet} assignedVehicleId={stage === "search" ? null : assignedVehicleId} driver={movingDriver} route={activePolyline} stage={stage} showHeat={showHeat} vehicle={vehicle} pickupLabel={pickup.name} />
-          <div className="demo-map-caption"><span className="status-dot" /> {locationState === "located" ? "Nearby fleet · 20 km around your pickup" : locationState === "requesting" ? "Requesting pickup location · Delhi fallback ready" : "Delhi fallback · select a pickup"}</div>
+
+          <DemoMap pickup={pickup.point} destination={destination?.point??null} fleetCenter={pickup.point} fleet={nearbyFleet}
+            assignedVehicleId={position ? trip?.candidate.id??null : null} driver={position} route={activeRoad?.points??empty}
+            stage={stage} showHeat={showHeat} vehicle={trip?.kind??vehicle} pickupLabel={pickup.name}/>
+          <div className="demo-map-caption"><span className="status-dot"/> {trip?labels[trip.stage]:fleetLoading?"Routing vehicles…":"Nearby fleet · 20 km"}</div>
           <button className={`heat-toggle ${showHeat ? "on" : ""}`} onClick={() => setShowHeat((value) => !value)}><Activity size={14} /> Demand heat <span>{showHeat ? "ON" : "OFF"}</span></button>
           <div className="heat-legend"><i /> Low demand <i /> Busy <i /> High demand</div>
-          {stage !== "search" && <div className="map-trip-status"><span className="status-dot" />{notice}</div>}
-          <div className="passenger-map-label"><span className="passenger-dot"><UserRound size={13} /></span><span><strong>Passenger waiting</strong><small>{pickup.name}</small></span></div>
-          <div className="map-vehicle-count"><i /> {stage === "search" ? `${nearbyFleet.length} vehicles · 20 km` : `${Math.max(0, nearbyFleet.length - 1)} available · 1 assigned`}</div>
-          <div className="demo-attribution">Map data © OpenStreetMap</div>
+
+          <div className="map-vehicle-count"><i/>{nearbyFleet.length} road vehicles · {available.length} nearby
+            {!fleetLoading && nearbyFleet.length<30 && <button onClick={()=>setFleetRetry(n=>n+1)}>Retry routes</button>}
+          </div>
         </section>
         <aside className="demo-control-panel">
-          <div className="demo-panel-head"><div><div className="demo-kicker">X1 · RIDE SIMULATOR</div><h1>{role === "passenger" ? "Your ride, end to end." : role === "driver" ? "Driver console" : "Fleet operations"}</h1></div><button className="demo-help" aria-label="Demo information" title="Synthetic ride simulation"><CircleHelp size={16} /></button></div>
-          <div className="role-tabs" aria-label="Select demo role"><button className={role === "passenger" ? "active" : ""} onClick={() => setRole("passenger")}><UserRound size={14} />Passenger</button><button className={role === "driver" ? "active" : ""} onClick={() => setRole("driver")}><Navigation size={14} />Driver</button><button className={role === "fleet" ? "active" : ""} onClick={() => setRole("fleet")}><BusFront size={14} />Fleet</button></div>
-          <div className="demo-notice" role="status"><span className="status-dot" /><span>{notice}</span></div>
-
-          {role === "passenger" && stage === "search" && <form className="booking-form" onSubmit={bookRide}>
+          <div className="demo-panel-head"><div><div className="demo-kicker">X1 · {trip?.access==="viewer"?"READ ONLY":"RIDE SIMULATOR"}</div>
+          <h1>{role==="fleet"?"Fleet operations":trip?labels[trip.stage]:role==="driver"?"Driver console":"Where to?"}</h1></div></div>
+          {owner && <div className="role-tabs" aria-label="Select demo role"><button className={role === "passenger" ? "active" : ""} onClick={() => setRole("passenger")}><UserRound size={14} />Passenger</button><button className={role === "driver" ? "active" : ""} onClick={() => setRole("driver")}><Navigation size={14} />Driver</button><button className={role === "fleet" ? "active" : ""} onClick={() => setRole("fleet")}><BusFront size={14} />Fleet</button></div>}
+          {notice && <div className="demo-notice" role="status">{notice}</div>}
+          {!trip && role==="passenger" && <fieldset disabled={busy} className="booking-form ride-stack">
             <div className="booking-route-fields">
-              <label className="demo-place-field"><span className="route-point pickup-point" /><span><small>Pickup {locationState === "requesting" ? "· locating…" : locationState === "located" ? "· pinned" : "· Delhi fallback"}</small><Input value={pickupQuery} onFocus={() => setActiveField("pickup")} onChange={(event) => { manualPickup.current = true; setPickupQuery(event.target.value); setDestination(null); setDestinationQuery(""); }} placeholder="Choose pickup" /></span><button type="button" aria-label="Use my location" title="Use my location" onClick={useMyLocation}><LocateFixed size={16} /></button></label>
-              <span className="route-dots" />
-              <label className="demo-place-field"><span className="route-point destination-point" /><span><small>Destination · within {SERVICE_RADIUS_KM} km straight-line radius</small><Input value={destinationQuery} onFocus={() => setActiveField("destination")} onChange={(event) => { setDestinationQuery(event.target.value); setDestination(null); }} placeholder="Where to?" required /></span><Search size={16} />
-                {activeField === "destination" && visibleSuggestions.length > 0 && <div className="place-suggestions">{visibleSuggestions.map((item, index) => { const km = distanceKm(pickup.point, item.point); const outside = km > SERVICE_RADIUS_KM; return <button type="button" disabled={outside} aria-disabled={outside} key={`${item.name}-${index}`} onMouseDown={(event) => event.preventDefault()} onClick={() => selectSuggestion(item)}><MapPin size={14} /><span><strong>{item.name}</strong><small>{outside ? `${km.toFixed(1)} km · outside service radius` : `${km.toFixed(1)} km away · ${item.city || "in range"}`}</small></span></button>; })}</div>}
-              </label>
+              <PlaceField label="Pickup" center={center.point} value={pinPlace} onChange={choosePickup} locate={locate}/>
+              {stops.map((p,i)=><div className="trip-row" key={i}>
+                <PlaceField label={"Stop "+(i+1)} center={center.point} value={p} onChange={next=>setStops(stops.map((s,j)=>j===i?next:s))}/>
+                <button aria-label={"Remove stop "+(i+1)} onClick={()=>setStops(stops.filter((_,j)=>j!==i))}>Remove</button>
+              </div>)}
+              <PlaceField key={String(center.point)} label="Destination" center={center.point} value={dest} onChange={setDestination}/>
             </div>
-            <div className="booking-section-heading"><span>Nearby ride offers</span><small>{destination ? `${estimatedDistanceKm.toFixed(1)} km road estimate` : `${nearbyFleet.length} vehicles in range`}</small></div>
-            <div className="vehicle-choice-list">{quotes.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} className={`vehicle-choice ${vehicle === item.id ? "selected" : ""}`} onClick={() => setVehicle(item.id)}><span className={`choice-icon choice-${item.id}`}><Icon size={19} /></span><span className="choice-copy"><strong>{item.title}</strong><small>{item.etaMinutes ? `${item.etaMinutes} min pickup · ` : "Nearby · "}{item.count} available · {item.note}</small></span><strong className="choice-fare">{item.total === null ? "—" : `₹${item.total}`}</strong><span className="choice-radio" /></button>; })}</div>
-            {destination && <div className="fare-breakdown fare-detail-breakdown"><div><span>Fare estimate · {estimatedDistanceKm.toFixed(1)} km · {Math.ceil(estimatedDurationMinutes)} min</span><strong>₹{fare}</strong></div><small>Base ₹{selectedQuote.baseFare} · distance ₹{Math.round(estimatedDistanceKm * selectedQuote.perKm)} · time ₹{Math.round(estimatedDurationMinutes * selectedQuote.perMinute)}</small><small>Local balance ×{selectedQuote.demandMultiplier.toFixed(2)} · booking fee ₹{selectedQuote.bookingFee}</small><small>Tolls/taxes ₹0 modeled · {routeMetrics?.key === currentRouteKey ? routeMetrics.source : "road estimate loading"}</small></div>}
-            <p className="fare-model-note">Illustrative X1 rates inspired by publicly described upfront fare inputs; not Uber’s private formula or actual market prices.</p>
-            <Button className="book-ride-button" type="submit" disabled={busy || !destinationQuery.trim() || Boolean(destination && serviceDistanceKm > SERVICE_RADIUS_KM)}>{busy ? "Matching nearby drivers…" : <>Confirm {selectedVehicle.title} · {destination ? `₹${fare}` : "calculate estimate"} <ArrowRight size={16} /></>}</Button>
-            <p className="booking-footnote"><ShieldCheck size={13} /> Guest booking · no account or payment required to try</p>
-          </form>}
+            <div className="trip-row">
+              <button disabled={stops.length>=2} onClick={()=>setStops([...stops,null])}>+ Add stop</button>
+              <details><summary>Schedule</summary><label>Within 12 hours<Input type="datetime-local" value={departure} onChange={e=>setDeparture(e.target.value)}/></label></details>
+            </div>
+            <div className="booking-section-heading"><span>Nearby rides</span><small>{road?(road.distance/1000).toFixed(1)+" km · "+Math.ceil(road.duration/60)+" min":"Within 2 km"}</small></div>
+            {path && !road && <p>{preview?.key===key?preview.error:"Finding road route…"}</p>}
+            <div className="vehicle-choice-list">{offers.map(item=><button key={item.id} disabled={!item.count} className={"vehicle-choice "+(item.id===vehicle?"selected":"")} onClick={()=>setVehicle(item.id)}>
+              <span className={"choice-icon choice-"+item.id}><item.icon size={19}/></span>
+              <span className="choice-copy"><strong>{item.title}</strong><small>{item.count} nearby{item.count && road?" · "+item.factor.toFixed(2)+"× demand":""}</small></span>
+              <strong className="choice-fare">{road && item.count?"₹"+item.fare:"—"}</strong><span className="choice-radio"/>
+            </button>)}</div>
+            <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>
+            <Button className="book-ride-button" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>
+            <small>Demo only. Fares reflect distance and nearby supply. Pickup is saved in a browser cookie. Booking stores trip details privately for 24 hours. Use sample locations.</small>
+          </fieldset>}
 
-          {role === "passenger" && stage !== "search" && <div className="active-ride-card">
-            <div className="ride-state-line"><span className={`ride-state-icon ${stage}`}><Check size={15} /></span><span><strong>{statusText[stage]}</strong><small>{stage === "assigned" ? `Driver arriving · ${eta}` : stage === "arrived" ? "Your driver is at the pickup point" : stage === "ride" ? `On the way · ${eta} remaining` : stage === "checkout" ? "Your destination is here" : "Receipt paid by demo wallet"}</small></span><span className="ride-status-pill">{stage === "complete" ? "DONE" : stage.toUpperCase()}</span></div>
-            <div className="assigned-driver-card"><Image src={driver.image} alt={`Synthetic driver profile for ${driver.name}`} width={45} height={45} unoptimized referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.src = fallbackDriver.image; }} /><span className="driver-identity"><strong>{driver.name}</strong><small>★ {driver.rating} · Verified demo driver</small><small>{driver.vehicle}</small></span><span className="plate-number">{driver.plate}</span></div>
-            <div className="driver-contact-row"><span><Clock3 size={14} /> {stage === "assigned" ? `Arriving in ${eta}` : stage === "arrived" ? "Waiting at pickup" : stage === "ride" ? `${Math.round(rideProgress * 100)}% complete` : stage === "complete" ? "Paid · receipt X1-0428" : "Trip complete"}</span><button onClick={() => setNotice(`Calling ${driver.name} · simulated call`)}><Activity size={14} /> Contact</button></div>
-            <div className="ride-itinerary"><span className="route-point pickup-point" /><span><small>Pickup</small><strong>{pickup.name}</strong></span><span className="route-point destination-point" /><span><small>Destination</small><strong>{destination?.name}</strong></span></div>
-            {stage === "assigned" && <div className="driver-progress"><div style={{ width: `${driverProgress * 100}%` }} /></div>}
-            {stage === "ride" && <div className="driver-progress ride-progress"><div style={{ width: `${rideProgress * 100}%` }} /></div>}
-            {stage === "arrived" && <div className="passenger-wait-card"><span className="standing-person">●</span><span><strong>You&apos;re at the pickup point</strong><small>Driver is at the door · verify the car and plate before starting</small></span><Check size={17} /></div>}
-            {stage === "arrived" && <Button className="book-ride-button" onClick={beginRide}>Start ride <ArrowRight size={16} /></Button>}
-            {stage === "ride" && <div className="ride-live-note"><span className="status-dot" /> Ride started by passenger · location updates every second</div>}
-            {stage === "checkout" && <div className="checkout-summary"><div><span>Ride fare</span><strong>₹{fare}</strong></div><div><span>Payment method</span><strong><CreditCard size={14} /> Demo card · •••• 4242</strong></div><Button className="book-ride-button" onClick={finishPayment}>Pay ₹{fare} · Checkout <ArrowRight size={16} /></Button></div>}
-            {stage === "complete" && <div className="complete-actions"><div className="receipt-check"><Check size={16} /> Payment complete · synthetic receipt X1-0428</div><Button className="book-ride-button" onClick={resetDemo}>Book another ride <ArrowRight size={16} /></Button></div>}
-            <button className="cancel-ride-button" onClick={stage === "complete" ? resetDemo : () => { setStage("search"); setDestination(null); setDestinationQuery(""); setRoute([]); setNotice("Ride cancelled · no charge in demo"); }}> {stage === "complete" ? "Close ride" : "Cancel demo ride"}</button>
+          {role==="fleet" && <div className="ride-stack booking-form">
+            <strong>{available.length} available within 2 km</strong>
+            {trip && <p>{trip.candidate.id} · {labels[trip.stage]}</p>}
+            {nearbyFleet.map(v=><div key={v.id} className="trip-row"><strong>{v.id}</strong><span>{v.driver}</span><span>{!finished && trip?.candidate.id===v.id?"Reserved":distanceKm(v.position,pickup.point).toFixed(1)+" km"}</span></div>)}
           </div>}
-
-          {role === "driver" && <div className="driver-console">
-            <div className="driver-profile-card"><Image src={driver.image} alt="Synthetic Indian driver portrait" width={45} height={45} unoptimized referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.src = fallbackDriver.image; }} /><div><small>DRIVER PROFILE · SYNTHETIC</small><strong>{driver.name}</strong><span>★ {driver.rating} · {driver.vehicle} · {driver.plate}</span></div><span className="online-badge"><i /> Online</span></div>
-            <h2>{stage === "search" ? "No active trip" : statusText[stage]}</h2>
-            {stage === "search" ? <div className="empty-driver-state"><CarFront size={28} /><strong>Ready for your next request</strong><span>Book as a passenger to send a ride request to this driver console.</span><Button variant="outline" onClick={() => setRole("passenger")}>Open passenger app</Button></div> : <><div className="driver-trip-card"><div><small>PASSENGER PICKUP</small><strong>{pickup.name}</strong></div><ArrowDownLeft size={16} /><div><small>DROP-OFF</small><strong>{destination?.name || "—"}</strong></div><div className="driver-trip-meta"><span>Ride fare</span><strong>₹{fare}</strong><span>Passenger</span><strong>Guest · verified for demo</strong></div></div><div className="driver-control-actions">{stage === "assigned" && <Button className="book-ride-button" onClick={() => { setDriverProgress(1); setStage("arrived"); setNotice("Driver arrived · passenger can start the trip"); }}>I have arrived</Button>}{stage === "arrived" && <div className="waiting-for-passenger"><Clock3 size={16} /> At pickup · waiting for passenger to start</div>}{stage === "ride" && <div className="ride-live-note"><span className="status-dot" /> Passenger started ride · {Math.round(rideProgress * 100)}% complete</div>}{stage === "checkout" && <div className="ride-live-note"><Check size={15} /> Destination reached · passenger checkout pending</div>}{stage === "complete" && <div className="receipt-check"><Check size={16} /> Trip complete · ₹{fare} settled in demo ledger</div>}</div></>}
-            <p className="demo-disclaimer">Driver actions run in this browser session. This demo does not dispatch real vehicles or send messages.</p>
+          {!trip && role==="driver" && <div className="ride-stack booking-form">
+            <strong>Waiting for a request</strong>
+            <p>Choose Manual dispatch when booking as a passenger. Return here or open the private driver link on another device to accept the request.</p>
+            <Button onClick={()=>setRole("passenger")}>Plan a ride</Button>
           </div>}
-
-          {role === "fleet" && <div className="fleet-ops-panel"><div className="fleet-ops-status"><span className="status-dot" /> Delhi fleet simulation healthy <small>Updated just now</small></div><div className="fleet-ops-kpis"><div><span>Vehicles online</span><strong>30</strong><small>5 cabs · 5 autos · 5 buses · 15 bikes</small></div><div><span>Demand zones</span><strong>6</strong><small>Illustrative synthetic heat cells</small></div><div><span>Active demo trips</span><strong>{stage === "search" || stage === "complete" ? 0 : 1}</strong><small>Browser-local lifecycle</small></div><div><span>Pickup ETA</span><strong>{stage === "assigned" ? eta : stage === "arrived" ? "At pickup" : "—"}</strong><small>Simulated, not an SLA</small></div></div><div className="fleet-ops-trip"><div className="booking-section-heading"><span>Trip dispatch</span><small>{stage === "search" ? "No current booking" : statusText[stage]}</small></div><p>{stage === "search" ? "Create a passenger booking to see a driver assignment and trip lifecycle here." : `${driver.name} · ${driver.plate} · ${pickup.name} → ${destination?.name}`}</p><Button variant="outline" onClick={() => setRole("passenger")}>{stage === "search" ? "Create demo booking" : "View passenger trip"}</Button></div><div className="fleet-ops-events"><strong>Operations activity</strong><span><Check size={13} /> {stage === "search" ? "Fleet heartbeat · 30 synthetic vehicles" : `Trip ${stage} · ${driver.name}`}</span><span><Activity size={13} /> Heat map · demand data is illustrative</span><span><ShieldCheck size={13} /> Guest data · stored in browser memory only</span></div></div>}
-
-          <div className="demo-panel-footer"><span><ShieldCheck size={13} /> Synthetic passenger and driver identities</span><span>1 second location cadence · simulated</span></div>
+          {trip && role!=="fleet" && <fieldset disabled={busy} className="ride-stack booking-form">
+            <div className="assigned-driver-card">
+              <Image src={"https://randomuser.me/api/portraits/men/"+(Number(trip.candidate.id.slice(-2))+40)+".jpg"} alt="" width={45} height={45} unoptimized referrerPolicy="no-referrer"/>
+              <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
+            </div>
+            <div className="trip-route">
+              <small>Pickup</small><strong>{pickup.name}</strong>
+              {trip.stops.map((p,i)=><span key={i}>Via {p.name}</span>)}
+              <small>Destination</small><strong>{trip.destination.name}</strong>
+            </div>
+            <div className="trip-row"><span>Locked fare · {trip.factor.toFixed(2)}×</span><strong>₹{trip.fare}</strong></div>
+            {stage==="scheduled" && <strong>Scheduled for {new Date(trip.departure).toLocaleString()}</strong>}
+            {stage==="offered" && <>
+              <p>Offer for {trip.candidate.id} expires in {Math.max(0,Math.ceil((trip.since+offerMs-clock)/1000))}s</p>
+              {role==="driver"?<div className="trip-row"><Button onClick={()=>act("accept")}>Accept</Button><button onClick={()=>act("decline")}>Decline</button></div>:owner && <button onClick={()=>setRole("driver")}>Open driver console</button>}
+            </>}
+            {(approaching || stage==="ride") && activeRoad && <>
+              <div className="driver-progress"><div style={{width:pct*100+"%"}}/></div>
+              <div className="trip-row"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{Math.ceil((1-pct)*activeRoad.duration/60)} min ETA</span></div>
+              <small>Accelerated simulation · {Math.ceil((1-pct)*travelMs(activeRoad,approaching)/1000)} seconds left</small>
+            </>}
+            {approaching && role==="driver" && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
+            {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}
+            {stage==="arrived" && trip.access!=="viewer" && <>
+              <label>Enter passenger PIN<Input aria-label="Pickup PIN" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>
+              <Button className="book-ride-button" disabled={pin.length!==4 || trip.attempts>=5} onClick={()=>act("start",{pin})}>Start ride</Button>
+              {trip.attempts>=5 && <p>PIN locked. Passenger must cancel and rebook.</p>}
+            </>}
+            {stage==="ride" && owner && role==="passenger" && <details>
+              <summary>Change destination</summary>
+              <p>Replaces remaining stops. Your fare stays locked.</p>
+              <PlaceField label="New destination" center={pickup.point} value={target} onChange={setTarget}/>
+              <Button disabled={!target} onClick={reroute}>Update route</Button>
+            </details>}
+            {!finished && owner && role==="passenger" && <>
+              <div className="trip-row"><button onClick={()=>invite(trip,"viewer")}>Share read-only trip</button><button onClick={()=>invite(trip,"driver")}>Driver link</button></div>
+              {share && <Input readOnly aria-label="Private link" onFocus={e=>e.target.select()} value={share}/>}
+              <small>Private links grant access for 24 hours. Driver links can control dispatch and start with a PIN.</small>
+              <details><summary>Safety check-in</summary>
+                <p>Records your status for trip viewers. No emergency services are contacted.</p>
+                <button disabled={trip.checkedIn} onClick={()=>act("checkin")}>{trip.checkedIn?"Checked in":"I’m safe"}</button>
+                <button onClick={()=>setNotice("Demo call to "+trip.driver+" · no call placed.")}>Contact driver</button>
+              </details>
+              {stage==="checkout"?<Button className="book-ride-button" onClick={()=>act("checkout")}>Demo checkout · ₹{trip.fare}</Button>:
+                <button onClick={()=>act("cancel")}>Cancel ride</button>}
+            </>}
+            {trip.checkedIn && <p>Passenger checked in · simulation</p>}
+            {stage==="complete" && <>
+              <strong>Receipt X1-{trip.id.slice(0,8)} · ₹{trip.fare}</strong><small>Simulated payment complete. No money moved.</small>
+              {trip.rating ? <p>{trip.rating}/5 stars · {trip.review}</p>:owner && role==="passenger" && <>
+                <div className="trip-row">{[1,2,3,4,5].map(n=><button key={n} aria-label={n+" stars"} aria-pressed={rating===n} onClick={()=>setRating(n)}>{n<=rating?"★":"☆"}</button>)}</div>
+                <Input aria-label="Review" placeholder="Optional feedback" maxLength={500} value={review} onChange={e=>setReview(e.target.value)}/>
+                <Button onClick={()=>act("rate",{rating,review})}>Save rating</Button>
+              </>}
+            </>}
+            {(finished || !owner) && <button onClick={again}>{owner?"Book another ride":"Leave shared trip"}</button>}
+            {owner && role==="driver" && <button onClick={()=>setRole("passenger")}>Back to passenger</button>}
+          </fieldset>}
+          {owner && role==="passenger" && history.length>0 && <details className="ride-history"><summary>Ride history · {history.length}</summary>
+            {history.map(r=><p key={r.id}><strong>{r.destination} · ₹{r.fare}</strong><br/>{new Date(r.time).toLocaleString()} · X1-{r.id.slice(0,8)} {r.rating && " · "+r.rating+"/5"}</p>)}
+            <button onClick={clearHistory}>Clear local history</button>
+          </details>}
         </aside>
       </div>
     </main>
