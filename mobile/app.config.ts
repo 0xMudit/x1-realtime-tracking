@@ -27,7 +27,7 @@ const config: ExpoConfig = {
   slug: "x1-kashmir",
   owner: "0xmudi",
   extra: { eas: { projectId: "d164b366-712d-43c2-828f-66ade7c6955c" } },
-  version: "1.0.2",
+  version: "1.0.3",
   orientation: "portrait",
   icon: "./assets/x1-icon.png",
   scheme: "x1kashmir",

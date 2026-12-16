@@ -18,7 +18,7 @@ Scan the terminal QR code on a phone using the same Wi-Fi network. Metro watches
 
 - **Ride** opens the dark map with the pickup, four ride types and destination search. Tap the pickup to change it or the location control to request foreground location. Connaught Place is the initial pickup. Choose a search result or a Delhi shortcut. A driving route is required before confirmation.
 - **Activity** shows the current ride and up to 20 local demo receipts. Clear receipts here or disable future saving in Settings.
-- **Account** edits the guest display name and preferred ride on this phone. A browser wallet uses the separate web session.
+- **Account** edits the guest display name and preferred ride on this phone. No sign-in is required.
 - **More** opens Settings, Driver, Fleet, and the web workspace. Live tracking, Rush Hour, Engineering, the tour, Capacity lab, Architecture and Industry notes use the interactive web pages in an embedded browser.
 - **Map settings** controls heat, trails, route, endpoint pins and the fleet clock. Speed changes apply to background vehicles. The active booking follows the server clock.
 

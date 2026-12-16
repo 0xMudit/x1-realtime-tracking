@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Linking } from "react-native";
 import { router } from "expo-router";
 import { MorePage } from "@/components/MorePage";
 import { Button } from "@/components/ui/button";
@@ -10,7 +9,6 @@ import { Text } from "@/components/ui/text";
 import { Card } from "@/components/ui/card";
 import { usePreferences } from "../../preferences";
 import { useRide } from "../../ride-context";
-import { webOrigin } from "../../web-origin";
 import { ui } from "@/components/DemoScreenFrame";
 import { colors } from "../../theme";
 import { openingBalance, rupees } from "../../../../shared/checkout";
@@ -41,8 +39,6 @@ export default function AccountScreen() {
     <Card style={{marginTop:16,gap:12}}>
       <Button variant="secondary" onPress={()=>router.navigate("/activity")}>Ride history</Button>
       <Button variant="secondary" onPress={()=>router.navigate("/more/settings")}>Settings</Button>
-      <Text style={ui.muted}>Wallet sign-in uses a separate browser session. Open X1 in your wallet browser to verify an address.</Text>
-      <Button variant="outline" onPress={()=>void Linking.openURL(webOrigin)}>Open X1 in browser</Button>
     </Card>
   </MorePage>;
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { Image, Keyboard, Pressable, StyleSheet } from "react-native";
-import { ArrowUpRight, Check, CircleDot, LocateFixed, MapPin, Navigation, RotateCw, Search } from "lucide-react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Image, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { ArrowLeft, ArrowUpRight, Check, CircleDot, LocateFixed, MapPin, Navigation, RotateCw, Search } from "lucide-react-native";
 import { usePreferences } from "../../preferences";
 import { DemoScreenFrame, ui } from "@/components/DemoScreenFrame";
 import { TripDetails } from "@/components/TripDetails";
@@ -21,10 +22,11 @@ const options = [
 ] as const;
 type Field="pickup"|"destination";
 
-function Booking({editing}:{editing:Field|null}) {
+function Booking({editing,finishEdit}:{editing:Field|null;finishEdit:()=>void}) {
   const ride = useRide();
-  const [field,setField] = useState<Field|null>(null);
-  const [query,setQuery] = useState("");
+  const [field,setField] = useState<Field|null>(editing);
+  const input = useRef<ComponentRef<typeof Input>>(null);
+  const [query,setQuery] = useState(() => editing ? ride[editing]?.title ?? "" : "");
   const [matches,setMatches] = useState<Place[]>([]);
   const [message,setMessage] = useState("");
   const [revision,retry] = useState(0);
@@ -54,37 +56,65 @@ function Booking({editing}:{editing:Field|null}) {
   function edit(next:Field,text:string) {
     setField(next);setQuery(text);setMatches([]);setMessage(text.trim().length<3?"Enter at least three characters":"Searching…");
   }
+  function closeSearch() {
+    Keyboard.dismiss();
+    setField(null);
+    finishEdit();
+  }
   function choose(place:Place) {
     if(field==="pickup"){ride.setPickup(place);ride.setDestination(null);}
     else {ride.setDestination(place);ride.showNotice("Finding a road route…");}
-    setField(null); Keyboard.dismiss();
+    closeSearch();
   }
   async function current() {
     locate(true);
     const place=await ride.useCurrentLocation();
     locate(false);
-    if(place){ride.setDestination(null);setField(null);Keyboard.dismiss();}
+    if(place){ride.setDestination(null);closeSearch();}
   }
+  const popular = !ride.destination && ride.pickup.subtitle==="New Delhi" && <View style={{gap:6}}>
+    <Text style={ui.section}>POPULAR IN DELHI</Text>
+    {([["India Gate",28.6129,77.2295],["Red Fort",28.6562,77.241],["Lodhi Garden",28.5931,77.2197]] as const).map(([title,latitude,longitude])=>
+      <Pressable key={title} style={s.place} onPress={()=>choose({title,coordinate:{latitude,longitude}})}><MapPin size={18} color={colors.green}/><Text style={ui.bold}>{title}</Text></Pressable>)}
+  </View>;
+  // Keep the active field outside the map sheet and above the scrollable results.
+  if(field) return <Modal visible animationType="fade" onRequestClose={closeSearch} onShow={()=>input.current?.focus()}>
+    <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
+      <KeyboardAvoidingView behavior="padding" style={{flex:1}}>
+        <View style={s.searchHeader}>
+          <Button size="icon" variant="ghost" icon={ArrowLeft} label="Cancel search" onPress={closeSearch}/>
+          <Text style={ui.title}>{field==="pickup"?"Set pickup":"Where to?"}</Text>
+        </View>
+        <View style={{paddingHorizontal:18}}>
+          <Input ref={input} variant="outline" icon={field==="pickup"?CircleDot:MapPin}
+            accessibilityLabel={field==="pickup"?"Pickup":"Drop-off"} placeholder="Search a place or station"
+            selectTextOnFocus autoCorrect={false} value={query} onChangeText={text=>edit(field,text)}
+            rightComponent={query.length>0?<Button size="sm" variant="ghost" onPress={()=>{edit(field,"");input.current?.focus();}}>Clear</Button>:undefined}/>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.results}>
+          {field==="pickup" && <Button variant="secondary" icon={LocateFixed} loading={locating} onPress={current}>Use my location</Button>}
+          {query.trim().length<3 ? <>
+            {field==="destination" && popular}
+            <Text style={ui.muted}>Enter at least three characters to search.</Text>
+          </> : !!message && <Pressable onPress={()=>retry(n=>n+1)}><Text style={ui.muted}>{message}</Text></Pressable>}
+          {matches.map((place,i)=><Pressable key={i} onPress={()=>choose(place)} style={s.place}>
+            <Navigation size={18} color={colors.green}/><View style={{flex:1}}><Text numberOfLines={1} style={ui.bold}>{place.title}</Text>
+            {!!place.subtitle && <Text numberOfLines={1} style={ui.muted}>{place.subtitle}</Text>}</View>
+          </Pressable>)}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  </Modal>;
   return <>
-    <Input autoFocus={editing==="pickup"} variant="outline" icon={CircleDot} accessibilityLabel="Pickup" placeholder="Pickup" selectTextOnFocus autoCorrect={false}
-      value={field==="pickup"?query:ride.pickup.title} onChangeText={text=>edit("pickup",text)}
-      rightComponent={<Button label="Use current location" size="icon" variant="ghost" icon={LocateFixed} loading={locating} onPress={current}/>}/>
-    <Input autoFocus={editing==="destination"} variant="outline" icon={MapPin} accessibilityLabel="Drop-off" placeholder="Where to?" selectTextOnFocus autoCorrect={false}
-      value={field==="destination"?query:ride.destination?.title??""} onChangeText={text=>edit("destination",text)}/>
-    {field ? <>
-      {!!message && <Pressable onPress={()=>retry(n=>n+1)}><Text style={ui.muted}>{message}</Text></Pressable>}
-      {matches.map((place,i)=><Pressable key={i} onPress={()=>choose(place)} style={s.place}>
-        <Navigation size={18} color={colors.green}/><View style={{flex:1}}><Text numberOfLines={1} style={ui.bold}>{place.title}</Text>
-        {!!place.subtitle && <Text numberOfLines={1} style={ui.muted}>{place.subtitle}</Text>}</View>
-      </Pressable>)}
-      <Button variant="ghost" onPress={()=>{Keyboard.dismiss();setField(null);}}>Cancel search</Button>
-    </> : <>
+    {(["pickup","destination"] as const).map(kind=><Pressable key={kind} accessibilityRole="button"
+      style={[ui.row,ui.card]} onPress={()=>edit(kind,ride[kind]?.title??"")}>
+      {kind==="pickup"?<CircleDot size={18} color={colors.green}/>:<MapPin size={18} color={colors.text}/>}
+      <View style={{flex:1}}><Text style={ui.muted}>{kind==="pickup"?"Pickup":"Drop-off"}</Text>
+        <Text numberOfLines={1} style={ui.bold}>{ride[kind]?.title??"Where to?"}</Text></View>
+      <ArrowUpRight size={16} color={colors.muted}/>
+    </Pressable>)}
       <Text style={ui.muted}>{ride.notice}</Text>
-      {!ride.destination && ride.pickup.subtitle==="New Delhi" && <View style={{gap:6}}>
-        <Text style={ui.section}>POPULAR IN DELHI</Text>
-        {([["India Gate",28.6129,77.2295],["Red Fort",28.6562,77.241],["Lodhi Garden",28.5931,77.2197]] as const).map(([title,latitude,longitude])=>
-          <Pressable key={title} style={s.place} onPress={()=>choose({title,coordinate:{latitude,longitude}})}><MapPin size={18} color={colors.green}/><Text style={ui.bold}>{title}</Text></Pressable>)}
-      </View>}
+      {popular}
       {ride.destination && !ride.quoteFares && ride.notice.startsWith("No road") && <Button icon={RotateCw} variant="outline" onPress={ride.retry}>Retry route</Button>}
       {ride.quoteFares && <>
       <View style={s.grid}>{options.map(([kind,label,seats,art])=>{
@@ -100,7 +130,6 @@ function Booking({editing}:{editing:Field|null}) {
         {ride.quotedFare ? "Confirm "+ride.vehicle+"  ·  ₹"+ride.quotedFare : "Choose a destination"}
       </Button>
       </>}
-    </>}
   </>;
 }
 
@@ -141,10 +170,12 @@ export default function PassengerScreen() {
   return <DemoScreenFrame section="Passenger" title={ride.trip?labels[ride.trip.stage]:ride.destination?"Choose a ride":"Where to?"}
     summary={ride.trip ? ride.driver.name+"  ·  "+ride.driver.plate+"  ·  ₹"+ride.tripFare : ride.pickup.title+"  →  "+(ride.destination?.title??"Add drop-off")}
     preview={preview} expanded={expanded} toggle={toggle}>
-    {ride.trip ? <TripDetails onFinish={()=>{edit(null);setOpen(false);}}/> : <Booking editing={editing}/>}
+    {ride.trip ? <TripDetails onFinish={()=>{edit(null);setOpen(false);}}/> : <Booking editing={editing} finishEdit={()=>edit(null)}/>}
   </DemoScreenFrame>;
 }
 const s=StyleSheet.create({
+  searchHeader:{flexDirection:"row",alignItems:"center",gap:8,padding:10},
+  results:{padding:20,gap:12},
   home:{paddingHorizontal:20,paddingTop:10,paddingBottom:15,gap:15},
   handle:{alignSelf:"center",height:4,width:38,borderRadius:4,backgroundColor:"#48514c"},
   pickup:{flexDirection:"row",gap:6,alignItems:"center",minHeight:24},
