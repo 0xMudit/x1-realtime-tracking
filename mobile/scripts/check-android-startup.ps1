@@ -24,8 +24,15 @@ for ($i = 1; $i -le $Runs; $i++) {
   Invoke-X1Adb shell am force-stop $package
   # Avoid am start -W. A provider crash can leave that command hanging on API 24.
   Invoke-X1Adb shell am start -n "$package/.MainActivity"
-  Start-Sleep -Seconds 3
-  $process = Invoke-X1Adb shell pidof $package
+  # Slow emulators can accept the intent seconds before starting the process.
+  # Only tolerate pidof's "not found" while waiting for the first PID.
+  $deadline = [DateTime]::UtcNow.AddSeconds(30)
+  do {
+    Start-Sleep -Milliseconds 750
+    $process = & adb -s $Serial shell pidof $package
+    if ($LASTEXITCODE -notin 0,1) { throw "Cannot query the X1 process on $Serial" }
+  } until ($process -or [DateTime]::UtcNow -ge $deadline)
+  if (!$process) { throw "X1 did not start on launch $i. Check adb logcat -b crash." }
   Start-Sleep -Seconds 12
   $foreground = Invoke-X1Adb shell dumpsys activity activities
   if (!$process -or $process -ne (Invoke-X1Adb shell pidof $package) -or
