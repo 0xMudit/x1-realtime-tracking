@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {useEffect,useState} from "react";
-import {Activity,ArrowLeft,Pause,Play,RotateCcw} from "lucide-react";
+import {Activity,ArrowLeft,Pause,Play,RotateCcw,Minus,Plus} from "lucide-react";
 import {buildTour,chapters,nodes,links,pickup,drop} from "@/shared/tour";
 import {roadPose,type Point} from "@/shared/geo-client";
 import "../room.css";
@@ -46,6 +46,7 @@ export default function Tour(){
   const [run,setRun]=useState<Run>();
   const [time,setTime]=useState(0);
   const [play,setPlay]=useState(true);
+  const [speed,setSpeed]=useState(2);
   useEffect(()=>{const id=setTimeout(()=>setRun(buildTour()),0);return ()=>clearTimeout(id);},[]);
   const running=play && !!run && time<90;
   useEffect(()=>{
@@ -54,31 +55,36 @@ export default function Tour(){
     const id=setInterval(()=>{
       const now=performance.now(),delta=(now-last)/1000;
       last=now;
-      if(!document.hidden)setTime(t=>Math.min(90,t+delta));
+      if(!document.hidden)setTime(t=>Math.min(90,t+delta*speed));
     },80);
     return ()=>clearInterval(id);
-  },[running]);
+  },[running,speed]);
   const chapter=chapters.filter(([start])=>time>=start).length-1;
   function restart(){setRun(buildTour());setTime(0);setPlay(true);}
   return <main className="room"><div className="room-inner">
     <header><Link href="/"><ArrowLeft/> Ride demo</Link><a href="/engineering">Control room <Activity/></a></header>
     <div className="eyeline">X1 IN ACTION / DELHI · GUIDED SIMULATION</div>
-    <h1>One ride, eight decisions</h1>
+    <h1>One ride, fourteen decisions</h1>
     {run && <div className="tray tour-grid">
       <div><TourMap run={run} time={time}/>
         <div className="tour-controls">
           <button aria-label={running?"Pause":"Play"} onClick={()=>time>=90?restart():setPlay(!play)}>{running?<Pause/>:<Play/>}</button>
+          <div role="group" className="tour-speed" aria-label="Playback speed">
+            <button aria-label="Decrease speed" disabled={speed<=.5} onClick={()=>setSpeed(s=>Math.max(.5,s/2))}><Minus/></button>
+            <span aria-live="polite">{speed}×</span>
+            <button aria-label="Increase speed" disabled={speed>=8} onClick={()=>setSpeed(s=>Math.min(8,s*2))}><Plus/></button>
+          </div>
           <input type="range" min={0} max={90} step={.1} aria-label="Tour position" value={time} onChange={e=>setTime(+e.target.value)}/>
           <small>{clock(time)} / 1:30</small><button onClick={restart} aria-label="Restart"><RotateCcw/></button>
         </div><small>Road geometry © OpenStreetMap contributors · synthetic dispatch</small>
       </div>
-      <div aria-live="polite"><b className="eyeline">STEP {chapter+1} / 8</b><h2>{chapters[chapter][1]}</h2>
+      <div aria-live="polite"><b className="eyeline">STEP {chapter+1} / {chapters.length}</b><h2>{chapters[chapter][1]}</h2>
         <p>{run.trace[chapter]}</p>
         <div className="steps">{chapters.map(([t,name],i)=><button key={name} aria-current={chapter===i} onClick={()=>setTime(t)}>{name}<span>{clock(t)}</span></button>)}</div>
       </div>
     </div>}
-    {run && chapter===7 && <div className="tray"><h2>Event timeline · local replay</h2>
-      {run.trace.slice(0,7).map((s,i)=><p key={s}>{clock(chapters[i][0])} · {s}</p>)}
+    {run && chapter===chapters.length-1 && <div className="tray"><h2>Event timeline · local replay</h2>
+      {run.trace.map((s,i)=><p key={s}>{clock(chapters[i][0])} · {s}</p>)}
       <div className="stats">{["Quote route","H3 search","Ranking","Reroute","Approval","Retry"].map((k,i)=><div key={k}><small>{k}</small><strong>{run.timings[i].toFixed(2)} ms</strong></div>)}</div>
     </div>}
   </div></main>;

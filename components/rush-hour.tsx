@@ -135,6 +135,7 @@ function Console({session,connection,retry,area,locate,warning}:LocationControls
   const zoneAt=useMemo(()=>networkOf(run).nodes.map((_,n)=>run.zones.findIndex(z=>z.nodes.includes(n))),[run]);
   const panelRef=useRef<HTMLElement>(null);
   const [cursor,setCursor]=useState<{time:number;since:number;speed:number}|null>(null);
+  const [replayRate,setReplayRate]=useState<number>(rate);
   const [time,setTime]=useState(0);
   const [heat,setHeat]=useState(true);
   const [gps,setGps]=useState(false);
@@ -163,13 +164,14 @@ function Console({session,connection,retry,area,locate,warning}:LocationControls
   },[cursor,run,offset,start]);
   useEffect(()=>()=>clearTimeout(timer.current),[]);
   function seek(t:number,v=0) {
+    if(v>0) setReplayRate(v);
     setTime(t);
     setCursor({time:t,speed:v,since:performance.now()});
   }
   function inspect(job:Job) {
     setFocus(job);setGps(false);setZone(-1);
     if(panelRef.current) panelRef.current.scrollTop=0;
-    if(job.end<=time || job.start>time) seek(job.start,rate);
+    if(job.end<=time || job.start>time) seek(job.start,replayRate);
   }
   function change(pool:boolean,balance:boolean) {
     location.hash=urlFor({...run,pool,balance},Math.round(Date.now()+offset));
@@ -213,13 +215,13 @@ function Console({session,connection,retry,area,locate,warning}:LocationControls
       </div>
       <div className="rush-player">
         <div className="rush-controls">
-          <button aria-label={speed?"Pause":"Play"} onClick={()=>seek(done?0:time,speed?0:rate)}>{speed?<Pause size={16}/>:<Play size={16}/>}</button>
-          <button aria-label="Replay from start" onClick={()=>seek(0,rate)}><RotateCcw size={15}/></button>
+          <button aria-label={speed?"Pause":"Play"} onClick={()=>seek(done?0:time,speed?0:replayRate)}>{speed?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button aria-label="Replay from start" onClick={()=>seek(0,replayRate)}><RotateCcw size={15}/></button>
           <strong>{stamp(time)} <small>/ {stamp(run.duration)}</small></strong>
           <select aria-label="Replay speed" value={speed||0} onChange={e=>seek(done?0:time,+e.target.value)}>
-            <option value={0}>Paused</option>{[1,5,15,30,60,120].map(v=><option key={v} value={v}>{v}×</option>)}
+            <option value={0}>Paused</option>{[1,2,5,15,30,60,120].map(v=><option key={v} value={v}>{v}×</option>)}
           </select>
-          <button className="rush-live" aria-pressed={!cursor} onClick={()=>setCursor(null)}><Radio size={14}/>{cursor?"Rejoin":"Live"}</button>
+          <button className="rush-live" aria-pressed={!cursor} onClick={()=>{setReplayRate(rate);setCursor(null);}}><Radio size={14}/>{cursor?"Rejoin":"Live"}</button>
         </div>
         <div className="rush-chart">
           <svg viewBox="0 0 600 36" preserveAspectRatio="none" aria-hidden="true">
@@ -258,9 +260,9 @@ function Console({session,connection,retry,area,locate,warning}:LocationControls
           {focused.riders.length===2 && <p>25% pool discount · {Math.round(r.detour*100)}% extra time</p>}
         </div>)}
         <div className="rush-row">
-          <button onClick={()=>seek(focused.start,rate)}><RotateCcw size={14}/> Replay trip</button>
+          <button onClick={()=>seek(focused.start,replayRate)}><RotateCcw size={14}/> Replay trip</button>
           <button aria-pressed={gps} onClick={()=>{
-            if(!gps) seek(visibleFocus?time:focused.start,rate);
+            if(!gps) seek(visibleFocus?time:focused.start,replayRate);
             setGps(!gps);
           }}>GPS correction</button>
         </div>

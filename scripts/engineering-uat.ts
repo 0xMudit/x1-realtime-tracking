@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import {cases,exercise} from "../shared/experiments";
-import {buildTour} from "../shared/tour";
+import {buildTour,chapters} from "../shared/tour";
 import {clears} from "../shared/detour";
 import {quote} from "../shared/journey";
 import {aggregate,metrics,instrument} from "../lib/telemetry";
 
 async function test(){
   const run=buildTour();
-  assert.equal(run.trace.length,8);
+  assert.equal(run.trace.length,chapters.length);
+  assert.equal(chapters[0][0],0);
+  assert(chapters.every(([start],i)=>start<90 && (!i || start>chapters[i-1][0])));
   assert(run.candidates.length>1);
   assert.equal(run.winner.seconds,Math.min(...run.candidates.map(c=>c.seconds)));
   assert(!run.alternative.path.includes(run.blocked));

@@ -19,7 +19,7 @@ const cars:RoutedVehicle[]=cityProfiles.map((p,i)=>{
   return {id:p.id,type:p.type as RoutedVehicle["type"],road,speedKmh:p.nominalSpeedKmh,
     phase:(i*.618)%1,driver:p.driver,position:road.points[0]};
 });
-assert.equal(rate,1);
+assert.equal(rate,30,"Rush Hour defaults to 30× independently of the living city");
 assert.equal(travelMs(rings[0]),420000);
 assert.equal(travelMs({...rings[0],duration:12.75}),12750);
 for(const kind of ["cab","auto","bike","bus"] as const){
@@ -38,7 +38,7 @@ for(const kind of ["cab","auto","bike","bus"] as const){
     assert.equal(travelMs(road),duration*1000);
   }
 }
-console.log("PASS 30s pickup and ride for every visitor vehicle, reroute deadline and 1× replay");
+console.log("PASS 30s pickup and ride for every visitor vehicle, reroute deadline and 30× Rush Hour");
 const corridor={points:[[28.61,77.22],[28.67,77.22]] as Point[],duration:700,distance:6670};
 assert.equal(matchPool(corridor,[{name:"Reverse",from:corridor.points[1],to:corridor.points[0]}]),undefined);
 const matched=demoPool(corridor)!;

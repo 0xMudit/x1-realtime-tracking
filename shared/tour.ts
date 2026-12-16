@@ -8,8 +8,11 @@ import {SandboxLedger} from "./experiments";
 export const {nodes,links}=graph as Network;
 export const pickup=7,drop=18;
 export const chapters=[
-  [0,"A city in motion"],[10,"Request a ride"],[20,"Search nearby cells"],[31,"Select a driver"],
-  [43,"Close a road"],[53,"Find a detour"],[68,"Retry checkout"],[80,"Inspect the trace"],
+  [0,"Load the road graph"],[7,"Set pickup and destination"],[14,"Calculate a route and quote"],
+  [20,"Search nearby H3 cells"],[26,"Rank eligible drivers"],[31,"Assign the best match"],
+  [38,"Stream the driver approach"],[43,"Detect a road closure"],[48,"Check route impact"],
+  [53,"Recompute the route"],[68,"Submit checkout"],[74,"Retry safely"],
+  [80,"Inspect the event trace"],[86,"Review measured timings"],
 ] as const;
 
 // Shortest driving time on the directed sample graph. The closure removes
@@ -58,13 +61,19 @@ export function buildTour(){
   const retry=measure(()=>ledger.approve("sample-trip"));
   const trace=[
     "Delhi · "+nodes.length+" road junctions and "+links.length+" directed links.",
-    "Connaught Place to India Gate · "+km.toFixed(1)+" km. The passenger locks a ₹"+booking.fare+" sample fare.",
-    "H3 searches "+cells.length+" cells at resolution 8. "+candidates.length+" drivers fall inside the search area.",
-    "CAB-"+String(winner.id+1).padStart(2,"0")+" wins with a "+Math.round(winner.seconds)+"s road ETA from "+nodes[winner.id].name+".",
-    "The link toward "+nodes[blocked.b].name+" closes. Both directions leave the routing graph.",
-    "Dijkstra finds a new path via "+nodes[alternative.path[0].b].name+". The road estimate changes from "+Math.round(original.seconds)+"s to "+Math.round(alternative.seconds)+"s. Fare stays ₹"+fare+".",
-    "Approval "+receipt+" loses its response. Retrying the same trip returns "+retry+" · "+ledger.charges+" sandbox charge.",
-    "Ride completed. The timings below measure local calculations. The 90-second timeline is guided playback."
+    "A passenger selects Connaught Place and India Gate. The request includes pickup, destination, and cab type.",
+    "The sample road graph returns a "+km.toFixed(1)+" km route and a ₹"+booking.fare+" illustrative fare.",
+    "H3 searches "+cells.length+" resolution-8 cells around pickup to narrow the spatial search.",
+    candidates.length+" candidates are ranked by road travel time. The map shows the shortlist before assignment.",
+    "CAB-"+String(winner.id+1).padStart(2,"0")+" is assigned with a "+Math.round(winner.seconds)+"s road ETA from "+nodes[winner.id].name+".",
+    "The assigned vehicle advances along its road geometry while the passenger receives trip updates.",
+    "The link toward "+nodes[blocked.b].name+" closes. Both directions are removed from route search.",
+    "The blocked edge intersects the original path, so the dispatcher needs a fresh route calculation.",
+    "Dijkstra finds a detour via "+nodes[alternative.path[0].b].name+". Estimated travel changes from "+Math.round(original.seconds)+"s to "+Math.round(alternative.seconds)+"s.",
+    "Checkout approval "+receipt+" succeeds in the local sandbox ledger, then its response is dropped.",
+    "The same trip is retried. Idempotency returns "+retry+" and keeps the ledger at "+ledger.charges+" charge.",
+    "The replay brings together matching, route recovery, trip updates, and safe checkout behavior.",
+    "The values below time local calculations. This 90-second guided tour is illustrative, not a production benchmark."
   ];
   return {trace,booking,winner,original,alternative,blocked,candidates,boundaries:cells.map(c=>cellToBoundary(c) as Point[]),timings,charges:ledger.charges};
 }

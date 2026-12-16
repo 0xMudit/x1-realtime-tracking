@@ -1,6 +1,6 @@
 # Can 64 cabs handle 300 requests during rush hour?
 
-[Start the Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi) to run the experiment at 1× speed. It needs no login, geolocation or payment. The same scenario is available from the sidebar, the passenger booking screen and Fleet operations.
+[Start the Delhi sample](https://x1-kashmir.vercel.app/#rush/delhi) to run the experiment at 30× speed. Choose 1× through 120× in the player. Pause and replay keep your chosen speed. Rejoin returns to the shared 30× clock. The separate [guided tour](https://x1-kashmir.vercel.app/engineering/tour) starts at 2× and offers 0.5× through 8×. Both players are available in the Android app under More.
 
 ## How can I use my own city?
 
