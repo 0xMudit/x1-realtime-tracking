@@ -18,7 +18,7 @@
 
 | Journey | Available features |
 | --- | --- |
-| Start | Guest access, optional wallet challenge, signature verification and role recovery, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
+| Start | Guest access, private trip links, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
 | Plan | Nearby autocomplete, Indian railway station lookup, map pins, citywide destinations, up to two intermediate stops and scheduling within 12 hours |
 | Compare | Cab, auto, shuttle and bike offers within 2 km, road distance, estimated duration, supply adjustment and INR fare |
 | Book | Select a bright map vehicle by ID or rank drivers within 2 km by pickup time, automatic match or manual offers, simulated driver portrait and vehicle ID, driver approach, cancellation and pickup PIN |
@@ -47,6 +47,6 @@ See the [setup and walkthrough](demo/SANDBOX.md) for detailed steps.
 | --- | --- |
 | [#27 Spatial indexing](https://github.com/0xMudit/x1-realtime-tracking/issues/27) | Redis 7 GEO and expiry passed local tests. The hosted demo uses its validated local fallback until the managed database is connected. |
 | [#28 Payments](https://github.com/0xMudit/x1-realtime-tracking/issues/28) | The X1 sandbox supports approvals, declines and refunds. Stripe test-mode integration needs provider credentials. Live payments are disabled. |
-| [#29 Real dispatch](https://github.com/0xMudit/x1-realtime-tracking/issues/29) | Optional signed wallet identities, driver commitments, session recovery and request limits. Legal identity checks and real dispatch remain outside this demo. |
+| [#29 Real dispatch](https://github.com/0xMudit/x1-realtime-tracking/issues/29) | Guest sessions, vehicle reservations, role-specific invites, pickup PINs and request limits. Legal identity checks and real dispatch remain outside this demo. |
 
 The demo uses test vehicles, real-time playback and sample fares. Public geographic services can limit coverage. Use sample landmarks for a portfolio walkthrough.

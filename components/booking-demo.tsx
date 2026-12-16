@@ -6,11 +6,11 @@ import Image from "next/image";
 import { detour } from "@/shared/detour";
 import { DispatchInspector } from "./dispatch-inspector";
 import { SidebarLinks, workspace, type DemoRole } from "./sidebar-links";
-import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, ChevronDown, ChevronUp, X, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Navigation, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bike, BusFront, CarFront, LocateFixed, MapPin, Menu, Zap, ChevronDown, ChevronUp, X, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Navigation, ShieldCheck, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {useRoom} from "./use-room";
-import { useJourney, closed, currentAccount } from "./use-journey";
+import { useJourney, closed } from "./use-journey";
 import { bookingLegMs, legEnd, labels, offerMs, progress, quote, travelMs, type Snapshot } from "@/shared/journey";
 import type {Selection} from "./road-markers";
 import {useCity} from "./use-city";
@@ -22,7 +22,6 @@ import { savedPickup, savePickup } from "./pickup";
 import { movingFleet, routeDemoFleet, type RoutedVehicle, type VehicleKind } from "./demo-fleet";
 
 const DemoMap = dynamic(() => import("@/components/demo-map").then((mod) => mod.DemoMap), { ssr: false, loading: () => <div className="demo-map-loading">Loading live map…</div> });
-declare global { interface Window { ethereum?: { request: (args: { method: string; params?: string[] }) => Promise<string | string[]> } } }
 const DELHI: Point = [28.6328, 77.2197];
 const DELHI_PLACES: Place[] = [
   { point: [28.6129, 77.2295], name: "India Gate, New Delhi", city: "Delhi" },
@@ -123,7 +122,7 @@ export function BookingDemo({section,roleTab,children}:{
       return ()=>window.clearTimeout(timer);
     }
   },[isDemo,started]);
-  const {trip,ready,notice,setNotice,offset,history,clearHistory,create,action,reset,recover} = useJourney();
+  const {trip,ready,notice,setNotice,offset,history,clearHistory,create,action,reset} = useJourney();
   function setRole(next:DemoRole) {
     location.hash=next==="passenger" ? "" : next;
   }
@@ -147,13 +146,6 @@ export function BookingDemo({section,roleTab,children}:{
   const selectedApproach=choice && approach?.choice===choice ? approach.road : undefined;
   const [vehicle,setVehicle] = useState<VehicleKind>("cab");
   const [now,setNow] = useState(0);
-  const [wallet, setWallet] = useState("");
-  const [verified,setVerified]=useState(false);
-  const [recoveryId,setRecoveryId]=useState("");
-  useEffect(()=>{
-    const timer=setTimeout(()=>setWallet(currentAccount()?.address||""),0);
-    return ()=>clearTimeout(timer);
-  },[]);
   const [replay,setReplay]=useState<{id:string;fraction:number;playing:boolean}|null>(null);
   const replayDuration=trip?travelMs(trip.road):0;
   const playing=replay?.playing && replay.id===trip?.id && isDemo;
@@ -360,7 +352,7 @@ export function BookingDemo({section,roleTab,children}:{
         if(!selectedApproach) throw Error("Choose a driver with a pickup route.");
         await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:choice.type,
           departure:time,candidates:[{id:choice.id,position:choice.position,approach:selectedApproach}],
-          requestedVehicle:choice.id,manual,verified,market,pooled});
+          requestedVehicle:choice.id,manual,market,pooled});
         setChoice(null);setCity(false);
         return;
       }
@@ -370,7 +362,7 @@ export function BookingDemo({section,roleTab,children}:{
       try {
       const legs = await roadLegs(pool.flatMap(v=>[v.position,pinPlace.point]));
       const candidates = pool.map((v,i)=>({id:v.id,position:v.position,approach:legs[i*2]}));
-      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,verified,market,pooled,expand});
+      await create({pickup:pinPlace,destination:dest,stops:stops as Place[],road,kind:vehicle,departure:time,candidates,manual,market,pooled,expand});
       setCity(false);
       } catch(error) {
         lab.release();
@@ -394,28 +386,7 @@ export function BookingDemo({section,roleTab,children}:{
   }
   function again() {
     setCompare(false);setShareCab(false);reset();setDestination(null);setStops([]);setDeparture("");setShare("");setRole("passenger");
-    setPin("");setReview("");setRating(5);setTarget(null);setManual(false);setVerified(false);setPreview(undefined);
-  }
-  async function connectWallet() {
-    if (!window.ethereum) { setNotice("No browser wallet found · continue as guest or install a Web3 wallet"); return; }
-    try {
-      const result = await window.ethereum.request({ method: "eth_requestAccounts" });
-      const address = Array.isArray(result) ? result[0] : "";
-      if (!address) throw new Error("No wallet account was selected");
-      async function identity(payload:object) {
-        const response=await fetch("/api/identity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-        if (!response.ok) throw Error("Wallet verification failed");
-        return response.json();
-      }
-      const chainId=Number(await window.ethereum.request({method:"eth_chainId"}));
-      const {message,id}=await identity({action:"challenge",address,chainId});
-      const encoded=Array.from(new TextEncoder().encode(message),b=>b.toString(16).padStart(2,"0")).join("");
-      const signature=await window.ethereum.request({method:"personal_sign",params:["0x"+encoded,address]});
-      const account=await identity({action:"verify",id,signature});
-      sessionStorage.setItem("x1.wallet",JSON.stringify(account));
-      setWallet(account.address);
-      setNotice("Wallet ownership verified for this tab. No transaction was sent.");
-    } catch { setNotice("Could not verify this wallet. Retry sign-in or use guest mode."); }
+    setPin("");setReview("");setRating(5);setTarget(null);setManual(false);setPreview(undefined);
   }
 
 
@@ -455,7 +426,7 @@ export function BookingDemo({section,roleTab,children}:{
     </aside>
     {mobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
     <main ref={mainRef} className="demo-main" inert={mobileNav}>
-      <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> {wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "Guest session"}</span><button className="wallet-button" onClick={connectWallet}><Wallet size={14} />{wallet ? "Connect another wallet" : "Sign in with wallet"}</button></div></header>
+      <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> Guest session</span></div></header>
       {!isDemo ? children : !ready ? <div className="demo-map-loading">Opening ride…</div> :
       <div className="demo-body" data-panel={panelHidden?"hidden":"shown"} data-bookable={!!readyToBook} data-sheet={sheetOpen?"open":"split"} data-stage={stage}>
         <section className="demo-map-panel" data-night={playback?.frame.night} aria-label="Live trip map">
@@ -544,14 +515,7 @@ export function BookingDemo({section,roleTab,children}:{
               <label><input type="checkbox" checked={shareCab} onChange={e=>setShareCab(e.target.checked)}/> Pool a cab · save 20%</label>
               <p>One simulated co-rider joins along your route. Supply, rain and waiting groups affect the quote. Prices lock at booking.</p>
             </details>
-            {wallet && <details><summary>Wallet dispatch and recovery</summary>
-              <label><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> Require a different signed-in driver</label>
-              <p>Open the driver link in a second browser. Each wallet can drive one verified trip at a time.</p>
-              <Input aria-label="Ride ID" value={recoveryId} onChange={e=>setRecoveryId(e.target.value)} placeholder="Recover using ride ID"/>
-              <button disabled={!recoveryId} onClick={()=>run(()=>recover(recoveryId))}>Recover ride</button>
-              <button onClick={()=>{sessionStorage.removeItem("x1.wallet");setWallet("");setVerified(false);}}>Sign out</button>
-            </details>}
-            {!verified && <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>}
+            <label><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Manual dispatch · accept from Driver</label>
             {!choice && <Button className="book-ride-button automatic-book" disabled={!road || !selected.count || busy} onClick={book}>{busy?"Finding driver…":(departure?"Schedule ":"Book ")+selected.title+(road?" · ₹"+selected.fare:"")}</Button>}
             <small>Demo only. Fares reflect distance and nearby supply. Pickup is saved in a browser cookie. Booking stores trip details privately for 24 hours. Use sample locations.</small>
           </fieldset>}
@@ -570,10 +534,6 @@ export function BookingDemo({section,roleTab,children}:{
             <Button onClick={()=>setRole("passenger")}>Plan a ride</Button>
           </div>}
           {trip && role!=="fleet" && <fieldset disabled={busy} className="ride-stack booking-form">
-            {trip.verified && <div className="trip-route"><strong>Wallet dispatch</strong><small>Ride ID · {trip.id}</small>
-              {owner && <p>Send the driver link to another wallet. Only that driver can start this ride.</p>}
-              {trip.access==="driver" && !wallet && <button onClick={connectWallet}>Verify driver wallet</button>}
-            </div>}
             <div className="assigned-driver-card">
               <Image src={"https://randomuser.me/api/portraits/men/"+(Number(trip.candidate.id.slice(-2))+40)+".jpg"} alt="" width={45} height={45} unoptimized referrerPolicy="no-referrer"/>
               <span className="driver-identity"><strong>{trip.driver}</strong><small>{trip.kind} · demo driver</small></span><span className="plate-number">{trip.candidate.id}</span>
@@ -596,16 +556,16 @@ export function BookingDemo({section,roleTab,children}:{
             {stage==="scheduled" && <strong>Scheduled for {new Date(trip.departure).toLocaleString()}</strong>}
             {stage==="offered" && <>
               <p>Offer for {trip.candidate.id} expires in {Math.max(0,Math.ceil((trip.since+offerMs-clock)/1000))}s</p>
-              {role==="driver" && (!trip.verified || !owner)?<div className="trip-row"><Button onClick={()=>act("accept")}>Accept</Button><button onClick={()=>act("decline")}>Decline</button></div>:owner && !trip.verified && <button onClick={()=>setRole("driver")}>Open driver console</button>}
+              {role==="driver"?<div className="trip-row"><Button onClick={()=>act("accept")}>Accept</Button><button onClick={()=>act("decline")}>Decline</button></div>:owner && <button onClick={()=>setRole("driver")}>Open driver console</button>}
             </>}
             {(approaching || stage==="ride") && activeRoad && <>
               <div className="driver-progress ride-priority"><div style={{width:pct*100+"%"}}/></div>
               <div className="trip-row ride-priority"><strong>{((1-pct)*activeRoad.distance/1000).toFixed(1)} km left</strong><span>{approaching ? "Pickup" : "Ride"} · {legLabel}</span></div>
               <small className="ride-priority">{secondsLeft} {secondsLeft===1?"second":"seconds"} to {approaching ? "pickup" : "destination"}</small>
             </>}
-            {approaching && role==="driver" && (!trip.verified || !owner) && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
+            {approaching && role==="driver" && <Button onClick={()=>act("arrive")}>Simulate arrival</Button>}
             {owner && role==="passenger" && (approaching || stage==="arrived") && <div className="trip-row ride-priority"><span>Pickup PIN · share at pickup</span><strong className="ride-code">{trip.pin}</strong></div>}
-            {stage==="arrived" && trip.access!=="viewer" && (!trip.verified || !owner) && <>
+            {stage==="arrived" && trip.access!=="viewer" && <>
               <label className="ride-priority">Enter passenger PIN<Input aria-label="Pickup PIN" inputMode="numeric" autoComplete="off" maxLength={4} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>
               <Button className="book-ride-button ride-priority" disabled={pin.length!==4 || trip.attempts>=5} onClick={()=>act("start",{pin})}>Start ride</Button>
               {trip.attempts>=5 && <p>PIN locked. Passenger must cancel and rebook.</p>}

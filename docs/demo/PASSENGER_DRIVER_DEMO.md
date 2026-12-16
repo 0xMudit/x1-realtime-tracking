@@ -63,6 +63,6 @@ The API checks the candidate, revision, role and permitted state transition. A c
 - Pickup is cached in a 30-day cookie. Geographic searches and road lookups send coordinates to the configured map services. Portraits come from Random User.
 - The hosted demo uses private Blob storage with a one-day deletion timer from the last write. Local runs without a Blob token use process memory. The web API is separate from the Go tracking prototype and Expo app.
 - Optional Upstash REST credentials enable an expiring per-request Redis GEO index. Without them, the service sorts the validated candidate list in memory. This demo does not allocate a global driver pool.
-- Optional signed wallet challenges bind driver and passenger actions to separate accounts. Guest mode remains available. See the [sandbox guide](SANDBOX.md) for dispatch, account recovery and test refunds. No funds move and no driver is contacted.
+- Trips use private links for the guest, driver and viewer. See the [sandbox guide](SANDBOX.md) for manual dispatch and test refunds. No funds move and no driver is contacted.
 
 See the [acceptance checks](../UAT.md) and [feature inventory](../FEATURES.md).

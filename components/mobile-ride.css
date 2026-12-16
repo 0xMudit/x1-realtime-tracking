@@ -5,7 +5,7 @@
   .demo-dashboard .demo-main .demo-topbar {height:52px;gap:8px;padding:0 10px}
   .demo-dashboard .demo-main .demo-brand-mobile {margin-right:auto;display:flex;min-width:0}
   .demo-dashboard .demo-main .demo-brand-mobile strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .demo-dashboard .demo-main .demo-mobile-menu,.demo-dashboard .demo-main .wallet-button {min-height:42px}
+  .demo-dashboard .demo-main .demo-mobile-menu {min-height:42px}
   .dashboard.mobile-menu-open .demo-sidebar .sidebar-brand-row a.brand {display:flex;flex-direction:row;align-items:center;gap:10px}
   .dashboard.mobile-menu-open .demo-sidebar .mobile-drawer-close {display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#202321}
   .dashboard.mobile-menu-open .demo-sidebar {height:100dvh;padding-bottom:calc(15px + env(safe-area-inset-bottom))}

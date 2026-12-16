@@ -1,4 +1,4 @@
-# Dispatch, identity and payment sandbox
+# Guest dispatch and payment sandbox
 
 Use [the live demo](https://x1-kashmir.vercel.app/) with sample locations. Everything in this flow is synthetic. No real vehicles, money or emergency services are involved.
 
@@ -8,16 +8,11 @@ Hover over an unassigned vehicle to highlight its planned loop. The route planne
 
 The renderer indexes the cumulative distance along the road once, then uses binary search to locate the current segment. It computes orientation from the tangent within four metres either side of the vehicle. Fractional map pixels keep low-speed motion smooth between dashboard updates. Route overlays use the original vertices. Markers may be hidden when two vehicles overlap at the current zoom. No lane-level positioning or live traffic feed is available.
 
-## How can two people use separate wallets?
+## How do two people test a ride?
 
-1. In the passenger tab, choose **Sign in with wallet**. Review the domain and sign the login challenge with a test account. No transaction or payment approval is required.
-2. Open **Wallet dispatch and recovery**, require a different signed-in driver and book. Save the ride ID.
-3. Open the driver invite in a separate browser with another test account. Sign in, accept within 60 seconds, arrive and enter the passenger's PIN. A wallet already driving a verified trip cannot accept another one.
-4. To recover in a new browser, sign in again with the original account. Enter the ride ID in the recovery panel. Only the matching passenger or assigned driver gets their original role.
+Choose **Manual dispatch** when booking as a guest. Give the private driver link to the second tester. They can accept, arrive and enter the passenger’s pickup PIN. The viewer link is read-only. Keep the links private because they grant access to the ride. Reload the same tab to resume a guest trip. Recovery by ride ID alone is disabled.
 
-The [wallet sign-in message](https://eips.ethereum.org/EIPS/eip-4361) includes the host, chain, nonce, expiration and issuance time. The server verifies the signature and consumes each challenge once. Challenges last five minutes and sessions last 24 hours. Signing out clears the tab's local session. Access keys and session credentials should stay private. The demo supports ordinary Ethereum accounts. It does not check government identification, driver licences, insurance or eligibility. Driver exclusivity applies to a signed-in account. Separate guest simulations still have independent vehicles.
-
-Private storage holds trip data, driver assignments and authentication records. Trip updates use conditional writes. The driver commitment and trip write are separate operations. A failed commitment can temporarily block another acceptance until recovery. The server limits booking, authentication, write and read traffic in one-minute windows. Redis shares counters when connected. An in-memory fallback applies per process.
+Trip updates use conditional writes. Reservations prevent two active trips from claiming the same vehicle. The server limits bookings, writes and reads in one-minute windows. Redis shares counters when connected. The in-memory fallback applies per process.
 
 ## How is Redis enabled?
 
@@ -45,7 +40,7 @@ node scripts/redis-uat.mjs
 docker stop x1-uat-redis-3194
 ```
 
-Run the other checks against a deployment you control. They create synthetic test trips, use temporary wallets and request public landmark routes.
+Run the other checks against a deployment you control. They create synthetic test trips and request public landmark routes.
 
 ```sh
 node scripts/ride-uat.mjs https://x1-kashmir.vercel.app

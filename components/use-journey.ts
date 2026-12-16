@@ -10,18 +10,9 @@ const historyKey = "x1.receipts";
 export const closed = (trip: Snapshot) => ["cancelled","unmatched","complete"].includes(trip.stage);
 const errorText = (e: unknown) => e instanceof Error ? e.message : "Trip unavailable";
 
-export function currentAccount() {
-  try {
-    const value=JSON.parse(sessionStorage.getItem("x1.wallet")||"null");
-    if (value && value.expires>Date.now()) return value as {address:string;session:string};
-  } catch { /* Guest mode */ }
-  return null;
-}
-
 async function send(body: object, session?: Session) {
-  const account=currentAccount();
   const response = await fetch("/api/journeys", {
-    method: "POST", headers: { "Content-Type": "application/json", ...(account && {"x-x1-session":account.session}), ...(session && {Authorization: "Bearer " + session.token}) },
+    method: "POST", headers: { "Content-Type": "application/json", ...(session && {Authorization: "Bearer " + session.token}) },
     body: JSON.stringify({ ...body, ...(session && {id:session.id}) }), signal: AbortSignal.timeout(18000),
   });
   const data = await response.json();
@@ -62,6 +53,7 @@ export function useJourney() {
   useEffect(() => {
     let active = true;
     async function restore() {
+      try { sessionStorage.removeItem("x1.wallet"); } catch { /* Storage is optional. */ }
       const fragment = location.hash.slice(1);
       const invite = /^[a-f0-9-]{36}\.[a-f0-9]{48}$/.test(fragment);
       let value = invite ? fragment : "";
@@ -161,16 +153,11 @@ export function useJourney() {
     update(data);
     if (data.redirect && new URL(data.redirect).origin==="https://checkout.stripe.com") location.assign(data.redirect);
   }
-  async function recover(id:string) {
-    const data=await send({action:"recover",id:id.trim()});
-    remember({id:data.id,token:data.token!});
-    update(data);
-  }
   function reset() {
     remember(null);
     setTrip(null);
     setNotice("");
     setOffset(0);
   }
-  return { trip,ready,notice,setNotice,offset,history,clearHistory:()=>setHistory([]),create,action,reset,recover };
+  return { trip,ready,notice,setNotice,offset,history,clearHistory:()=>setHistory([]),create,action,reset };
 }
