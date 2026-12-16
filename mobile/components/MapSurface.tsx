@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import type { ComponentType, ReactNode, Ref } from "react";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
@@ -52,7 +53,18 @@ type Renderer = {
 // the standalone Android binary, where Google Cloud billing is unnecessary.
 const standalone =
   Platform.OS === "android" && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const renderer: Renderer = standalone ? require("./LibreSurface") : require("./PlatformSurface");
+// A native texture thread failure terminates the process before a React error
+// boundary can run. Keep older Android and unknown graphics stacks on tiles.
+function selectRenderer(): Renderer {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  if (!standalone) return require("./PlatformSurface");
+  const graphics = requireOptionalNativeModule<{ glesVersion: number }>("X1Graphics");
+  if (Number(Platform.Version) <= 25 || (graphics?.glesVersion ?? 0) < 0x30000) {
+    return require("./RasterSurface");
+  }
+  return require("./LibreSurface");
+  /* eslint-enable @typescript-eslint/no-require-imports */
+}
+const renderer = selectRenderer();
 export default renderer.default;
 export const { Marker, Polyline } = renderer;

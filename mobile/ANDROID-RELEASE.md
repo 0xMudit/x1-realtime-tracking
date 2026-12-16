@@ -19,6 +19,15 @@ The standalone app renders MapLibre. Linking the unused Android Google Maps pack
 
 Install device-specific APKs from the signed AAB with [bundletool](https://developer.android.com/tools/bundletool) on a dedicated emulator. APKs generated locally use a separate test key. Do not install those over a Play-signed copy on a personal phone.
 
-Run `./scripts/check-android-startup.ps1 -Serial emulator-5572 -VersionCode 4` with the actual emulator serial and build number. Complete any initial permission prompt first. Also inspect the rendered map, open Convoy without sharing, deny location, and test a network interruption. An active process alone cannot prove the UI is usable.
+Run `./scripts/check-android-startup.ps1 -Serial emulator-5572 -VersionCode 5` with the actual emulator serial and build number. Complete any initial permission prompt first. Also inspect the rendered map, open Convoy without sharing, deny location, and test a network interruption. An active process alone cannot prove the UI is usable.
 
 Retest the Play-signed upgrade on a physical ARM64 phone. Cover the minimum API 24, Android 14 and a current API level, including a 16 KB page-size device. Record results by build. No single emulator run establishes universal compatibility.
+
+## Which devices have been checked?
+
+| Bundle | Device | Result |
+| --- | --- | --- |
+| 1.0.1 (5) | Android 14 x86_64 emulator | Upgraded from 3, rendered Ride and Convoy, passed three cold starts. Crashlytics initialized. |
+| 1.0.1 (5) | Android 7.0 x86_64 emulator, ES 2.0 | Passed the old WorkManager failure, then hit a native SIGSEGV on the texture rendering thread twice. |
+
+The next build checks Android's advertised OpenGL ES version before loading MapLibre. Android 7.x, ES versions below 3.0 and unknown capabilities use a raster map. Verify this path by looking for the zoom buttons and OpenStreetMap attribution. Verify the OpenFreeMap attribution on newer hardware. Test both the Ride and Convoy surfaces. A native renderer crash cannot be caught by a React error boundary.
