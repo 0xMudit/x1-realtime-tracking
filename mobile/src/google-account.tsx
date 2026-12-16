@@ -1,10 +1,12 @@
-import Constants from "expo-constants";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
 import { Platform } from "react-native";
 import type { User } from "@react-native-firebase/auth";
 
 const clientId = Constants.expoConfig?.extra?.googleWebClientId;
-const available = Platform.OS === "android" && !!clientId && !Constants.expoGoConfig;
+// expoGoConfig can also contain the embedded manifest in a standalone APK.
+const available = Platform.OS === "android" && !!clientId &&
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 async function loadGoogle() {
   const [firebase, { GoogleSignin }] = await Promise.all([
