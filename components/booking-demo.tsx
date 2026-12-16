@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import GoogleAccount from "./google-account";
 import Image from "next/image";
 import { detour } from "@/shared/detour";
 import { DispatchInspector } from "./dispatch-inspector";
@@ -426,7 +427,7 @@ export function BookingDemo({section,roleTab,children}:{
     </aside>
     {mobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
     <main ref={mainRef} className="demo-main" inert={mobileNav}>
-      <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><span className="guest-pill"><span className="status-dot" /> Guest session</span></div></header>
+      <header className="demo-topbar"><button className="mobile-menu-toggle demo-mobile-menu" onClick={() => setMobileNav((open) => !open)} aria-label="Toggle navigation" aria-expanded={mobileNav}><Menu size={19} /></button><div className="demo-brand-mobile"><span className="brand-mark">X</span><strong>{title}</strong></div><div className="demo-breadcrumb"><span>Workspace</span><ArrowRight size={13} /><strong>{title}</strong></div><div className="demo-top-actions"><GoogleAccount /></div></header>
       {!isDemo ? children : !ready ? <div className="demo-map-loading">Opening ride…</div> :
       <div className="demo-body" data-panel={panelHidden?"hidden":"shown"} data-bookable={!!readyToBook} data-sheet={sheetOpen?"open":"split"} data-stage={stage}>
         <section className="demo-map-panel" data-night={playback?.frame.night} aria-label="Live trip map">

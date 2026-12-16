@@ -2,6 +2,10 @@
 
 Yes. Open [X1 Kashmir](https://x1-kashmir.vercel.app/) as a guest. Use public landmarks and select **Manual dispatch** to see a real handoff between two browser sessions. All drivers, demand, trips and payments are simulated.
 
+## Do I need an account?
+
+No. Start in guest mode, or select **Continue with Google** on the web or in the Android **Account** tab. The same button creates and restores your profile. [How sign-in and account deletion work](GOOGLE_SIGN_IN.md).
+
 ## What should I try?
 
 1. Choose a pickup. The app restores a saved location or requests browser location. Deny access to start from Connaught Place in Delhi. You can type a different pickup in any supported city.

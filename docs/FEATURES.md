@@ -18,7 +18,7 @@
 
 | Journey | Available features |
 | --- | --- |
-| Start | Guest access, private trip links, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
+| Start | Guest access, optional [Google sign-in](demo/GOOGLE_SIGN_IN.md), private trip links, GPS with permission, saved pickup cookie, manual pickup and Delhi fallback |
 | Plan | Nearby autocomplete, Indian railway station lookup, map pins, citywide destinations, up to two intermediate stops and scheduling within 12 hours |
 | Compare | Cab, auto, shuttle and bike offers within 2 km, road distance, estimated duration, supply adjustment and INR fare |
 | Book | Select a bright map vehicle by ID or rank drivers within 2 km by pickup time, automatic match or manual offers, simulated driver portrait and vehicle ID, driver approach, cancellation and pickup PIN |
