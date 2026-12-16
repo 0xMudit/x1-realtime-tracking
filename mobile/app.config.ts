@@ -1,4 +1,19 @@
 import type { ExpoConfig } from "expo/config";
+import { existsSync, readFileSync } from "node:fs";
+
+const services = process.env.GOOGLE_SERVICES_JSON || "./google-services.json";
+const androidPackage = "com.mudit.x1kashmir";
+// Firebase uses the Web OAuth audience for ID tokens issued by Google on Android.
+function googleClientId(): string | undefined {
+  if (!existsSync(services)) return;
+  const config = JSON.parse(readFileSync(services, "utf8"));
+  for (const client of config.client ?? []) {
+    if (client.client_info?.android_client_info?.package_name !== androidPackage) continue;
+    for (const oauth of client.oauth_client ?? []) {
+      if (oauth.client_type === 3) return oauth.client_id;
+    }
+  }
+}
 
 const plugins: ExpoConfig["plugins"] = [
   "expo-router",
@@ -12,6 +27,8 @@ const plugins: ExpoConfig["plugins"] = [
     enableShrinkResourcesInReleaseBuilds: false,
   } }],
   "@react-native-firebase/app",
+  "@react-native-firebase/auth",
+  "@react-native-google-signin/google-signin",
   "@react-native-firebase/crashlytics",
   "./with-android-symbols.js",
   ["expo-location", {
@@ -26,16 +43,16 @@ const config: ExpoConfig = {
   name: "X1 Kashmir",
   slug: "x1-kashmir",
   owner: "0xmudi",
-  extra: { eas: { projectId: "d164b366-712d-43c2-828f-66ade7c6955c" } },
-  version: "1.0.3",
+  extra: { googleWebClientId: googleClientId(), eas: { projectId: "d164b366-712d-43c2-828f-66ade7c6955c" } },
+  version: "1.0.4",
   orientation: "portrait",
   icon: "./assets/x1-icon.png",
   scheme: "x1kashmir",
   userInterfaceStyle: "dark",
   ios: { bundleIdentifier: "com.mudit.x1kashmir", supportsTablet: true },
   android: {
-    package: "com.mudit.x1kashmir",
-    googleServicesFile: process.env.GOOGLE_SERVICES_JSON || "./google-services.json",
+    package: androidPackage,
+    googleServicesFile: services,
     versionCode: 1,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",

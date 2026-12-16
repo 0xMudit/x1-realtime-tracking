@@ -5,6 +5,10 @@ import { colors } from "../../../theme";
 const contact = "0xmudit@gmail.com";
 const sections = [
   [
+    "Optional Google sign-in",
+    "Use X1 as a guest or continue with Google. Firebase Authentication stores your account ID, Google profile name, email and profile photo URL until you delete the account. X1 does not request access to Gmail messages. Use Account to sign out or delete your X1 account. Signing in does not share your name with a convoy.",
+  ],
+  [
     "Ride is a simulation",
     "Bookings, drivers and wallet credit are simulated. No real driver is dispatched and no money changes hands. You can choose a pickup manually. If you use your current location, the app uses your phone’s location to set it.",
   ],
@@ -40,7 +44,7 @@ const sections = [
 
 export default function Privacy() {
   return (
-    <MorePage title="Privacy and support" subtitle="X1 Kashmir · Muditya · 15 December 2026">
+    <MorePage title="Privacy and support" subtitle="X1 Kashmir · Muditya · 16 December 2026">
       {sections.map(([title, body]) => (
         <View key={title} style={styles.block}>
           <Text accessibilityRole="header" style={styles.heading}>

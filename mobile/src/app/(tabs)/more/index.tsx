@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { MorePage } from "../../../../components/MorePage";
 import { usePreferences } from "../../../preferences";
 import { colors } from "../../../theme";
+import { useGoogleAccount } from "../../../google-account";
 
 const groups = [
   ["Ride tools", [
@@ -33,7 +34,9 @@ const groups = [
 
 export default function MoreScreen() {
   const { prefs, storageError } = usePreferences();
-  return <MorePage root title="More" subtitle={storageError ? "Storage unavailable. Changes apply to this session." : prefs.name + " · Demo workspace"}>
+  const {user}=useGoogleAccount();
+  const name=user ? user.displayName || "Google account" : prefs.name;
+  return <MorePage root title="More" subtitle={storageError ? "Storage unavailable. Changes apply to this session." : name + " · Demo workspace"}>
     {groups.map(([title, rows]) => <View key={title}>
       <Text style={styles.section}>{title}</Text>
       <Card style={styles.group}>{rows.map(([icon, label, href], i) =>

@@ -3,6 +3,7 @@ import { Image, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, St
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, ArrowUpRight, Check, CircleDot, LocateFixed, MapPin, Navigation, RotateCw, Search } from "lucide-react-native";
 import { usePreferences } from "../../preferences";
+import { useGoogleAccount } from "../../google-account";
 import { DemoScreenFrame, ui } from "@/components/DemoScreenFrame";
 import { TripDetails } from "@/components/TripDetails";
 import { Button } from "@/components/ui/button";
@@ -136,6 +137,8 @@ function Booking({editing,finishEdit}:{editing:Field|null;finishEdit:()=>void}) 
 export default function PassengerScreen() {
   const ride=useRide();
   const {prefs}=usePreferences();
+  const {user}=useGoogleAccount();
+  const displayName=user ? user.displayName : prefs.name;
   const [open,setOpen]=useState(false);
   const [editing,edit]=useState<Field|null>(null);
   function show(field:Field|null){edit(field);setOpen(true);}
@@ -144,7 +147,7 @@ export default function PassengerScreen() {
     <View style={s.handle}/>
     <View style={ui.row}>
       <View style={{flex:1,gap:5}}>
-        <Text style={ui.title} numberOfLines={1}>{prefs.name==="Guest passenger"?"Find a ride":"Hi, "+prefs.name.split(" ")[0]}</Text>
+        <Text style={ui.title} numberOfLines={1}>{!displayName || displayName==="Guest passenger"?"Find a ride":"Hi, "+displayName.split(" ")[0]}</Text>
         <Pressable onPress={()=>show("pickup")} accessibilityLabel="Change pickup" style={s.pickup} hitSlop={6}>
           <CircleDot size={15} color={colors.green}/><Text numberOfLines={1} style={[ui.muted,{flexShrink:1}]}>{ride.pickup.title}</Text><ArrowUpRight size={14} color={colors.muted}/>
         </Pressable>
