@@ -2,6 +2,8 @@
 
 Open **Ride**, tap **Where to?**, then select a destination and a ride type. The passenger, driver and tracking views use synthetic vehicles and simulated payments.
 
+See the [Google Play artwork package](store/play/README.md) for the app icon, feature graphic, ordered promotional panels, and the original supplied assets with SHA-256 index.
+
 ## Run on Android
 
 The Play internal-test build is a standalone Android app. For local UI iteration, Expo Go supports the shared screens and falls back to React Native Maps. Run the following from the repository root.

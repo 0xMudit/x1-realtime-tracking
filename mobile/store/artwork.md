@@ -1,14 +1,22 @@
-# X1 Kashmir artwork
+# X1 Kashmir — Play Store artwork
 
-The launcher foreground supplies the transparent logo. The Play icon uses the same mark on a full-bleed dark background. The feature graphic is for Google Play. The vertical poster is for sharing outside the store. Neither illustration is an app screenshot.
+This folder contains the selected Play listing artwork and the source art supplied for this project.
 
-## Phone screenshots
+## Google Play assets
 
-Captured at 1080 × 1920 on Android 14 using version 1.0.1 (5) with demo data. The images are unaltered screen captures encoded as RGB PNGs.
+- `icon.png`: 512 × 512 app icon.
+- `feature.png`: 1024 × 500 feature graphic.
+- `phone-1.png` to `phone-5.png`: five ordered 1080 × 1920 promotional panels.
 
-| [Convoy](phone-2.png) | [Ride](phone-1.png) | [Rush Hour](phone-3.png) | [Guest account](phone-4.png) |
-| --- | --- | --- | --- |
-| ![Start or join a convoy](phone-2.png) | ![Choose a ride](phone-1.png) | ![Delhi sample simulation](phone-3.png) | ![Demo wallet](phone-4.png) |
+The phone panels are adapted from the supplied storyboard and are store promotional art, not unaltered device captures. The listing copy states that the ride experience is simulated and does not dispatch a real driver or charge a fare.
+
+See the [full Play asset kit and visual gallery](play/README.md). One copy of each unique generated source asset, its SHA-256 catalog, and the original promotional clip are in `play/source/`.
+
+## Supplied concept artwork
+
+The gallery also includes alternate phone and tablet compositions, banners, posters and icon variations supplied for X1 Kashmir. These concepts are identified as promotional artwork, not evidence that every pictured flow is implemented. A vertical 16-second preview is ready at `play/video/x1-kashmir-preview.mp4`; Google's listing video field requires a YouTube URL.
+
+Read the [mobile app documentation](../README.md) for current behavior, location sharing, and build notes.
 
 ## Built-in imagegen prompts
 
