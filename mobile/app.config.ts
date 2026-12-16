@@ -28,6 +28,7 @@ const plugins: ExpoConfig["plugins"] = [
   } }],
   "@react-native-firebase/app",
   "@react-native-firebase/auth",
+  "./with-android-auth.js",
   "@react-native-google-signin/google-signin",
   "@react-native-firebase/crashlytics",
   "./with-android-symbols.js",

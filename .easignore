@@ -12,6 +12,7 @@
 !/mobile/firebase.json
 !/mobile/index.js
 !/mobile/with-android-symbols.js
+!/mobile/with-android-auth.js
 !/mobile/assets
 !/mobile/components
 !/mobile/modules
